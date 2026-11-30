@@ -563,6 +563,39 @@ const ONLINE_ONLY = [
       "Generating payroll computes amounts from salary scales and attendance, " +
       "which is server-side logic. The computed amounts must be authoritative.",
   },
+  {
+    endpoint: "PATCH /finance/payroll/:id/lines/:id",
+    because:
+      "Editing a draft payslip line changes the totals the run will be paid " +
+      "from, and is refused server-side while an approval is pending — a state " +
+      "only the server knows.",
+  },
+  {
+    endpoint: "POST /finance/payroll/:id/lines/:id/exclude",
+    because: "Same as editing a line: it moves the run's totals before payment.",
+  },
+  {
+    endpoint: "POST /finance/payroll/:id/lines",
+    because: "Same as editing a line: it moves the run's totals before payment.",
+  },
+  {
+    endpoint: "POST /finance/payroll/:id/regenerate",
+    because:
+      "Recomputes the draft from salary scales and attendance, like generate. " +
+      "A bursar cannot even mirror the scales.",
+  },
+  {
+    endpoint: "POST /finance/payroll/:id/discard",
+    because:
+      "Frees the month for a new run under the server's one-live-run index; a " +
+      "local discard could not promise the month is actually free.",
+  },
+  {
+    endpoint: "POST /finance/payroll/:id/adjustments",
+    because:
+      "Opens a numbered adjustment run against a confirmed month. The number " +
+      "and the one-open-adjustment rule are the server's.",
+  },
 
   // ── Enrollment number: server-minted sequence ─────────────────────────────
   {

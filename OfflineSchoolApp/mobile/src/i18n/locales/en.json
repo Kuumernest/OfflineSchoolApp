@@ -1222,7 +1222,9 @@
     "readOnlyNotice": "Payroll is generated and confirmed in the web console.",
     "offlineRuns": "No signal — showing the last figures this phone fetched.",
     "offlineDetail": "Payslips need a connection.",
-    "lastUpdated": "Updated {{date}}"
+    "lastUpdated": "Updated {{date}}",
+    "approved": "Approved",
+    "adjustmentLabel": "{{month}} – Adjustment {{n}}"
   },
   "finrep": {
     "title": "Financial reports",

@@ -1222,7 +1222,9 @@
     "readOnlyNotice": "La paie est générée et confirmée depuis la console web.",
     "offlineRuns": "Pas de connexion — voici les derniers chiffres récupérés par ce téléphone.",
     "offlineDetail": "Les bulletins nécessitent une connexion.",
-    "lastUpdated": "Mis à jour le {{date}}"
+    "lastUpdated": "Mis à jour le {{date}}",
+    "approved": "Approuvée",
+    "adjustmentLabel": "{{month}} – Ajustement {{n}}"
   },
   "finrep": {
     "title": "Rapports financiers",

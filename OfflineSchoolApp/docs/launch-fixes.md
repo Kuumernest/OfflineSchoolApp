@@ -198,6 +198,26 @@ Notes:
 - The web camera button appears only where the browser's `BarcodeDetector` supports QR (not Windows/Linux Chrome — so likely not the desktop app); the keyboard-wedge input works everywhere.
 - Phone: payments synced after the last snapshot are counted from the phone's own synced rows (the snapshot carries payment ids); the gate shows the snapshot's age either way.
 
+## Feature — payroll draft review, adjustments, reversal fix (2026-11-30)
+
+Reported from the test school: a November draft could only be confirmed (no edit, exclude, discard or regenerate — five staff at FCFA 0 left it stuck).
+
+- [x] **Draft lines editable** — `PATCH /finance/payroll/:runId/lines/:lineId` (base, hours on an hourly line, allowances, deductions, note). Stored on the payslip only (`editedAt`/`editedBy`/`note`, additive); the salary structure is never written. Whole XAF; negatives only on an adjustment.
+- [x] **Exclude / include** — `POST …/lines/:lineId/exclude`. Excluded rows leave the totals, stay `draft` on confirm (never paid, never numbered) and stay visible.
+- [x] **Add line by hand** — `POST …/lines` (somebody with no structure; every delta on an adjustment).
+- [x] **Regenerate draft** — `POST …/regenerate`: unedited lines recomputed from structures in force, edited lines kept, exclusions kept, newcomers added, unedited lines with no structure removed.
+- [x] **Discard draft** — `POST …/discard` (draft or approved-unpaid): run and lines soft-deleted, month generatable again.
+- [x] **Confirm dialog** lists staff/gross/deductions/net and how many lines are excluded. Confirming a run with no included line is refused (`NO_LINES`).
+- [x] Edit/exclude/add/regenerate/discard are refused while a payroll approval request is pending (`APPROVAL_PENDING`) — the approver would otherwise sign figures that moved.
+- [x] **Adjustments** — `POST …/:runId/adjustments` on a confirmed month opens "Month – Adjustment n" (`PayrollRun.adjustmentNo`, `adjustsRunId`, additive): an empty draft for delta lines (negatives allowed), confirmed with the month's payslip sequence, reversible. One open adjustment per month; the month itself cannot be reversed while an adjustment stands (`HAS_ADJUSTMENTS`).
+- [x] **Reversal fixed end to end.** Reversal mirrors used `runId: null`, so the SECOND time a month was paid and reversed its mirrors hit the payslip unique index (person, month, runId) against the first reversal's and the reversal failed half-written. Mirrors now carry `runId: "reversal:<runId>"`. Reversal already kept the run (status Reversed, reason, who, when), marked the originals reversed and netted the reports to zero via the mirrors — payroll writes no Expense rows, so there is no separate ledger entry to undo.
+- [x] **Index migration** — the one-live-run index is now `payroll_live_per_month_v2` on (schoolId, periodMonth, adjustmentNo). `db/ensurePayrollIndexes.js` runs at boot (never fatal): backfills `adjustmentNo: 0`, builds v2, then drops `payroll_live_per_month` / `schoolId_1_periodMonth_1`. `scripts/fix-payroll-index.js` runs the same with `--dry-run`.
+- [x] Web: `approved` status had no badge colour or label; added. Desktop: the six endpoints listed online-only (`coverage.js`). `check:payrollreview` (46 assertions).
+
+Notes:
+- "Blocked if the month's payslips were shared to staff": the app has no payslip sharing to staff yet, so there is nothing to check — add the guard when sharing exists.
+- [x] Mobile (read-only payroll list): adjustments are labelled "Month – Adjustment n" and listed under their month (additive `adjustment_no` column on `payroll_runs_cache`); `approved` has a badge and label. Fixed on the way: the run cache only ever inserted, so a draft discarded on the web would have stayed on the phone forever — a pull now drops this school's cached runs the server no longer lists. `check:payrollcache` (real SQLite, old table).
+
 ## Launch order
 
 1. `cd OfflineSchoolApp/backend && npm run check:all` on a stable machine (plus the web checks) — all green.

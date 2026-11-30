@@ -47,6 +47,17 @@ const payrollRunSchema = new mongoose.Schema(
       index:   true,
     },
 
+    /**
+     * 0 for the month's payroll itself; 1, 2, … for the supplementary runs
+     * that correct a confirmed month without reversing it ("November 2026 –
+     * Adjustment 1"). An adjustment holds only the delta lines, positive or
+     * negative, so one underpaid teacher does not cost every colleague their
+     * payslip. Part of the one-live-run-per-month key below.
+     */
+    adjustmentNo: { type: Number, default: 0, min: 0 },
+    /** The confirmed month run an adjustment corrects; null on the run itself. */
+    adjustsRunId: { type: String, default: null, index: true },
+
     /** Snapshot of the batch, so the list does not have to re-aggregate. */
     staffCount:      { type: Number, default: 0 },
     totalGross:      { type: Number, default: 0 },
@@ -69,6 +80,13 @@ const payrollRunSchema = new mongoose.Schema(
     reversedAt:  { type: Date,   default: null },
     reversalReason: { type: String, default: null, trim: true },
 
+    /**
+     * A draft that was thrown away rather than paid. Soft-deleted (deletedAt)
+     * so the month can be generated again, with who and when kept for the
+     * record. A discarded draft never had payslip numbers, so it leaves no gap.
+     */
+    discardedBy: { type: String, default: null },
+
     deletedAt: { type: Date, default: null, index: true },
   },
   {
@@ -79,31 +97,35 @@ const payrollRunSchema = new mongoose.Schema(
   }
 );
 
-// One live run per month. A reversed run does not block a fresh attempt, which
-// is the whole point of being able to reverse one.
+// One live run per month — per (month, adjustmentNo), so the month's own run
+// (adjustmentNo 0) is still unique while its numbered adjustments sit beside
+// it. A reversed or discarded run does not block a fresh attempt.
 //
-// "approved" had to join the filter — a run awaiting confirmation is very much
-// live, and leaving it out would let a second run be generated for the same
-// month while the first sat signed and unpaid.
-//
-// Given a NEW NAME deliberately. The previous index was declared without one,
-// so mongoose auto-named it "schoolId_1_periodMonth_1"; redefining that name
-// with a different partialFilterExpression raises IndexOptionsConflict on
-// connect and takes the app down at startup on every existing deployment. The
-// two coexist until scripts/fix-payroll-index.js drops the old one, and while
-// the old one is present a second run for an approved month is still blocked by
-// it anyway — the old filter is narrower, not wrong.
+// History: the first version had no name (auto-named
+// "schoolId_1_periodMonth_1"), the second was "payroll_live_per_month" keyed on
+// (schoolId, periodMonth) alone. Both would refuse an adjustment run, so
+// db/ensurePayrollIndexes.js builds this one at boot (autoIndex is off in
+// production), backfills adjustmentNo: 0 onto older runs first, and only then
+// drops the two predecessors. A NEW NAME again, for the same reason as before:
+// redefining an existing name with different options raises
+// IndexOptionsConflict on connect.
 payrollRunSchema.index(
-  { schoolId: 1, periodMonth: 1 },
+  { schoolId: 1, periodMonth: 1, adjustmentNo: 1 },
   {
     unique: true,
-    name:   "payroll_live_per_month",
+    name:   "payroll_live_per_month_v2",
     partialFilterExpression: {
       status:    { $in: ["draft", "approved", "confirmed"] },
       deletedAt: null,
     },
   }
 );
+
+payrollRunSchema.statics.LIVE_INDEX_NAME = "payroll_live_per_month_v2";
+payrollRunSchema.statics.OLD_LIVE_INDEX_NAMES = [
+  "schoolId_1_periodMonth_1",
+  "payroll_live_per_month",
+];
 
 module.exports =
   mongoose.models.PayrollRun ||

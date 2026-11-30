@@ -36,12 +36,18 @@ const ensureSchema = async (db) => {
       total_net        INTEGER NOT NULL DEFAULT 0,
       _fetched_at      TEXT
     )`);
+    // Pre-existing installs won't have it. 0 = the month's own run; n = the
+    // server's "Adjustment n" correcting a confirmed month.
+    await database.execAsync(
+      `ALTER TABLE ${RUNS} ADD COLUMN adjustment_no INTEGER NOT NULL DEFAULT 0`
+    ).catch(() => {});
   }, db);
 };
 
 const mapRun = (row) => ({
   _id:             row.id,
   periodMonth:     row.period_month,
+  adjustmentNo:    row.adjustment_no ?? 0,
   status:          row.status,
   staffCount:      row.staff_count,
   totalGross:      row.total_gross,
@@ -55,7 +61,8 @@ export const listCachedRuns = async () => {
   const db = await getDatabase();
   await ensureSchema(db);
   const rows = await db.getAllAsync(
-    `SELECT * FROM ${RUNS} ORDER BY period_month DESC`
+    // A month's adjustments sit directly under it, as on the web.
+    `SELECT * FROM ${RUNS} ORDER BY period_month DESC, adjustment_no ASC`
   );
   return (rows ?? []).map(mapRun);
 };
@@ -72,13 +79,24 @@ export const pullRuns = async ({ schoolId }) => {
   for (const r of runs) {
     await db.runAsync(
       `INSERT OR REPLACE INTO ${RUNS}
-         (id, school_id, period_month, status, staff_count,
+         (id, school_id, period_month, adjustment_no, status, staff_count,
           total_gross, total_deductions, total_net, _fetched_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [r._id, schoolId, r.periodMonth, r.status, r.staffCount ?? 0,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [r._id, schoolId, r.periodMonth, r.adjustmentNo ?? 0, r.status, r.staffCount ?? 0,
        r.totalGross ?? 0, r.totalDeductions ?? 0, r.totalNet ?? 0, now]
     ).catch(() => {});
   }
+
+  // The server's list is the whole truth for this school. A draft discarded
+  // in the web console is simply absent from it, and without this the phone
+  // would keep showing it forever.
+  const ids = runs.map((r) => String(r._id));
+  await db.runAsync(
+    ids.length
+      ? `DELETE FROM ${RUNS} WHERE school_id = ? AND id NOT IN (${ids.map(() => "?").join(", ")})`
+      : `DELETE FROM ${RUNS} WHERE school_id = ?`,
+    [schoolId, ...ids]
+  ).catch(() => {});
 
   return runs.length;
 };

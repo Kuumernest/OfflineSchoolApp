@@ -8,6 +8,8 @@ import type {
   PayType,
   PayrollRun,
   PayrollDetail,
+  Payslip,
+  PayslipLinePatch,
   StaffRef,
   FinanceReport,
   SpendMethod,
@@ -214,6 +216,62 @@ export async function reverseRun(
 ): Promise<{ reversed: number }> {
   const { data } = await api.post(`${BASE}/payroll/${runId}/reverse`, { schoolId, reason });
   return data as { reversed: number };
+}
+
+// ─── Reviewing a draft run ────────────────────────────────────────────────────
+//
+// All online-only. Edits live on the payslip; the salary structure is never
+// written back.
+
+export async function editPayslipLine(
+  runId: string,
+  lineId: string,
+  schoolId: string,
+  patch: PayslipLinePatch
+): Promise<{ run: PayrollRun; line: Payslip }> {
+  const { data } = await api.patch(`${BASE}/payroll/${runId}/lines/${lineId}`, { schoolId, ...patch });
+  return data as { run: PayrollRun; line: Payslip };
+}
+
+export async function setPayslipExcluded(
+  runId: string,
+  lineId: string,
+  schoolId: string,
+  excluded: boolean
+): Promise<{ run: PayrollRun; line: Payslip }> {
+  const { data } = await api.post(`${BASE}/payroll/${runId}/lines/${lineId}/exclude`, { schoolId, excluded });
+  return data as { run: PayrollRun; line: Payslip };
+}
+
+export async function addPayslipLine(
+  runId: string,
+  schoolId: string,
+  userId: string,
+  patch: PayslipLinePatch
+): Promise<{ run: PayrollRun; line: Payslip }> {
+  const { data } = await api.post(`${BASE}/payroll/${runId}/lines`, { schoolId, userId, ...patch });
+  return data as { run: PayrollRun; line: Payslip };
+}
+
+/** Rebuild unedited lines from the salary structures as they stand now. */
+export async function regenerateRun(
+  runId: string,
+  schoolId: string
+): Promise<{ run: PayrollRun; recomputed: number; kept: number; added: number; removed: number }> {
+  const { data } = await api.post(`${BASE}/payroll/${runId}/regenerate`, { schoolId });
+  return data as { run: PayrollRun; recomputed: number; kept: number; added: number; removed: number };
+}
+
+/** Throw a draft away; the month can then be generated again. */
+export async function discardRun(runId: string, schoolId: string): Promise<{ run: PayrollRun }> {
+  const { data } = await api.post(`${BASE}/payroll/${runId}/discard`, { schoolId });
+  return data as { run: PayrollRun };
+}
+
+/** Open "Adjustment n" against a confirmed month. */
+export async function createAdjustment(runId: string, schoolId: string): Promise<{ run: PayrollRun }> {
+  const { data } = await api.post(`${BASE}/payroll/${runId}/adjustments`, { schoolId });
+  return data as { run: PayrollRun };
 }
 
 // ─── Reports ──────────────────────────────────────────────────────────────────
