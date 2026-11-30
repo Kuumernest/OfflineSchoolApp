@@ -4,14 +4,20 @@
 //
 // The three-step shape is the whole point: generating writes nothing anybody
 // gets paid from, and payslip numbers are only minted on confirmation, so the
-// sequence contains no holes for runs that were discarded. A confirmed run is
-// never edited — it is reversed, which appends mirror payslips and leaves the
-// originals exactly as issued.
+// sequence contains no holes for runs that were discarded.
+//
+// While a draft: lines can be edited (stored on the payslip, never written back
+// to the salary record), excluded, added by hand; the whole draft can be
+// regenerated from the current salary records (edited lines kept) or discarded.
+//
+// Once confirmed a run is never edited. It is either corrected by an
+// "Adjustment n" run holding only the deltas, or reversed, which appends
+// mirror payslips and leaves the originals exactly as issued.
 
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Play, ChevronLeft, Info } from "lucide-react";
+import { Play, ChevronLeft, Info, Pencil, RotateCcw, Trash2, Plus, Ban, Undo2 } from "lucide-react";
 
 import { useUser }          from "@/store/auth.store";
 import { PageHeader }       from "@/components/ui/PageHeader";
@@ -33,19 +39,27 @@ import NeedsInternet        from "@/components/offline/NeedsInternet";
 import { useNeedsInternet } from "@/hooks/useNeedsInternet";
 import {
   fetchRuns, fetchRun, generateRun, confirmRun, reverseRun,
+  editPayslipLine, setPayslipExcluded, addPayslipLine,
+  regenerateRun, discardRun, createAdjustment, fetchStaff,
 } from "@/services/finance.service";
-import type { RunStatus, SpendMethod } from "@/types/finance.types";
+import type {
+  PayrollRun, Payslip, PayslipLinePatch, RunStatus, SpendMethod,
+} from "@/types/finance.types";
+import { PayslipLineModal } from "./PayslipLineModal";
 
 const METHODS: SpendMethod[] = ["cash", "mobile_money", "bank", "cheque", "other"];
 
-const STATUS_VARIANT: Record<RunStatus, "warning" | "success" | "danger"> = {
+const STATUS_VARIANT: Record<RunStatus, "warning" | "success" | "danger" | "info"> = {
   draft:     "warning",
+  approved:  "info",
   confirmed: "success",
   reversed:  "danger",
 };
 
 /** Current month as YYYY-MM, which is what the API expects. */
 const thisMonth = () => new Date().toISOString().slice(0, 7);
+
+const isAdjustment = (run?: Pick<PayrollRun, "adjustmentNo"> | null) => (run?.adjustmentNo ?? 0) > 0;
 
 export default function PayrollPage() {
   const { t }    = useTranslation();
@@ -61,6 +75,11 @@ export default function PayrollPage() {
   const [genOpen, setGenOpen]       = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [reverseOpen, setReverseOpen] = useState(false);
+  const [regenOpen, setRegenOpen]     = useState(false);
+  const [discardOpen, setDiscardOpen] = useState(false);
+  const [adjustOpen, setAdjustOpen]   = useState(false);
+  /** The line in the editor: a payslip, "new" to add one, or null when closed. */
+  const [editing, setEditing] = useState<Payslip | "new" | null>(null);
   const [month, setMonth]   = useState(thisMonth());
   const [method, setMethod] = useState<SpendMethod>("bank");
   const [reason, setReason] = useState("");
@@ -114,6 +133,72 @@ export default function PayrollPage() {
       toast({ kind: "error", title: t("payroll.reverseRun"), message: getErrorMessage(err) }),
   });
 
+  const staffQ = useQuery({
+    queryKey: ["finance", "staff", schoolId],
+    queryFn:  () => fetchStaff(schoolId),
+    enabled:  !!schoolId && editing === "new",
+  });
+
+  const fail = (title: string) => (err: unknown) =>
+    toast({ kind: "error", title, message: getErrorMessage(err) });
+
+  const lineMutation = useMutation({
+    mutationFn: ({ patch, userId }: { patch: PayslipLinePatch; userId?: string }) =>
+      editing && editing !== "new"
+        ? editPayslipLine(selectedId as string, editing._id, schoolId, patch)
+        : addPayslipLine(selectedId as string, schoolId, userId as string, patch),
+    onSuccess: () => {
+      toast({ kind: "success", title: t("payroll.lineSaved") });
+      setEditing(null);
+      invalidate();
+    },
+    onError: fail(t("payroll.editLineTitle")),
+  });
+
+  const excludeMutation = useMutation({
+    mutationFn: ({ lineId, excluded }: { lineId: string; excluded: boolean }) =>
+      setPayslipExcluded(selectedId as string, lineId, schoolId, excluded),
+    onSuccess: invalidate,
+    onError: fail(t("payroll.exclude")),
+  });
+
+  const regenMutation = useMutation({
+    mutationFn: () => regenerateRun(selectedId as string, schoolId),
+    onSuccess: (res) => {
+      toast({ kind: "success", title: t("payroll.regeneratedToast", res) });
+      setRegenOpen(false);
+      invalidate();
+    },
+    onError: fail(t("payroll.regenerate")),
+  });
+
+  const discardMutation = useMutation({
+    mutationFn: () => discardRun(selectedId as string, schoolId),
+    onSuccess: () => {
+      toast({ kind: "success", title: t("payroll.discardedToast") });
+      setDiscardOpen(false);
+      setSelectedId(null);
+      invalidate();
+    },
+    onError: fail(t("payroll.discard")),
+  });
+
+  const adjustMutation = useMutation({
+    mutationFn: () => createAdjustment(selectedId as string, schoolId),
+    onSuccess: (res) => {
+      toast({ kind: "success", title: t("payroll.adjustmentCreated") });
+      setAdjustOpen(false);
+      invalidate();
+      setSelectedId(res.run._id);
+    },
+    onError: fail(t("payroll.addAdjustment")),
+  });
+
+  const runLabel = (run: PayrollRun) =>
+    isAdjustment(run)
+      ? t("payroll.adjustmentLabel", { month: fmt.monthLabel(run.periodMonth), n: run.adjustmentNo })
+      : fmt.monthLabel(run.periodMonth);
+
   if (runsQ.isLoading) return <PageSpinner />;
 
   const runs = runsQ.data ?? [];
@@ -123,11 +208,16 @@ export default function PayrollPage() {
     const detail   = detailQ.data;
     const run      = detail?.run;
     const payslips = detail?.payslips ?? [];
+    const isDraft    = run?.status === "draft";
+    const adjustment = isAdjustment(run);
+    const excludedCount = payslips.filter((p) => p.excluded && p.status === "draft").length;
+    const includedCount = payslips.filter((p) => !p.excluded && !p.reversesId).length;
+    const onRun = new Set(payslips.map((p) => p.userId));
 
     return (
       <div className="space-y-5">
         <PageHeader
-          title={run ? fmt.monthLabel(run.periodMonth) : t("payroll.title")}
+          title={run ? runLabel(run) : t("payroll.title")}
           description={run ? t(`payroll.${run.status}`) : undefined}
           actions={
             <>
@@ -138,8 +228,35 @@ export default function PayrollPage() {
               >
                 {t("common.back")}
               </Button>
-              {run?.status === "draft" && (
-                <Button disabled={net.blocked} title={net.hint} onClick={() => setConfirmOpen(true)}>{t("payroll.confirmRun")}</Button>
+              {isDraft && !adjustment && (
+                <Button variant="secondary" icon={<RotateCcw className="h-4 w-4" />}
+                  disabled={net.blocked} title={net.hint} onClick={() => setRegenOpen(true)}>
+                  {t("payroll.regenerate")}
+                </Button>
+              )}
+              {isDraft && (
+                <Button variant="secondary" icon={<Plus className="h-4 w-4" />}
+                  disabled={net.blocked} title={net.hint} onClick={() => setEditing("new")}>
+                  {t("payroll.addLine")}
+                </Button>
+              )}
+              {(isDraft || run?.status === "approved") && (
+                <Button variant="ghost" icon={<Trash2 className="h-4 w-4" />}
+                  disabled={net.blocked} title={net.hint} onClick={() => setDiscardOpen(true)}>
+                  {t("payroll.discard")}
+                </Button>
+              )}
+              {(isDraft || run?.status === "approved") && (
+                <Button disabled={net.blocked || includedCount === 0} title={net.hint}
+                  onClick={() => setConfirmOpen(true)}>
+                  {t("payroll.confirmRun")}
+                </Button>
+              )}
+              {run?.status === "confirmed" && !adjustment && (
+                <Button variant="secondary" icon={<Plus className="h-4 w-4" />}
+                  disabled={net.blocked} title={net.hint} onClick={() => setAdjustOpen(true)}>
+                  {t("payroll.addAdjustment")}
+                </Button>
               )}
               {run?.status === "confirmed" && (
                 <Button variant="danger" disabled={net.blocked} title={net.hint} onClick={() => setReverseOpen(true)}>
@@ -156,10 +273,23 @@ export default function PayrollPage() {
           <div className="flex justify-center py-12"><Spinner /></div>
         ) : (
           <>
-            {run.status === "draft" && (
+            {(run.status === "draft" || adjustment) && run.status !== "reversed" && (
               <div className="flex items-start gap-2 rounded-card border border-warning/30 bg-warning/8 px-4 py-3 text-sm text-ink-body">
                 <Info className="mt-0.5 h-4 w-4 shrink-0 text-warning-text" aria-hidden="true" />
-                <p>{t("payroll.draftNotice")}</p>
+                <p>
+                  {run.status === "draft" && t("payroll.draftNotice")}
+                  {run.status === "draft" && adjustment && " "}
+                  {adjustment && t("payroll.adjustmentNotice")}
+                </p>
+              </div>
+            )}
+            {run.status === "reversed" && (
+              <div className="flex items-start gap-2 rounded-card border border-danger/30 bg-danger/8 px-4 py-3 text-sm text-ink-body">
+                <Info className="mt-0.5 h-4 w-4 shrink-0 text-danger-text" aria-hidden="true" />
+                <p>{t("payroll.reversedNotice", {
+                  date:   fmt.dateTime(run.reversedAt),
+                  reason: run.reversalReason ?? "—",
+                })}</p>
               </div>
             )}
 
@@ -198,12 +328,25 @@ export default function PayrollPage() {
                     <Th numeric>{t("salaries.allowances")}</Th>
                     <Th numeric>{t("salaries.deductions")}</Th>
                     <Th numeric>{t("salaries.net")}</Th>
+                    {isDraft && <Th />}
                   </Tr>
                 </THead>
                 <TBody>
+                  {payslips.length === 0 && (
+                    <Tr>
+                      <Td className="text-ink-muted">{t("payroll.noLines")}</Td>
+                    </Tr>
+                  )}
                   {payslips.map((p) => (
-                    <Tr key={p._id}>
-                      <Td className="font-medium text-ink">{p.staff?.name ?? p.userId}</Td>
+                    <Tr key={p._id} className={cn(p.excluded && "opacity-60")}>
+                      <Td className="font-medium text-ink">
+                        <span className={cn(p.excluded && "line-through")}>{p.staff?.name ?? p.userId}</span>
+                        {p.excluded && <Badge variant="danger" className="ml-2">{t("payroll.excludedBadge")}</Badge>}
+                        {p.editedAt && <Badge variant="info" className="ml-2">{t("payroll.editedBadge")}</Badge>}
+                        {p.note && (
+                          <span className="block text-[11px] font-normal text-ink-faint">{p.note}</span>
+                        )}
+                      </Td>
                       <Td className="text-ink-muted">
                         {p.payslipNo ?? (
                           <span className="text-ink-faint">{t("payroll.pendingNumber")}</span>
@@ -225,6 +368,23 @@ export default function PayrollPage() {
                       </Td>
                       <Td numeric className="text-ink-muted">{fmt.money(p.totalDeductions)}</Td>
                       <Td numeric className="font-semibold text-ink">{fmt.money(p.net)}</Td>
+                      {isDraft && (
+                        <Td numeric>
+                          <div className="flex justify-end gap-1">
+                            <Button size="sm" variant="ghost" icon={<Pencil className="h-3.5 w-3.5" />}
+                              disabled={net.blocked || !!p.excluded} title={net.hint}
+                              onClick={() => setEditing(p)}>
+                              {t("payroll.editLine")}
+                            </Button>
+                            <Button size="sm" variant="ghost"
+                              icon={p.excluded ? <Undo2 className="h-3.5 w-3.5" /> : <Ban className="h-3.5 w-3.5" />}
+                              disabled={net.blocked || excludeMutation.isPending} title={net.hint}
+                              onClick={() => excludeMutation.mutate({ lineId: p._id, excluded: !p.excluded })}>
+                              {p.excluded ? t("payroll.include") : t("payroll.exclude")}
+                            </Button>
+                          </div>
+                        </Td>
+                      )}
                     </Tr>
                   ))}
                 </TBody>
@@ -241,6 +401,24 @@ export default function PayrollPage() {
         >
           <div className="space-y-4">
             <p className="text-sm text-ink-muted">{t("payroll.confirmBody")}</p>
+            {run && (
+              <div className="rounded-card border border-line bg-surface-muted px-4 py-3 text-sm">
+                <p className="mb-2 font-medium text-ink">{t("payroll.confirmTotals")}</p>
+                <dl className="grid grid-cols-2 gap-y-1 tabular">
+                  <dt className="text-ink-muted">{t("payroll.staffLabel")}</dt>
+                  <dd className="text-right">{fmt.number(run.staffCount)}</dd>
+                  <dt className="text-ink-muted">{t("salaries.gross")}</dt>
+                  <dd className="text-right">{fmt.money(run.totalGross)}</dd>
+                  <dt className="text-ink-muted">{t("salaries.deductions")}</dt>
+                  <dd className="text-right">{fmt.money(run.totalDeductions)}</dd>
+                  <dt className="font-semibold text-ink">{t("salaries.net")}</dt>
+                  <dd className="text-right font-semibold text-ink">{fmt.money(run.totalNet)}</dd>
+                </dl>
+                {excludedCount > 0 && (
+                  <p className="mt-2 text-warning-text">{t("payroll.confirmExcluded", { count: excludedCount })}</p>
+                )}
+              </div>
+            )}
             <FormField label={t("fees.method")} required>
               <SelectField
                 value={method}
@@ -286,6 +464,45 @@ export default function PayrollPage() {
             </div>
           </div>
         </Modal>
+
+        <ConfirmDialog
+          open={regenOpen}
+          onClose={() => setRegenOpen(false)}
+          title={t("payroll.regenerateTitle")}
+          body={t("payroll.regenerateBody")}
+          action={t("payroll.regenerate")}
+          loading={regenMutation.isPending}
+          onConfirm={() => regenMutation.mutate()}
+        />
+        <ConfirmDialog
+          open={discardOpen}
+          onClose={() => setDiscardOpen(false)}
+          title={t("payroll.discardTitle")}
+          body={t("payroll.discardBody")}
+          action={t("payroll.discard")}
+          danger
+          loading={discardMutation.isPending}
+          onConfirm={() => discardMutation.mutate()}
+        />
+        <ConfirmDialog
+          open={adjustOpen}
+          onClose={() => setAdjustOpen(false)}
+          title={t("payroll.adjustmentTitle")}
+          body={t("payroll.adjustmentBody")}
+          action={t("payroll.addAdjustment")}
+          loading={adjustMutation.isPending}
+          onConfirm={() => adjustMutation.mutate()}
+        />
+
+        <PayslipLineModal
+          open={editing !== null}
+          onClose={() => setEditing(null)}
+          line={editing === "new" ? null : editing}
+          isAdjustment={adjustment}
+          staffOptions={(staffQ.data ?? []).filter((s) => !onRun.has(s._id))}
+          saving={lineMutation.isPending}
+          onSave={(patch, userId) => lineMutation.mutate({ patch, userId })}
+        />
       </div>
     );
   }
@@ -323,7 +540,15 @@ export default function PayrollPage() {
             <TBody>
               {runs.map((r) => (
                 <Tr key={r._id} onClick={() => setSelectedId(r._id)}>
-                  <Td className="font-medium text-ink">{fmt.monthLabel(r.periodMonth)}</Td>
+                  <Td className="font-medium text-ink">
+                    {isAdjustment(r) ? (
+                      <span className="pl-4 text-ink-body">
+                        ↳ {t("payroll.adjustmentBadge", { n: r.adjustmentNo })}
+                      </span>
+                    ) : (
+                      fmt.monthLabel(r.periodMonth)
+                    )}
+                  </Td>
                   <Td>
                     <Badge variant={STATUS_VARIANT[r.status]}>{t(`payroll.${r.status}`)}</Badge>
                   </Td>
@@ -366,5 +591,28 @@ export default function PayrollPage() {
         </form>
       </Modal>
     </div>
+  );
+}
+
+/** A plain yes/no dialog for the draft actions that need one. */
+function ConfirmDialog({
+  open, onClose, title, body, action, danger = false, loading, onConfirm,
+}: {
+  open: boolean; onClose: () => void; title: string; body: string;
+  action: string; danger?: boolean; loading: boolean; onConfirm: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Modal open={open} onClose={onClose} title={title} size="sm">
+      <div className="space-y-4">
+        <p className="text-sm text-ink-muted">{body}</p>
+        <div className="flex justify-end gap-2 border-t border-line pt-4">
+          <Button variant="secondary" onClick={onClose}>{t("common.cancel")}</Button>
+          <Button variant={danger ? "danger" : "primary"} loading={loading} onClick={onConfirm}>
+            {action}
+          </Button>
+        </div>
+      </div>
+    </Modal>
   );
 }

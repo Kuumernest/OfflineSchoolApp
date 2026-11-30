@@ -1032,6 +1032,15 @@ async function startServer() {
     // done; see db/ensureStaffNoIndex.js.
     await require("./db/ensureStaffNoIndex").ensureStaffNumbers();
 
+    // Payroll: the one-live-run-per-(month, adjustment) index, replacing the
+    // per-month one that refused adjustment runs. Never fatal; see
+    // db/ensurePayrollIndexes.js.
+    try {
+      await require("./db/ensurePayrollIndexes").ensurePayrollIndexes();
+    } catch (err) {
+      console.error("[indexes] payroll index check failed — " + err.message);
+    }
+
     // The sync tombstones (models/SyncTombstone.js): one per hard-deleted row,
     // read by GET /sync/pull. Built here, as above — autoIndex is off in
     // production, and the collection only ever gains rows by upsert on its own

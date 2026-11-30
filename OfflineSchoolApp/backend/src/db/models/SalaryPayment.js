@@ -92,6 +92,24 @@ const salaryPaymentSchema = new mongoose.Schema(
     paidAt: { type: Date,   default: null },
     paidBy: { type: String, default: null },
 
+    // ── Draft review ─────────────────────────────────────────────────────────
+    /**
+     * Left off this run by the person reviewing it. Only possible while the
+     * run is a draft; an excluded row is never paid, never numbered and never
+     * counted in the run's totals, and it stays visible (status "draft") so a
+     * confirmed run still shows who was deliberately left out.
+     */
+    excluded:   { type: Boolean, default: false },
+    /**
+     * Set when somebody changed the figures by hand (or added the row by
+     * hand). The change lives on this payslip only — the staff member's
+     * salary structure is never touched — and "regenerate" leaves edited rows
+     * alone rather than overwrite a correction somebody made on purpose.
+     */
+    editedAt:   { type: Date,   default: null },
+    editedBy:   { type: String, default: null },
+    note:       { type: String, default: null, trim: true, maxlength: 500 },
+
     reversesId:     { type: String, default: null, index: true },
     reversedById:   { type: String, default: null },
     reversalReason: { type: String, default: null, trim: true },

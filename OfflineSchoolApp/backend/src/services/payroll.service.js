@@ -7,6 +7,16 @@ const SalaryStructure = require("../db/models/SalaryStructure");
 const SalaryPayment   = require("../db/models/SalaryPayment");
 const PayrollRun      = require("../db/models/PayrollRun");
 const TeacherAttendance = require("../db/models/Attendance").TeacherAttendance;
+const ApprovalRequest = require("../db/models/ApprovalRequest");
+const User            = require("../db/models/User");
+
+/** An error the routes turn into a JSON response with this status and code. */
+const fail = (message, code, status = 400) => {
+  const err = new Error(message);
+  err.code   = code;
+  err.status = status;
+  return err;
+};
 
 /**
  * Payroll arithmetic, in one place — the same reason fees.service exists.
@@ -245,6 +255,7 @@ const generateRun = async ({ schoolId, periodMonth, generatedBy }) => {
   const run = await PayrollRun.create({
     schoolId,
     periodMonth,
+    adjustmentNo: 0,
     status:      "draft",
     generatedBy: generatedBy ?? null,
     staffCount:  structures.length,
@@ -302,6 +313,377 @@ const generateRun = async ({ schoolId, periodMonth, generatedBy }) => {
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
+// TOTALS
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Gross, deductions and net from the three parts of a payslip. Pure. */
+const figuresFrom = ({ baseAmount, allowances, deductions }) => {
+  const gross           = baseAmount + allowances.reduce((s, a) => s + a.amount, 0);
+  const totalDeductions = deductions.reduce((s, d) => s + d.amount, 0);
+  return { gross, totalDeductions, net: gross - totalDeductions };
+};
+
+/**
+ * Re-derive a run's snapshot totals from its live, included lines.
+ * Called after every change to a draft, so the list never disagrees with the
+ * lines beneath it.
+ */
+const recomputeTotals = async (run) => {
+  const lines = await SalaryPayment.find({
+    schoolId: run.schoolId, runId: String(run._id),
+    deletedAt: null, excluded: { $ne: true },
+  }).select("gross totalDeductions net").lean();
+  const summary = {
+    staffCount:      lines.length,
+    totalGross:      lines.reduce((s, l) => s + (l.gross ?? 0), 0),
+    totalDeductions: lines.reduce((s, l) => s + (l.totalDeductions ?? 0), 0),
+    totalNet:        lines.reduce((s, l) => s + (l.net ?? 0), 0),
+  };
+  await PayrollRun.updateOne({ _id: run._id }, { $set: summary });
+  Object.assign(run, summary);
+  return summary;
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// REVIEWING A DRAFT
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * The run, if it may still be changed.
+ *
+ * Only a draft is editable. An approved run was signed off as it stands, and a
+ * draft with an approval request pending is being looked at by somebody who
+ * would otherwise approve figures that have since moved — so that request has
+ * to be withdrawn first.
+ */
+const loadEditableRun = async (schoolId, runId, { allow = ["draft"] } = {}) => {
+  const run = await PayrollRun.findOne({ _id: runId, schoolId, deletedAt: null });
+  if (!run) throw fail("Payroll run not found", "NOT_FOUND", 404);
+  if (!allow.includes(run.status)) {
+    throw fail(`This run is already ${run.status} and can no longer be changed`, "NOT_DRAFT", 409);
+  }
+  const pending = await ApprovalRequest.exists({
+    schoolId, kind: "payroll", targetId: String(run._id), status: "pending", deletedAt: null,
+  });
+  if (pending) {
+    throw fail(
+      "This run is waiting for approval. Withdraw the approval request before changing it.",
+      "APPROVAL_PENDING", 409
+    );
+  }
+  return run;
+};
+
+/**
+ * Validate allowance / deduction lines from a request.
+ * Whole XAF; negative only on an adjustment run, where a line is a delta.
+ */
+const cleanLines = (lines, { allowNegative, what }) => {
+  if (lines === undefined) return undefined;
+  if (!Array.isArray(lines)) throw fail(`${what} must be a list`, "VALIDATION_ERROR");
+  return lines.map((l, i) => {
+    const label  = String(l?.label ?? "").trim();
+    const amount = Number(l?.amount);
+    if (!label) throw fail(`${what} line ${i + 1} needs a label`, "VALIDATION_ERROR");
+    if (!Number.isInteger(amount)) {
+      throw fail(`${what} "${label}" must be a whole amount`, "VALIDATION_ERROR");
+    }
+    if (amount < 0 && !allowNegative) {
+      throw fail(`${what} "${label}" cannot be negative`, "VALIDATION_ERROR");
+    }
+    const code = String(l?.code ?? "").trim() ||
+      label.toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 32) ||
+      `LINE_${i + 1}`;
+    return { code, label, amount };
+  });
+};
+
+const cleanAmount = (value, { allowNegative, what }) => {
+  if (value === undefined) return undefined;
+  const n = Number(value);
+  if (value === null || value === "" || !Number.isInteger(n)) {
+    throw fail(`${what} must be a whole amount`, "VALIDATION_ERROR");
+  }
+  if (n < 0 && !allowNegative) throw fail(`${what} cannot be negative`, "VALIDATION_ERROR");
+  return n;
+};
+
+/**
+ * Change one draft line by hand.
+ *
+ * Stored on the payslip only — the staff member's salary structure is not
+ * touched, so next month starts from the structure again. The row is marked
+ * edited, which is what keeps "regenerate" from overwriting it.
+ *
+ * An hourly line may be corrected by its hours instead of its base; the base is
+ * then rate × hours, the way generation computed it.
+ */
+const editLine = async ({ schoolId, runId, lineId, patch = {}, editedBy }) => {
+  const run  = await loadEditableRun(schoolId, runId);
+  const line = await SalaryPayment.findOne({
+    _id: lineId, schoolId, runId: String(run._id), deletedAt: null,
+  });
+  if (!line) throw fail("Payslip line not found", "NOT_FOUND", 404);
+
+  const allowNegative = run.adjustmentNo > 0;
+  const allowances = cleanLines(patch.allowances, { allowNegative, what: "Allowance" });
+  const deductions = cleanLines(patch.deductions, { allowNegative, what: "Deduction" });
+  let baseAmount   = cleanAmount(patch.baseAmount, { allowNegative, what: "Base pay" });
+
+  if (patch.hoursWorked !== undefined && line.payType === "hourly") {
+    const hours = Number(patch.hoursWorked);
+    if (!Number.isFinite(hours) || hours < 0) {
+      throw fail("Hours must be zero or more", "VALIDATION_ERROR");
+    }
+    line.hoursWorked = Math.round(hours * 100) / 100;
+    if (baseAmount === undefined) {
+      baseAmount = Math.round((line.hourlyRate ?? 0) * line.hoursWorked);
+    }
+  }
+
+  if (baseAmount !== undefined) line.baseAmount = baseAmount;
+  if (allowances !== undefined) line.allowances = allowances;
+  if (deductions !== undefined) line.deductions = deductions;
+  if (patch.note !== undefined) {
+    line.note = patch.note === null ? null : String(patch.note).trim().slice(0, 500) || null;
+  }
+
+  Object.assign(line, figuresFrom({
+    baseAmount: line.baseAmount,
+    allowances: line.allowances,
+    deductions: line.deductions,
+  }));
+  line.editedAt = new Date();
+  line.editedBy = editedBy ?? null;
+  await line.save();
+
+  await recomputeTotals(run);
+  return { run, line };
+};
+
+/** Leave a line off this run, or put it back. Draft only. */
+const setLineExcluded = async ({ schoolId, runId, lineId, excluded, by }) => {
+  const run = await loadEditableRun(schoolId, runId);
+  const line = await SalaryPayment.findOne({
+    _id: lineId, schoolId, runId: String(run._id), deletedAt: null,
+  });
+  if (!line) throw fail("Payslip line not found", "NOT_FOUND", 404);
+  line.excluded = Boolean(excluded);
+  await line.save();
+  await recomputeTotals(run);
+  return { run, line, by };
+};
+
+/**
+ * Add a line by hand — on an adjustment run this is how every delta gets in,
+ * and on a month run it covers somebody who has no salary structure yet.
+ * Counts as edited, so regenerating keeps it.
+ */
+const addLine = async ({ schoolId, runId, userId, patch = {}, addedBy }) => {
+  const run = await loadEditableRun(schoolId, runId);
+  if (!userId) throw fail("Choose the member of staff", "VALIDATION_ERROR");
+
+  const staff = await User.findOne({ _id: String(userId), schoolId }).select("_id").lean();
+  if (!staff) throw fail("That member of staff is not in this school", "VALIDATION_ERROR");
+
+  const allowNegative = run.adjustmentNo > 0;
+  const baseAmount = cleanAmount(patch.baseAmount ?? 0, { allowNegative, what: "Base pay" });
+  const allowances = cleanLines(patch.allowances ?? [], { allowNegative, what: "Allowance" });
+  const deductions = cleanLines(patch.deductions ?? [], { allowNegative, what: "Deduction" });
+
+  let line;
+  try {
+    line = await SalaryPayment.create({
+      schoolId,
+      userId:      String(userId),
+      runId:       String(run._id),
+      periodMonth: run.periodMonth,
+      structureId: null,
+      payType:     "monthly",
+      baseAmount,
+      allowances,
+      deductions,
+      ...figuresFrom({ baseAmount, allowances, deductions }),
+      status:      "draft",
+      note:        patch.note ? String(patch.note).trim().slice(0, 500) : null,
+      editedAt:    new Date(),
+      editedBy:    addedBy ?? null,
+    });
+  } catch (err) {
+    if (err?.code === 11000) {
+      throw fail("That person already has a line on this run — edit it instead", "LINE_EXISTS", 409);
+    }
+    throw err;
+  }
+  await recomputeTotals(run);
+  return { run, line };
+};
+
+/**
+ * Rebuild a month's draft from the salary structures as they stand now — for
+ * when a salary was wrong in the staff record and has since been fixed.
+ *
+ *   • a line nobody edited is recomputed (its exclusion, if any, is kept —
+ *     that was somebody's decision too);
+ *   • an edited line is left exactly as it is;
+ *   • somebody newly in force gets a line;
+ *   • an unedited line whose structure is no longer in force is removed.
+ *
+ * Month runs only: an adjustment has no structures behind it, only deltas.
+ */
+const regenerateRun = async ({ schoolId, runId }) => {
+  const run = await loadEditableRun(schoolId, runId);
+  if (run.adjustmentNo > 0) {
+    throw fail("An adjustment run is entered by hand and cannot be regenerated", "IS_ADJUSTMENT", 409);
+  }
+
+  const structures = await structuresInForce(schoolId, run.periodMonth);
+  const hourlyIds = structures
+    .filter((s) => (s.payType ?? "monthly") === "hourly")
+    .map((s) => String(s.userId));
+  const hoursByTeacher = await hoursWorkedInMonth(schoolId, hourlyIds, run.periodMonth);
+
+  const existing = await SalaryPayment.find({
+    schoolId, runId: String(run._id), deletedAt: null,
+  }).lean();
+  const byUser = new Map(existing.map((l) => [String(l.userId), l]));
+
+  const ops = [];
+  const inserts = [];
+  const seen = new Set();
+  let recomputed = 0, kept = 0, added = 0, removed = 0;
+
+  for (const s of structures) {
+    const uid = String(s.userId);
+    if (seen.has(uid)) continue;
+    seen.add(uid);
+    const hourly = (s.payType ?? "monthly") === "hourly";
+    const slot = hourly ? hoursByTeacher.get(uid) : undefined;
+    const hoursWorked = slot ? Math.round((slot.minutes / 60) * 100) / 100 : null;
+    const figures = computeFromStructure(s, hoursWorked);
+    const current = byUser.get(uid);
+
+    if (current?.editedAt) { kept++; continue; }
+    if (current) {
+      ops.push({
+        updateOne: {
+          filter: { _id: current._id },
+          update: { $set: { structureId: String(s._id), ...figures } },
+        },
+      });
+      recomputed++;
+    } else {
+      inserts.push({
+        schoolId, userId: uid, runId: String(run._id), periodMonth: run.periodMonth,
+        structureId: String(s._id), ...figures, status: "draft",
+      });
+      added++;
+    }
+  }
+
+  const now = new Date();
+  for (const l of existing) {
+    if (seen.has(String(l.userId))) continue;
+    if (l.editedAt) { kept++; continue; }
+    ops.push({ updateOne: { filter: { _id: l._id }, update: { $set: { deletedAt: now } } } });
+    removed++;
+  }
+
+  if (ops.length)     await SalaryPayment.bulkWrite(ops, { ordered: false });
+  if (inserts.length) await SalaryPayment.insertMany(inserts, { ordered: false });
+
+  run.generatedAt = now;
+  await run.save();
+  await recomputeTotals(run);
+  return { run, recomputed, kept, added, removed };
+};
+
+/**
+ * Throw a draft away so the month (or the adjustment) can be done again.
+ *
+ * Soft: the run and its lines get deletedAt, which takes them out of every
+ * listing, total and the one-live-run index. Nothing was numbered or paid, so
+ * nothing needs reversing. An approved-but-unpaid run may be discarded too —
+ * nobody has been paid from it either.
+ */
+const discardRun = async ({ schoolId, runId, discardedBy }) => {
+  const run = await loadEditableRun(schoolId, runId, { allow: ["draft", "approved"] });
+  const now = new Date();
+  await SalaryPayment.updateMany(
+    { schoolId, runId: String(run._id), deletedAt: null, status: "draft" },
+    { $set: { deletedAt: now } }
+  );
+  run.deletedAt   = now;
+  run.discardedBy = discardedBy ?? null;
+  await run.save();
+  return { run };
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ADJUSTMENTS
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Open a supplementary run against a confirmed month: "Adjustment n".
+ *
+ * Starts empty; the deltas are added line by line and may be negative (an
+ * overpayment clawed back). It then goes through the same draft → (approved)
+ * → confirmed path as any run, with its own payslip numbers from the month's
+ * sequence, and can itself be reversed. One open adjustment at a time per
+ * month, so two people do not each correct the same teacher.
+ */
+const createAdjustment = async ({ schoolId, runId, generatedBy }) => {
+  const base = await PayrollRun.findOne({ _id: runId, schoolId, deletedAt: null });
+  if (!base) throw fail("Payroll run not found", "NOT_FOUND", 404);
+  if (base.adjustmentNo > 0) {
+    throw fail("Adjust the month's own run, not an adjustment", "IS_ADJUSTMENT", 409);
+  }
+  if (base.status !== "confirmed") {
+    throw fail(
+      "Only a confirmed run can be adjusted — a draft can simply be edited",
+      "NOT_CONFIRMED", 409
+    );
+  }
+
+  const open = await PayrollRun.findOne({
+    schoolId, adjustsRunId: String(base._id), deletedAt: null,
+    status: { $in: ["draft", "approved"] },
+  }).lean();
+  if (open) {
+    throw fail(
+      `Adjustment ${open.adjustmentNo} for this month is still open. Confirm or discard it first.`,
+      "ADJUSTMENT_OPEN", 409
+    );
+  }
+
+  // Numbered over every adjustment ever made for the month, reversed and
+  // discarded included, so "Adjustment 2" always means the same run.
+  const last = await PayrollRun.findOne({ schoolId, adjustsRunId: String(base._id) })
+    .sort({ adjustmentNo: -1 }).select("adjustmentNo").lean();
+
+  try {
+    const run = await PayrollRun.create({
+      schoolId,
+      periodMonth:  base.periodMonth,
+      adjustmentNo: (last?.adjustmentNo ?? 0) + 1,
+      adjustsRunId: String(base._id),
+      status:       "draft",
+      generatedBy:  generatedBy ?? null,
+      staffCount:   0,
+    });
+    return { run };
+  } catch (err) {
+    if (err?.code === 11000) {
+      throw fail(
+        "Another adjustment for this month was just opened. Refresh and try again.",
+        "ADJUSTMENT_OPEN", 409
+      );
+    }
+    throw err;
+  }
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
 // CONFIRM
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -333,9 +715,19 @@ const confirmRun = async ({ schoolId, runId, method, confirmedBy }) => {
     throw err;
   }
 
+  // Excluded rows stay drafts: never paid, never numbered.
   const drafts = await SalaryPayment.find({
-    schoolId, runId, status: "draft", deletedAt: null,
+    schoolId, runId, status: "draft", deletedAt: null, excluded: { $ne: true },
   });
+  if (!drafts.length) {
+    throw fail(
+      "There is nobody to pay on this run — every line is excluded or it has no lines",
+      "NO_LINES", 409
+    );
+  }
+
+  // The totals the payer saw are the ones the run keeps.
+  await recomputeTotals(run);
 
   const now     = new Date();
   const numbers = await reservePayslipNos(schoolId, run.periodMonth, drafts.length);
@@ -389,6 +781,23 @@ const reverseRun = async ({ schoolId, runId, reason, reversedBy }) => {
     throw err;
   }
 
+  // A month's run with adjustments still standing against it: reversing the
+  // run alone would leave the deltas paid against a month that no longer
+  // exists. The adjustments go first (or are discarded, while drafts).
+  if (!run.adjustmentNo) {
+    const open = await PayrollRun.countDocuments({
+      schoolId, adjustsRunId: String(run._id), deletedAt: null,
+      status: { $in: ["draft", "approved", "confirmed"] },
+    });
+    if (open) {
+      throw fail(
+        `This month has ${open} adjustment run(s) still standing. ` +
+        "Reverse or discard them first, then reverse the month.",
+        "HAS_ADJUSTMENTS", 409
+      );
+    }
+  }
+
   const paid = await SalaryPayment.find({
     schoolId, runId, status: "paid", reversesId: null, deletedAt: null,
   });
@@ -407,10 +816,13 @@ const reverseRun = async ({ schoolId, runId, reason, reversedBy }) => {
       _id:             revIds[i],
       schoolId,
       userId:          original.userId,
-      // Deliberately not attached to the run: the run is being closed out, and
-      // a reversal that shared its runId would trip the one-payslip-per-person
-      // unique index.
-      runId:           null,
+      // Not the run's own id: a reversal sharing it would trip the
+      // one-payslip-per-(person, month, runId) unique index against the
+      // original. Nor null, which it used to be — then the SECOND time a month
+      // was paid and reversed, its mirrors collided with the first reversal's
+      // on (person, month, null) and the reversal failed half-written. A tag
+      // per run is unique by construction.
+      runId:           `reversal:${run._id}`,
       periodMonth:     original.periodMonth,
       structureId:     original.structureId,
       payType:         original.payType,
@@ -473,4 +885,12 @@ module.exports = {
   generateRun,
   confirmRun,
   reverseRun,
+  figuresFrom,
+  recomputeTotals,
+  editLine,
+  setLineExcluded,
+  addLine,
+  regenerateRun,
+  discardRun,
+  createAdjustment,
 };

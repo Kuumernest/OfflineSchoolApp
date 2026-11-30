@@ -72,7 +72,7 @@ export interface SalaryStructure {
   staff?:        StaffRef | null;
 }
 
-export type RunStatus = "draft" | "confirmed" | "reversed";
+export type RunStatus = "draft" | "approved" | "confirmed" | "reversed";
 
 export interface PayrollRun {
   _id:             string;
@@ -87,7 +87,12 @@ export interface PayrollRun {
   generatedAt?:    string;
   confirmedAt?:    string | null;
   reversedAt?:     string | null;
+  reversedBy?:     string | null;
   reversalReason?: string | null;
+  /** 0 for the month's own run; n for "Adjustment n" against it. */
+  adjustmentNo?:   number;
+  /** The confirmed month run an adjustment corrects. */
+  adjustsRunId?:   string | null;
 }
 
 export interface PayslipLine {
@@ -118,7 +123,21 @@ export interface Payslip {
   method?:         SpendMethod;
   paidAt?:         string | null;
   reversesId?:     string | null;
+  /** Left off this run while it was a draft: never paid, never numbered. */
+  excluded?:       boolean;
+  /** Changed (or added) by hand; regenerate leaves it alone. */
+  editedAt?:       string | null;
+  note?:           string | null;
   staff?:          StaffRef | null;
+}
+
+/** What a draft line edit may change. Amounts are whole XAF. */
+export interface PayslipLinePatch {
+  baseAmount?:  number;
+  hoursWorked?: number;
+  allowances?:  Pick<PayslipLine, "label" | "amount" | "code">[];
+  deductions?:  Pick<PayslipLine, "label" | "amount" | "code">[];
+  note?:        string | null;
 }
 
 export interface PayrollDetail {

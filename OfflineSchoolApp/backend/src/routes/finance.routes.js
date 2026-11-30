@@ -23,6 +23,12 @@ const {
   reverseRun,
   endOfMonth,
   hoursWorkedInMonth,
+  editLine,
+  setLineExcluded,
+  addLine,
+  regenerateRun,
+  discardRun,
+  createAdjustment,
 } = require("../services/payroll.service");
 
 const financeReports = require("../services/financeReports.service");
@@ -664,8 +670,9 @@ router.get("/payroll", canReadPayroll, asyncHandler(async (req, res) => {
   const schoolId = resolveSchoolId(req, req.query.schoolId);
   if (!schoolId) return bad(res, "schoolId is required");
 
+  // A month's adjustments sit directly under it, in order.
   const rows = await PayrollRun.find({ schoolId, deletedAt: null })
-    .sort({ periodMonth: -1 }).lean();
+    .sort({ periodMonth: -1, adjustmentNo: 1 }).lean();
   return res.json({ success: true, count: rows.length, data: rows });
 }));
 
@@ -723,7 +730,8 @@ router.post("/payroll/generate", canRunPayroll, asyncHandler(async (req, res) =>
     if (err?.code === 11000) {
       return res.status(409).json({
         success: false, code: "RUN_EXISTS",
-        message: "A payroll run already exists for that month. Reverse it before generating another.",
+        message: "A payroll run already exists for that month. Discard it (if still a draft) " +
+                 "or reverse it before generating another.",
       });
     }
     throw err;
@@ -856,6 +864,87 @@ router.post("/payroll/:runId/reverse", canRunPayroll, asyncHandler(async (req, r
     }
     throw err;
   }
+}));
+
+// ── Reviewing a draft ────────────────────────────────────────────────────────
+//
+// All online-only, like generate: the figures are the server's, and every one
+// of these changes the totals somebody is about to pay from.
+
+/** Wrap a service call, turning its coded errors into JSON responses. */
+const payrollAction = (fn) => asyncHandler(async (req, res) => {
+  const schoolId = resolveSchoolId(req, req.body?.schoolId ?? req.query.schoolId);
+  if (!schoolId) return bad(res, "schoolId is required");
+  const by = req.user?._id ? String(req.user._id) : null;
+  try {
+    const result = await fn({ req, schoolId, by });
+    return res.status(result?.status ?? 200).json({ success: true, ...result?.body });
+  } catch (err) {
+    if (err.status) {
+      return res.status(err.status).json({ success: false, code: err.code, message: err.message });
+    }
+    if (err?.name === "ValidationError") {
+      return bad(res, err.message, "VALIDATION_ERROR");
+    }
+    throw err;
+  }
+});
+
+const linePatch = (body = {}) => {
+  const patch = {};
+  for (const k of ["baseAmount", "hoursWorked", "allowances", "deductions", "note"]) {
+    if (body[k] !== undefined) patch[k] = body[k];
+  }
+  return patch;
+};
+
+// PATCH /api/finance/payroll/:runId/lines/:lineId
+//   { baseAmount?, hoursWorked?, allowances?, deductions?, note? }
+// The change is stored on this payslip only; the salary structure is untouched.
+router.patch("/payroll/:runId/lines/:lineId", canRunPayroll, payrollAction(async ({ req, schoolId, by }) => {
+  const { run, line } = await editLine({
+    schoolId, runId: req.params.runId, lineId: req.params.lineId,
+    patch: linePatch(req.body), editedBy: by,
+  });
+  return { body: { run, line } };
+}));
+
+// POST /api/finance/payroll/:runId/lines/:lineId/exclude   { excluded: true|false }
+router.post("/payroll/:runId/lines/:lineId/exclude", canRunPayroll, payrollAction(async ({ req, schoolId, by }) => {
+  const { run, line } = await setLineExcluded({
+    schoolId, runId: req.params.runId, lineId: req.params.lineId,
+    excluded: req.body?.excluded !== false, by,
+  });
+  return { body: { run, line } };
+}));
+
+// POST /api/finance/payroll/:runId/lines   { userId, baseAmount?, allowances?, deductions?, note? }
+router.post("/payroll/:runId/lines", canRunPayroll, payrollAction(async ({ req, schoolId, by }) => {
+  const { run, line } = await addLine({
+    schoolId, runId: req.params.runId, userId: req.body?.userId,
+    patch: linePatch(req.body), addedBy: by,
+  });
+  return { status: 201, body: { run, line } };
+}));
+
+// POST /api/finance/payroll/:runId/regenerate
+router.post("/payroll/:runId/regenerate", canRunPayroll, payrollAction(async ({ req, schoolId }) => {
+  const result = await regenerateRun({ schoolId, runId: req.params.runId });
+  return { body: result };
+}));
+
+// POST /api/finance/payroll/:runId/discard
+router.post("/payroll/:runId/discard", canRunPayroll, payrollAction(async ({ req, schoolId, by }) => {
+  const { run } = await discardRun({ schoolId, runId: req.params.runId, discardedBy: by });
+  return { body: { run, message: "Draft discarded. The month can be generated again." } };
+}));
+
+// POST /api/finance/payroll/:runId/adjustments
+// Opens "Adjustment n" against a confirmed month: an empty draft run for the
+// deltas, confirmed (and reversible) like any other run.
+router.post("/payroll/:runId/adjustments", canRunPayroll, payrollAction(async ({ req, schoolId, by }) => {
+  const { run } = await createAdjustment({ schoolId, runId: req.params.runId, generatedBy: by });
+  return { status: 201, body: { run } };
 }));
 
 // ─────────────────────────────────────────────────────────────────────────────
