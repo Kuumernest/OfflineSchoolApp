@@ -491,6 +491,16 @@ const addLine = async ({ schoolId, runId, userId, patch = {}, addedBy }) => {
   const allowances = cleanLines(patch.allowances ?? [], { allowNegative, what: "Allowance" });
   const deductions = cleanLines(patch.deductions ?? [], { allowNegative, what: "Deduction" });
 
+  // Checked here, not left to the unique index alone: production runs with
+  // autoIndex off, and an index still building (or never built) would let a
+  // second line for the same person through — paid twice in one run.
+  const already = await SalaryPayment.exists({
+    schoolId, runId: String(run._id), userId: String(userId), deletedAt: null,
+  });
+  if (already) {
+    throw fail("That person already has a line on this run — edit it instead", "LINE_EXISTS", 409);
+  }
+
   let line;
   try {
     line = await SalaryPayment.create({
