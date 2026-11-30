@@ -51,6 +51,7 @@ const toBadge = (tone) => {
 };
 const STATUS_STYLE = {
   draft:     toBadge("warning"),
+  approved:  toBadge("info"),
   confirmed: toBadge("success"),
   reversed:  toBadge("error"),
 };
@@ -169,7 +170,14 @@ export default function PayrollScreen() {
                 >
                   <IconSquare icon="cash" accent="teal" size={32} />
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={styles.runMonth}>{formatMonth(r.periodMonth)}</Text>
+                    <Text style={styles.runMonth} numberOfLines={1}>
+                      {r.adjustmentNo > 0
+                        ? t("payroll.adjustmentLabel", {
+                            month: formatMonth(r.periodMonth),
+                            n:     r.adjustmentNo,
+                          })
+                        : formatMonth(r.periodMonth)}
+                    </Text>
                     <Text style={styles.runMeta}>
                       {formatNumber(r.staffCount)} · {t("salaries.net")}{" "}
                       <Text style={styles.netFigure}>{formatMoney(r.totalNet)}</Text>

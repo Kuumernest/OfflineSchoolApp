@@ -216,7 +216,7 @@ Reported from the test school: a November draft could only be confirmed (no edit
 
 Notes:
 - "Blocked if the month's payslips were shared to staff": the app has no payslip sharing to staff yet, so there is nothing to check — add the guard when sharing exists.
-- Mobile (read-only payroll list) shows an adjustment as a second row for the same month without the "Adjustment n" label — its cache table has no `adjustment_no` column yet.
+- [x] Mobile (read-only payroll list): adjustments are labelled "Month – Adjustment n" and listed under their month (additive `adjustment_no` column on `payroll_runs_cache`); `approved` has a badge and label. Fixed on the way: the run cache only ever inserted, so a draft discarded on the web would have stayed on the phone forever — a pull now drops this school's cached runs the server no longer lists. `check:payrollcache` (real SQLite, old table).
 
 ## Launch order
 
