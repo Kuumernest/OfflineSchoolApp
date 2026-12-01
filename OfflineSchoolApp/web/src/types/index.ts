@@ -186,8 +186,42 @@ export interface Teacher {
   schoolId:   string;
   isActive:   boolean;
   subjects?:  Subject[];
+  /** What the teacher filled in on their own profile screen; null until they save one. */
+  profile?:   TeacherProfile | null;
   createdAt?: string;
   updatedAt?: string;
+}
+
+/**
+ * A teacher's own profile (users.teacherProfile), as the phone's profile
+ * screen saves it — backend/src/services/teacherProfile.service.js. Every field
+ * is free text; gender, qualification and employmentType hold codes
+ * ("female", "masters", "full_time") the screens turn into words.
+ */
+export interface TeacherProfile {
+  firstName?:         string;
+  lastName?:          string;
+  gender?:            string;
+  dateOfBirth?:       string;
+  nationalId?:        string;
+  qualification?:     string;
+  employmentType?:    string;
+  joinDate?:          string;
+  yearsOfExperience?: string;
+  previousSchool?:    string;
+  phone?:             string;
+  alternatePhone?:    string;
+  address?:           string;
+  city?:              string;
+  state?:             string;
+  emergencyName?:     string;
+  emergencyPhone?:    string;
+  emergencyRelation?: string;
+  bloodGroup?:        string;
+  medicalConditions?: string;
+  bio?:               string;
+  completed?:         boolean;
+  updatedAt?:         string;
 }
 
 // ─────────────────────────────────────────────────────────

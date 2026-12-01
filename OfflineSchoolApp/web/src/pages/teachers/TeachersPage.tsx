@@ -353,7 +353,14 @@ export default function TeachersPage() {
                           </span>
                         </div>
                         <div className="min-w-0">
-                          <p className="font-medium text-gray-800">{teacher.name}</p>
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/teachers/${teacher._id}`)}
+                            title={t("teachers.viewDetails")}
+                            className="font-medium text-gray-800 hover:text-primary-600 hover:underline text-left"
+                          >
+                            {teacher.name}
+                          </button>
                           {/* The school's staff number, issued by the server. */}
                           <p
                             className="text-xs text-gray-500 font-mono"
