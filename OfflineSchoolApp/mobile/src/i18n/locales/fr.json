@@ -484,7 +484,21 @@
     "assigned": "Attribués",
     "headerUnassigned": " • {{count}} non attribué(s)",
     "filterAll": "Tous ({{count}})",
-    "filterUnassigned": "Non attribués ({{count}})"
+    "filterUnassigned": "Non attribués ({{count}})",
+    "detailTitle": "Fiche de l'enseignant",
+    "detailNotFound": "Cet enseignant n'est pas sur ce téléphone. Actualisez la liste des enseignants et réessayez.",
+    "joined": "Ajouté le",
+    "profileTitle": "Profil",
+    "profileNotFilled": "Non renseigné",
+    "profileNone": "Cet enseignant n'a pas encore rempli son profil. Il le remplit depuis les Paramètres de l'application mobile.",
+    "profileIncomplete": "Profil non terminé",
+    "profileUpdated": "Mis à jour le {{date}}",
+    "profileOffline": "Le profil de l'enseignant est chargé depuis le serveur et n'est pas gardé sur ce téléphone. Connectez-vous à Internet pour le voir.",
+    "profileLoadFailed": "Impossible de charger le profil de l'enseignant.",
+    "byClass": "Matières par classe",
+    "noSubjects": "Aucune matière attribuée pour le moment.",
+    "labelRelation": "Lien de parenté",
+    "labelMedical": "Problèmes de santé / handicap"
   },
   "subjects": {
     "title": "Matières",

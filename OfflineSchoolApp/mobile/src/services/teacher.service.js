@@ -884,6 +884,35 @@ export const TeacherService = {
     }
   },
 
+  /**
+   * The profile a teacher filled in on their own phone (users.teacherProfile),
+   * read from the server for the admin's teacher details screen.
+   *
+   * Online only, and deliberately NOT written to SQLite: it holds a national
+   * ID and medical notes, and the legacy shared database file is readable by
+   * every account that signs in on the phone (perUserData.service.js). The
+   * sync feed leaves it out for the same reason (backend config/syncFeed.js,
+   * teacherFieldsFor).
+   *
+   * @returns {Promise<{ profile: object|null, phone: string|null, isActive: boolean }>}
+   *          null when the id has never reached the server (a teacher created
+   *          offline and not yet synced). Throws on a network or server error.
+   */
+  async fetchServerProfile(id) {
+    if (!id || !isServerGeneratedId(String(id))) return null;
+    const { data } = await api.get(API.admin.teachers.detail(id), { timeout: 10_000 });
+    const raw = data?.data ?? data?.teacher ?? data;
+    if (!raw) return null;
+    const profile = raw.teacherProfile && typeof raw.teacherProfile === "object"
+      ? raw.teacherProfile
+      : null;
+    return {
+      profile,
+      phone:    raw.phone || profile?.phone || null,
+      isActive: raw.isActive !== false && !raw.deletedAt,
+    };
+  },
+
   async getAssignedSubjects(teacherId) {
     if (!teacherId) return [];
 

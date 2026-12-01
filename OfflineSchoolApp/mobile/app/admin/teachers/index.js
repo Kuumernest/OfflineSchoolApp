@@ -38,7 +38,7 @@ const STALE_THRESHOLD_MS = 30_000;
 // SUB-COMPONENTS
 // ─────────────────────────────────────────────────────────────────────────────
 
-const TeacherCard = React.memo(({ teacher, onEdit, onDelete }) => {
+const TeacherCard = React.memo(({ teacher, onOpen, onEdit, onDelete }) => {
   const { t } = useTranslation();
   const hasAssignments = Number(teacher.subjectCount ?? 0) > 0;
   // The school's number — "pending" for one created here that has not synced.
@@ -48,7 +48,9 @@ const TeacherCard = React.memo(({ teacher, onEdit, onDelete }) => {
     <TouchableOpacity
       style={styles.card}
       activeOpacity={0.7}
-      onPress={() => onEdit(teacher)}
+      onPress={() => onOpen(teacher)}
+      accessibilityRole="button"
+      accessibilityLabel={`${teacher.name} · ${t("teachers.detailTitle")}`}
     >
       <View style={styles.cardIcon}>
         <Ionicons name="person" size={22} color={COLORS.onPrimary} />
@@ -105,6 +107,8 @@ const TeacherCard = React.memo(({ teacher, onEdit, onDelete }) => {
           onPress={() => onEdit(teacher)}
           activeOpacity={0.7}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          accessibilityRole="button"
+          accessibilityLabel={t("common.edit")}
         >
           <Ionicons name="create-outline" size={20} color={ACCENT.violet.solid} />
         </TouchableOpacity>
@@ -295,6 +299,12 @@ export default function AdminTeachers() {
 
   // ── Actions ─────────────────────────────────────────────────────────────────
 
+  // The card opens the teacher's details; the pencil goes straight to edit.
+  const handleOpen = useCallback(
+    (teacher) => router.push(`/admin/teachers/detail?id=${teacher.id}`),
+    [router]
+  );
+
   const handleEdit = useCallback(
     (teacher) => router.push(`/admin/teachers/edit?id=${teacher.id}`),
     [router]
@@ -361,9 +371,9 @@ export default function AdminTeachers() {
 
   const renderItem = useCallback(
     ({ item }) => (
-      <TeacherCard teacher={item} onEdit={handleEdit} onDelete={handleDelete} />
+      <TeacherCard teacher={item} onOpen={handleOpen} onEdit={handleEdit} onDelete={handleDelete} />
     ),
-    [handleEdit, handleDelete]
+    [handleOpen, handleEdit, handleDelete]
   );
 
   // FIX #4: ListHeaderComponent was memoised on allTeachers.length and stats,
