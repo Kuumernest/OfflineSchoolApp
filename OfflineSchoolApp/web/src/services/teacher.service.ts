@@ -1,6 +1,6 @@
 // web/src/services/teacher.service.ts
 import api from "@/services/api";
-import { type Teacher, type Subject } from "@/types";
+import { type Teacher, type TeacherProfile, type Subject } from "@/types";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -53,6 +53,7 @@ interface RawTeacher {
   deleted_at?:       string | null;
   subjects?:         unknown[];
   assignedSubjects?: unknown[];
+  teacherProfile?:   TeacherProfile | null;
   createdAt?:        string;
   created_at?:       string;
   updatedAt?:        string;
@@ -141,10 +142,12 @@ function normaliseTeacher(
     name:      raw.name     ?? raw.fullName ?? raw.full_name ?? "",
     email:     raw.email    ?? "",
     staffNo:   raw.staffNo  ?? null,
-    phone:     raw.phone    ?? raw.mobile   ?? raw.phoneNumber ?? "",
+    // The account rarely carries a phone; the teacher's own profile usually does.
+    phone:     raw.phone    ?? raw.mobile   ?? raw.phoneNumber ?? raw.teacherProfile?.phone ?? "",
     schoolId,
     isActive:  raw.isActive !== false && !raw.deletedAt && !raw.deleted_at,
     subjects:  subjects ?? [],
+    profile:   raw.teacherProfile ?? null,
     createdAt: raw.createdAt ?? raw.created_at ?? "",
     updatedAt: raw.updatedAt ?? raw.updated_at ?? "",
   };

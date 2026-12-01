@@ -63,6 +63,7 @@ const AdmissionsPage   = lazyPage(() => import("@/pages/students/AdmissionsPage"
 const TeachersPage     = lazyPage(() => import("@/pages/teachers/TeachersPage"));
 const AddTeacherPage   = lazyPage(() => import("@/pages/teachers/AddTeacherPage"));
 const EditTeacherPage  = lazyPage(() => import("@/pages/teachers/EditTeacherPage"));
+const TeacherDetailPage = lazyPage(() => import("@/pages/teachers/TeacherDetailPage"));
 
 const AssignmentsPage  = lazyPage(() => import("@/pages/assignments/index"));
 const AssignPage       = lazyPage(() => import("@/pages/assignments/assign"));
@@ -397,6 +398,8 @@ export default function App() {
             <Route path="/teachers/assignments"        element={page(<AssignmentsPage />)} />
             <Route path="/teachers/assignments/assign" element={page(<AssignPage />)} />
             <Route path="/teachers/assignments/:id"    element={page(<AssignmentDetail />)} />
+            {/* Global search links every teacher here; the route was missing. */}
+            <Route path="/teachers/:id"                element={page(<TeacherDetailPage />)} />
             <Route path="/teachers/:id/edit"           element={page(<EditTeacherPage />)} />
 
             <Route path="/classes" element={page(<ClassesPage />)} />
