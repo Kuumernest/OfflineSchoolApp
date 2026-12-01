@@ -61,6 +61,8 @@ function LineForm({
   const { t } = useTranslation();
   const fmt   = useFormat();
   const hourly = line?.payType === "hourly";
+  /** Paid by periods taught (each one hour) rather than clocked hours. */
+  const byPeriods = hourly && line?.periodsTaught != null;
 
   const [userId, setUserId]         = useState("");
   const [base, setBase]             = useState(String(line?.baseAmount ?? 0));
@@ -179,12 +181,16 @@ function LineForm({
         </FormField>
         {hourly && (
           <FormField
-            label={t("payroll.hoursWorked")}
-            hint={line?.hourlyRate != null ? `× ${fmt.money(line.hourlyRate)}/h` : undefined}
+            label={byPeriods ? t("payroll.periodsTaught") : t("payroll.hoursWorked")}
+            hint={line?.hourlyRate != null
+              ? byPeriods
+                ? t("payroll.periodsHint", { rate: fmt.money(line.hourlyRate) })
+                : `× ${fmt.money(line.hourlyRate)}/h`
+              : undefined}
           >
             <Input
               type="number"
-              step={0.25}
+              step={byPeriods ? 1 : 0.25}
               min={0}
               className="text-right tabular"
               value={hours}

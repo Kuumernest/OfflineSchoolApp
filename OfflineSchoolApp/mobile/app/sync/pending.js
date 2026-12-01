@@ -97,6 +97,7 @@ const describe = (row) => {
     "exam-subject": "syncScreens.kExamSubject",
     "exam-status": "syncScreens.kExamStatus",
     "exam-subject-status": "syncScreens.kMarksSubmission",
+    "payroll-query": "syncScreens.kPayrollQuery",
   };
   const labelKey = map[kind] || null;
   const detail = rest.join(":");

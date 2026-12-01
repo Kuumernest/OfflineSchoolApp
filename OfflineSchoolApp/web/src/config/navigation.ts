@@ -546,6 +546,18 @@ export const NAV_ITEMS: NavItem[] = [
     roles: ["super_admin", "school_admin", "bursar", "teacher"],
   },
 
+  // ── My pay ────────────────────────────────────────────────
+  // Everyone the school pays sees their own payslips here, and queries a
+  // payroll the bursar has sent to staff for review. Not super_admin: an
+  // operator above every school is on no school's payroll.
+  {
+    label: "My pay",
+    labelKey: "nav.myPay",
+    path:  "/my-pay",
+    icon:  Wallet,
+    roles: ["school_admin", "bursar", "teacher"],
+  },
+
   // ── Message audit ─────────────────────────────────────────
   // Administrators only. Reading a thread here is recorded server-side, so
   // this is a deliberate destination rather than a tab off Messages.

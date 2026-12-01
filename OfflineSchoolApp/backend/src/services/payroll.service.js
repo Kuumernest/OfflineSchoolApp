@@ -6,8 +6,12 @@ const Counter         = require("../db/models/Counter");
 const SalaryStructure = require("../db/models/SalaryStructure");
 const SalaryPayment   = require("../db/models/SalaryPayment");
 const PayrollRun      = require("../db/models/PayrollRun");
+const mongoose        = require("mongoose");
 const TeacherAttendance = require("../db/models/Attendance").TeacherAttendance;
+const { dayCodeFor }  = require("../../../shared/timetable");
 const ApprovalRequest = require("../db/models/ApprovalRequest");
+const PayrollQuery    = require("../db/models/PayrollQuery");
+const School          = require("../db/models/School");
 const User            = require("../db/models/User");
 
 /** An error the routes turn into a JSON response with this status and code. */
@@ -77,16 +81,14 @@ const nextPayslipNo = async (schoolId, periodMonth) =>
   (await reservePayslipNos(schoolId, periodMonth, 1))[0];
 
 // ─────────────────────────────────────────────────────────────────────────────
-// HOURS FROM ATTENDANCE
+// PERIODS TAUGHT: TIMETABLE × ATTENDANCE
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
  * "HH:MM" or "HH:MM:SS" → minutes since midnight, or null when unparseable.
  *
  * Attendance times are free strings from the marking screen; a blank or a
- * malformed value means that day simply cannot be counted, not that it counts
- * as zero-length — the caller drops the day either way, but null keeps
- * "absent" and "present without a readable time" distinguishable in tests.
+ * malformed value is "no time recorded", never midnight.
  */
 const timeToMinutes = (value) => {
   if (typeof value !== "string") return null;
@@ -99,63 +101,128 @@ const timeToMinutes = (value) => {
 };
 
 /**
- * Minutes a teacher was present on one attendance record, or null.
+ * The timetabled periods one attendance record pays for. Pure.
  *
- * Both ends of the day must be readable, and check-out must be after check-in
- * (a swapped or equal pair is a marking mistake, not a 24-hour shift — schools
- * do not run past midnight, so no overnight wrap). Absent and on_leave days
- * never reach this function; the caller filters on status first.
+ *   present   every period on that weekday's timetable
+ *   late      only the periods that START at or after the recorded check-in;
+ *             with no readable check-in, every period (the register said they
+ *             came, and nothing says when)
+ *   anything else (absent, on_leave) — none; the caller filters these out
+ *
+ * @param {{ status: string, checkInTime?: string|null }} record
+ * @param {Array<{ periodId: string, startTime: string }>} dayPeriods  the
+ *   teacher's distinct timetabled periods on that weekday
+ * @returns {number}
  */
-const dayMinutes = (record) => {
-  const inMin  = timeToMinutes(record.checkInTime);
-  const outMin = timeToMinutes(record.checkOutTime);
-  if (inMin === null || outMin === null || outMin <= inMin) return null;
-  return outMin - inMin;
+const periodsForDay = (record, dayPeriods) => {
+  if (record.status !== "present" && record.status !== "late") return 0;
+  if (record.status === "late") {
+    const arrived = timeToMinutes(record.checkInTime);
+    if (arrived !== null) {
+      return dayPeriods.filter((p) => {
+        const start = timeToMinutes(p.startTime);
+        return start !== null && start >= arrived;
+      }).length;
+    }
+  }
+  return dayPeriods.length;
 };
 
 /**
- * Hours each teacher was actually present during a month.
+ * Periods each teacher actually taught in a month: their timetabled periods on
+ * every day the staff register marks them present or late.
  *
- * Reads TeacherAttendance directly — the same register the school already
- * keeps — rather than inventing an hours log nobody fills in. A day counts
- * when its status is present or late (late still means they came) and both
- * times are readable. Days that fail that contribute nothing but do not
- * poison the rest of the month.
+ * A period counts as one hour of pay (the school's rule: "a period is an
+ * hour"), so an hourly teacher's base is rate × periods. Hours between
+ * check-in and check-out no longer matter — a teacher with a free afternoon
+ * in the staff room is not paid for it, and one who forgot to check out still
+ * is for the periods they taught.
  *
- * @returns {Promise<Map<string, { minutes: number, days: number }>>} keyed by
- *   teacherId. `days` counts only the days that contributed minutes, so the
- *   payslip can show "22 days, 162.5 h" honestly.
+ * "Timetabled" is the staff register's rule (utils/teacherSchedule.js): an
+ * undeleted slot whose period is active, undeleted and not a break, and whose
+ * class is active and undeleted. One period with two slots (never allowed by
+ * the timetable's own index, but cheap to be sure of) counts once.
+ *
+ * Known limits, recorded so nobody discovers them on a payslip:
+ *   • the timetable has no history — a month is counted against the
+ *     timetable as it stands when the run is generated (or regenerated);
+ *   • substitutions are not recorded anywhere, so a cover lesson pays the
+ *     timetabled teacher's line only if they were present; extra periods
+ *     are added by editing the draft line.
+ *
+ * @returns {Promise<Map<string, { periods: number, days: number }>>} keyed by
+ *   teacherId; `days` counts the days that contributed at least one period.
  */
-const hoursWorkedInMonth = async (schoolId, teacherIds, periodMonth) => {
+const periodsTaughtInMonth = async (schoolId, teacherIds, periodMonth) => {
   const result = new Map();
   if (!teacherIds.length) return result;
+  const ids = teacherIds.map(String);
 
-  // Date is a "YYYY-MM-DD" string, so a prefix match is the whole month and
-  // cannot leak into the neighbours the way a $gte/$lte on day ranges can.
-  // periodMonth arrives from a request body, so it is escaped before it meets
-  // the regex engine — a period of "2026-0(.*" would otherwise match far more
-  // than its own month.
-  const monthPrefix = String(periodMonth).replace(
-    /[.*+?^${}()|[\]\\]/g,
-    "\\$&"
+  const TimetableSlot = mongoose.model("TimetableSlot");
+  const Period        = mongoose.model("Period");
+  const Class         = mongoose.model("Class");
+
+  const [slots, periods] = await Promise.all([
+    TimetableSlot.find({ schoolId, teacherId: { $in: ids }, deletedAt: null })
+      .select("teacherId classId periodId dayOfWeek").lean(),
+    Period.find({ schoolId, isActive: { $ne: false }, deletedAt: null, isBreak: { $ne: true } })
+      .select("_id startTime").lean(),
+  ]);
+  const periodById = new Map(periods.map((p) => [String(p._id), p]));
+  const classIds = [...new Set(slots.map((s) => String(s.classId)))];
+  const liveClasses = new Set(
+    (await Class.find({ _id: { $in: classIds }, schoolId, isActive: { $ne: false }, deletedAt: null })
+      .select("_id").lean()).map((c) => String(c._id))
   );
+
+  // teacherId → dayOfWeek → periodId → { periodId, startTime }
+  const week = new Map();
+  for (const s of slots) {
+    const period = periodById.get(String(s.periodId));
+    if (!period || !liveClasses.has(String(s.classId))) continue;
+    const t = String(s.teacherId);
+    if (!week.has(t)) week.set(t, new Map());
+    const days = week.get(t);
+    if (!days.has(s.dayOfWeek)) days.set(s.dayOfWeek, new Map());
+    days.get(s.dayOfWeek).set(String(s.periodId), {
+      periodId: String(s.periodId), startTime: period.startTime,
+    });
+  }
+
+  // Date is a "YYYY-MM-DD" string, so a prefix match is the whole month. The
+  // month arrives from a request, so it is escaped before meeting the regex.
+  const monthPrefix = String(periodMonth).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const records = await TeacherAttendance.find({
     schoolId,
-    teacherId: { $in: teacherIds },
+    teacherId: { $in: ids },
     date:      { $regex: `^${monthPrefix}-` },
     status:    { $in: ["present", "late"] },
-  }).select("teacherId checkInTime checkOutTime").lean();
+  }).select("teacherId date status checkInTime").lean();
 
   for (const rec of records) {
-    const minutes = dayMinutes(rec);
-    if (minutes === null) continue;
-    const key  = String(rec.teacherId);
-    const slot = result.get(key) ?? { minutes: 0, days: 0 };
-    slot.minutes += minutes;
+    const t = String(rec.teacherId);
+    const dayPeriods = [...(week.get(t)?.get(dayCodeFor(rec.date))?.values() ?? [])];
+    const n = periodsForDay(rec, dayPeriods);
+    if (!n) continue;
+    const slot = result.get(t) ?? { periods: 0, days: 0 };
+    slot.periods += n;
     slot.days    += 1;
-    result.set(key, slot);
+    result.set(t, slot);
   }
   return result;
+};
+
+/**
+ * A structure's figures for the month, given what periodsTaughtInMonth found.
+ * Hourly: one period = one hour, and the count is snapshotted on the payslip.
+ */
+const figuresForStructure = (structure, taught) => {
+  const hourly = (structure.payType ?? "monthly") === "hourly";
+  const periods = hourly ? (taught?.periods ?? 0) : null;
+  return {
+    ...computeFromStructure(structure, periods),
+    periodsTaught: periods,
+  };
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -169,11 +236,10 @@ const hoursWorkedInMonth = async (schoolId, teacherIds, periodMonth) => {
  * lets the same function serve both the preview and the saved snapshot.
  *
  * `hoursWorked` only matters for an hourly structure: base becomes rate ×
- * hours, rounded to whole XAF. It is the caller's job (generateRun) to have
- * looked the hours up; a null here means "no attendance found", and an hourly
- * teacher with no readable attendance is owed nothing for the month rather
- * than their full rate — a fixed monthly salary is the structure that means
- * "paid regardless".
+ * hours, rounded to whole XAF. The caller passes the periods taught (one
+ * period = one hour, see periodsTaughtInMonth); an hourly teacher who taught
+ * nothing that month is owed no base — a fixed monthly salary is the
+ * structure that means "paid regardless".
  */
 const computeFromStructure = (structure, hoursWorked = null) => {
   const allowances = (structure.allowances ?? []).map((a) => ({
@@ -241,16 +307,12 @@ const generateRun = async ({ schoolId, periodMonth, generatedBy }) => {
     throw err;
   }
 
-  // One round trip for every hourly teacher, whatever their number. Monthly
-  // structures keep the hours question entirely out of their payslip.
+  // A fixed number of queries for every hourly teacher, whatever their
+  // number. Monthly structures keep the periods question out of their payslip.
   const hourlyIds = structures
     .filter((s) => (s.payType ?? "monthly") === "hourly")
     .map((s) => String(s.userId));
-  const hoursByTeacher = await hoursWorkedInMonth(
-    schoolId,
-    hourlyIds,
-    periodMonth
-  );
+  const taughtByTeacher = await periodsTaughtInMonth(schoolId, hourlyIds, periodMonth);
 
   const run = await PayrollRun.create({
     schoolId,
@@ -262,14 +324,7 @@ const generateRun = async ({ schoolId, periodMonth, generatedBy }) => {
   });
 
   const rows = structures.map((s) => {
-    const hourly = (s.payType ?? "monthly") === "hourly";
-    // 60 minutes to the hour, kept fractional to two decimals — half hours are
-    // real working time, and rounding them off would quietly underpay.
-    const slot = hourly ? hoursByTeacher.get(String(s.userId)) : undefined;
-    const hoursWorked = slot
-      ? Math.round((slot.minutes / 60) * 100) / 100
-      : null;
-    const figures = computeFromStructure(s, hoursWorked);
+    const figures = figuresForStructure(s, taughtByTeacher.get(String(s.userId)));
     return {
       schoolId,
       userId:      String(s.userId),
@@ -436,6 +491,9 @@ const editLine = async ({ schoolId, runId, lineId, patch = {}, editedBy }) => {
       throw fail("Hours must be zero or more", "VALIDATION_ERROR");
     }
     line.hoursWorked = Math.round(hours * 100) / 100;
+    // A payslip paid by periods shows its count as periods; one period is an
+    // hour, so the corrected figure is both.
+    if (line.periodsTaught != null) line.periodsTaught = line.hoursWorked;
     if (baseAmount === undefined) {
       baseAmount = Math.round((line.hourlyRate ?? 0) * line.hoursWorked);
     }
@@ -551,7 +609,7 @@ const regenerateRun = async ({ schoolId, runId }) => {
   const hourlyIds = structures
     .filter((s) => (s.payType ?? "monthly") === "hourly")
     .map((s) => String(s.userId));
-  const hoursByTeacher = await hoursWorkedInMonth(schoolId, hourlyIds, run.periodMonth);
+  const taughtByTeacher = await periodsTaughtInMonth(schoolId, hourlyIds, run.periodMonth);
 
   const existing = await SalaryPayment.find({
     schoolId, runId: String(run._id), deletedAt: null,
@@ -567,10 +625,7 @@ const regenerateRun = async ({ schoolId, runId }) => {
     const uid = String(s.userId);
     if (seen.has(uid)) continue;
     seen.add(uid);
-    const hourly = (s.payType ?? "monthly") === "hourly";
-    const slot = hourly ? hoursByTeacher.get(uid) : undefined;
-    const hoursWorked = slot ? Math.round((slot.minutes / 60) * 100) / 100 : null;
-    const figures = computeFromStructure(s, hoursWorked);
+    const figures = figuresForStructure(s, taughtByTeacher.get(uid));
     const current = byUser.get(uid);
 
     if (current?.editedAt) { kept++; continue; }
@@ -694,6 +749,333 @@ const createAdjustment = async ({ schoolId, runId, generatedBy }) => {
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
+// STAFF REVIEW
+// ─────────────────────────────────────────────────────────────────────────────
+
+const REVIEW_DAYS_DEFAULT = 3;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** The school's review window in whole days, 1–14 (default 3). */
+const reviewDaysFor = async (schoolId) => {
+  if (!mongoose.isValidObjectId(schoolId)) return REVIEW_DAYS_DEFAULT;
+  const school = await School.findById(schoolId).select("settings.payroll").lean();
+  const n = Number(school?.settings?.payroll?.reviewDays);
+  return Number.isInteger(n) && n >= 1 && n <= 14 ? n : REVIEW_DAYS_DEFAULT;
+};
+
+/**
+ * Where a run stands with its staff review. Pure.
+ *   "none"    never sent
+ *   "open"    sent, deadline in the future, not closed early
+ *   "closed"  deadline passed, or closed early by the bursar
+ */
+const reviewState = (run, now = new Date()) => {
+  if (!run?.reviewSentAt) return "none";
+  if (run.reviewClosedAt) return "closed";
+  return run.reviewDeadline && now < new Date(run.reviewDeadline) ? "open" : "closed";
+};
+
+const openQueryCount = (schoolId, runId) =>
+  PayrollQuery.countDocuments({ schoolId, runId: String(runId), status: "open" });
+
+/**
+ * Refuse approval or payment while a staff review is still running.
+ * Called by confirmRun and by the request-approval route.
+ */
+const assertReviewSettled = async (run) => {
+  if (reviewState(run) === "open") {
+    throw fail(
+      `This run is with staff for review until ${new Date(run.reviewDeadline).toISOString()}. ` +
+      "Wait for the deadline or close the review early.",
+      "REVIEW_OPEN", 409
+    );
+  }
+  if (run.reviewSentAt) {
+    const open = await openQueryCount(run.schoolId, run._id);
+    if (open) {
+      throw fail(
+        `${open} staff quer${open === 1 ? "y is" : "ies are"} still unanswered on this run. ` +
+        "Answer every query first.",
+        "QUERIES_OPEN", 409
+      );
+    }
+  }
+};
+
+/**
+ * Send a draft to the staff on it. Each sees only their own line and may
+ * query it until the deadline. Lines stay editable throughout; staff always
+ * see the current figures. Sending again after a review closed reopens it
+ * with a fresh deadline.
+ */
+const sendForReview = async ({ schoolId, runId, sentBy, now = new Date() }) => {
+  const run = await loadEditableRun(schoolId, runId);
+  if (reviewState(run, now) === "open") {
+    throw fail("This run is already with staff for review", "REVIEW_OPEN", 409);
+  }
+  const included = await SalaryPayment.countDocuments({
+    schoolId, runId: String(run._id), deletedAt: null, excluded: { $ne: true },
+  });
+  if (!included) throw fail("There is nobody on this run to review it", "NO_LINES", 409);
+
+  const days = await reviewDaysFor(schoolId);
+  run.reviewSentAt   = now;
+  run.reviewSentBy   = sentBy ?? null;
+  run.reviewDeadline = new Date(now.getTime() + days * DAY_MS);
+  run.reviewClosedAt = null;
+  run.reviewClosedBy = null;
+  await run.save();
+  return { run, days, staff: included };
+};
+
+/** End the review before its deadline. Never with a query unanswered. */
+const closeReview = async ({ schoolId, runId, closedBy, now = new Date() }) => {
+  const run = await PayrollRun.findOne({ _id: runId, schoolId, deletedAt: null });
+  if (!run) throw fail("Payroll run not found", "NOT_FOUND", 404);
+  if (reviewState(run, now) !== "open") {
+    throw fail("This run's review is not open", "REVIEW_NOT_OPEN", 409);
+  }
+  const open = await openQueryCount(schoolId, run._id);
+  if (open) {
+    throw fail(`Answer the ${open} open quer${open === 1 ? "y" : "ies"} before closing the review`, "QUERIES_OPEN", 409);
+  }
+  run.reviewClosedAt = now;
+  run.reviewClosedBy = closedBy ?? null;
+  await run.save();
+  return { run };
+};
+
+const PERIOD_KINDS = new Set(["marked_absent", "replacement"]);
+
+/**
+ * Answer a staff query.
+ *
+ * Accepting a period query (marked absent / replaced a colleague) on an hourly
+ * line adds the periods to it — one period is one hour — and recomputes the
+ * base as rate × hours, with a note saying why. `periods` overrides what was
+ * claimed (0 = accept without changing pay). Monthly lines and "other" queries
+ * change nothing automatically; the bursar edits the line if needed.
+ * Rejecting needs a reason, which the staff member sees.
+ */
+const respondToQuery = async ({ schoolId, runId, queryId, decision, response, periods, respondedBy }) => {
+  const run = await loadEditableRun(schoolId, runId);
+  const query = await PayrollQuery.findOne({ _id: queryId, schoolId, runId: String(run._id) });
+  if (!query) throw fail("Query not found", "NOT_FOUND", 404);
+  if (query.status !== "open") throw fail(`This query was already ${query.status}`, "ALREADY_ANSWERED", 409);
+
+  const text = response == null ? "" : String(response).trim().slice(0, 1000);
+  if (decision !== "accept" && decision !== "reject") {
+    throw fail('decision must be "accept" or "reject"', "VALIDATION_ERROR");
+  }
+  if (decision === "reject" && !text) {
+    throw fail("Say why the query is rejected — the staff member will see it", "REASON_REQUIRED");
+  }
+
+  let line = null;
+  let added = 0;
+  if (decision === "accept") {
+    const n = periods === undefined || periods === null ? query.periods : Number(periods);
+    if (!Number.isInteger(n) || n < 0 || n > 20) {
+      throw fail("Periods to add must be a whole number from 0 to 20", "VALIDATION_ERROR");
+    }
+    line = await SalaryPayment.findOne({ _id: query.lineId, schoolId, runId: String(run._id), deletedAt: null });
+    if (line && PERIOD_KINDS.has(query.kind) && line.payType === "hourly" && n > 0) {
+      line.hoursWorked = (line.hoursWorked ?? 0) + n;
+      if (line.periodsTaught != null) line.periodsTaught += n;
+      line.baseAmount = Math.round((line.hourlyRate ?? 0) * line.hoursWorked);
+      Object.assign(line, figuresFrom({
+        baseAmount: line.baseAmount, allowances: line.allowances, deductions: line.deductions,
+      }));
+      const what = query.kind === "replacement"
+        ? `replaced ${query.replacedUserName ?? "a colleague"}`
+        : "marked absent in error";
+      const when = [query.date, query.periodName].filter(Boolean).join(" ");
+      const note = `Query accepted: +${n} period${n === 1 ? "" : "s"} (${what}${when ? `, ${when}` : ""})`;
+      line.note = [line.note, note].filter(Boolean).join("; ").slice(0, 500);
+      line.editedAt = new Date();
+      line.editedBy = respondedBy ?? null;
+      await line.save();
+      added = n;
+    }
+  }
+
+  query.status       = decision === "accept" ? "accepted" : "rejected";
+  query.response     = text || null;
+  query.respondedBy  = respondedBy ?? null;
+  query.respondedAt  = new Date();
+  query.periodsAdded = added;
+  await query.save();
+
+  if (added) await recomputeTotals(run);
+  return { run, query, line };
+};
+
+// ── The staff member's side ──────────────────────────────────────────────────
+
+/** What a staff member may see of their own payslip line. Never the bursar's note. */
+const ownLineView = (l) => ({
+  _id: l._id, payType: l.payType, baseAmount: l.baseAmount,
+  hoursWorked: l.hoursWorked ?? null, hourlyRate: l.hourlyRate ?? null,
+  periodsTaught: l.periodsTaught ?? null,
+  allowances: l.allowances ?? [], deductions: l.deductions ?? [],
+  gross: l.gross, totalDeductions: l.totalDeductions, net: l.net,
+  status: l.status, excluded: Boolean(l.excluded),
+  payslipNo: l.payslipNo ?? null, paidAt: l.paidAt ?? null,
+});
+
+const runView = (r, now) => ({
+  _id: r._id, periodMonth: r.periodMonth, adjustmentNo: r.adjustmentNo ?? 0,
+  status: r.status, reviewState: reviewState(r, now),
+  reviewSentAt: r.reviewSentAt ?? null, reviewDeadline: r.reviewDeadline ?? null,
+});
+
+/**
+ * A staff member's own payroll lines: runs sent to them for review (whatever
+ * their state since) and confirmed or reversed runs. A draft never sent for
+ * review is invisible — it is the bursar's working copy. Most recent first.
+ */
+const listMyPayroll = async ({ schoolId, userId, now = new Date(), limit = 24 }) => {
+  const lines = await SalaryPayment.find({
+    schoolId, userId: String(userId), deletedAt: null,
+    runId: { $type: "string", $not: /^reversal:/ },
+  }).sort({ periodMonth: -1 }).limit(limit * 2).lean();
+  if (!lines.length) return [];
+
+  const runs = await PayrollRun.find({
+    _id: { $in: [...new Set(lines.map((l) => l.runId))] }, schoolId, deletedAt: null,
+  }).lean();
+  const runById = new Map(runs.map((r) => [String(r._id), r]));
+
+  const visible = lines.filter((l) => {
+    const r = runById.get(String(l.runId));
+    if (!r) return false;
+    return ["confirmed", "reversed"].includes(r.status) || Boolean(r.reviewSentAt);
+  }).slice(0, limit);
+
+  const queries = await PayrollQuery.find({
+    schoolId, userId: String(userId), lineId: { $in: visible.map((l) => String(l._id)) },
+  }).sort({ createdAt: 1 }).lean();
+
+  return visible
+    .map((l) => ({
+      run:     runView(runById.get(String(l.runId)), now),
+      line:    ownLineView(l),
+      queries: queries.filter((q) => q.lineId === String(l._id)).map((q) => ({
+        _id: q._id, kind: q.kind, date: q.date, periodName: q.periodName, periods: q.periods,
+        replacedUserName: q.replacedUserName, message: q.message, status: q.status,
+        response: q.response, respondedAt: q.respondedAt, periodsAdded: q.periodsAdded,
+        createdAt: q.createdAt, clientId: q.clientId,
+      })),
+    }))
+    .sort((a, b) =>
+      a.run.periodMonth === b.run.periodMonth
+        ? a.run.adjustmentNo - b.run.adjustmentNo
+        : a.run.periodMonth < b.run.periodMonth ? 1 : -1);
+};
+
+/** Periods and colleagues for the query form. */
+const myQueryFormOptions = async ({ schoolId, userId }) => {
+  const Period = mongoose.model("Period");
+  const [periods, colleagues] = await Promise.all([
+    Period.find({ schoolId, isActive: { $ne: false }, deletedAt: null, isBreak: { $ne: true } })
+      .select("_id name startTime endTime sortOrder").sort({ sortOrder: 1, startTime: 1 }).lean(),
+    User.find({ schoolId, role: "teacher", isActive: true, _id: { $ne: String(userId) } })
+      .select("_id name").sort({ name: 1 }).lean(),
+  ]);
+  return {
+    periods: periods.map((p) => ({ _id: String(p._id), name: p.name, startTime: p.startTime, endTime: p.endTime })),
+    colleagues: colleagues.map((c) => ({ _id: String(c._id), name: c.name })),
+  };
+};
+
+/**
+ * Raise a query on one's own line, while the run's review is open.
+ * A `clientId` already used by this person returns the query it created — a
+ * phone resending after a lost answer never makes a second one.
+ */
+const raiseQuery = async ({ schoolId, userId, lineId, body = {}, now = new Date() }) => {
+  const uid = String(userId);
+  const clientId = body.clientId ? String(body.clientId).slice(0, 100) : null;
+  if (clientId) {
+    const existing = await PayrollQuery.findOne({ schoolId, userId: uid, clientId });
+    if (existing) return { query: existing, duplicate: true };
+  }
+
+  // Someone else's line answers exactly like a missing one.
+  const line = await SalaryPayment.findOne({ _id: String(lineId), schoolId, userId: uid, deletedAt: null }).lean();
+  if (!line) throw fail("Payslip line not found", "NOT_FOUND", 404);
+  const run = await PayrollRun.findOne({ _id: line.runId, schoolId, deletedAt: null }).lean();
+  if (!run || run.status !== "draft" || reviewState(run, now) !== "open") {
+    throw fail("This payroll is not open for review", "REVIEW_CLOSED", 409);
+  }
+
+  const kind = String(body.kind ?? "");
+  if (!PayrollQuery.KINDS.includes(kind)) throw fail("Choose what the query is about", "VALIDATION_ERROR");
+
+  const doc = { schoolId, runId: String(run._id), lineId: String(line._id), userId: uid, kind, clientId };
+
+  if (PERIOD_KINDS.has(kind)) {
+    const date = String(body.date ?? "");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !date.startsWith(`${run.periodMonth}-`)) {
+      throw fail(`Give the day, within ${run.periodMonth}`, "VALIDATION_ERROR");
+    }
+    doc.date = date;
+    const periods = body.periods === undefined || body.periods === null || body.periods === "" ? 1 : Number(body.periods);
+    if (!Number.isInteger(periods) || periods < 1 || periods > 20) {
+      throw fail("Periods must be a whole number from 1 to 20", "VALIDATION_ERROR");
+    }
+    doc.periods = periods;
+    if (body.periodId) {
+      const period = await mongoose.model("Period")
+        .findOne({ _id: String(body.periodId), schoolId, deletedAt: null }).select("name").lean();
+      if (!period) throw fail("That period is not in this school's timetable", "VALIDATION_ERROR");
+      doc.periodId = String(period._id);
+      doc.periodName = period.name;
+    }
+    if (kind === "replacement") {
+      const other = body.replacedUserId
+        ? await User.findOne({ _id: String(body.replacedUserId), schoolId }).select("name").lean()
+        : null;
+      if (!other || String(other._id) === uid) {
+        throw fail("Choose the colleague you replaced", "VALIDATION_ERROR");
+      }
+      doc.replacedUserId = String(other._id);
+      doc.replacedUserName = other.name;
+    }
+  }
+
+  let message = String(body.message ?? "").trim().slice(0, 1000);
+  if (!message) {
+    if (kind === "other") throw fail("Describe the problem", "VALIDATION_ERROR");
+    const when = [doc.date, doc.periodName].filter(Boolean).join(", ");
+    message = kind === "replacement"
+      ? `I replaced ${doc.replacedUserName} (${when})`
+      : `I was marked absent but taught (${when})`;
+  }
+  doc.message = message;
+
+  try {
+    return { query: await PayrollQuery.create(doc), duplicate: false };
+  } catch (err) {
+    if (err?.code === 11000 && clientId) {
+      return { query: await PayrollQuery.findOne({ schoolId, userId: uid, clientId }), duplicate: true };
+    }
+    throw err;
+  }
+};
+
+/** Take back one's own open query. */
+const withdrawQuery = async ({ schoolId, userId, queryId }) => {
+  const query = await PayrollQuery.findOne({ _id: String(queryId), schoolId, userId: String(userId) });
+  if (!query) throw fail("Query not found", "NOT_FOUND", 404);
+  if (query.status !== "open") throw fail(`This query was already ${query.status}`, "ALREADY_ANSWERED", 409);
+  query.status = "withdrawn";
+  query.respondedAt = new Date();
+  await query.save();
+  return { query };
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
 // CONFIRM
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -724,6 +1106,10 @@ const confirmRun = async ({ schoolId, runId, method, confirmedBy }) => {
     err.status = 409;
     throw err;
   }
+
+  // Sent to staff for review: not payable until the window is over (or was
+  // closed early) and every query has an answer.
+  await assertReviewSettled(run);
 
   // Excluded rows stay drafts: never paid, never numbered.
   const drafts = await SalaryPayment.find({
@@ -839,6 +1225,7 @@ const reverseRun = async ({ schoolId, runId, reason, reversedBy }) => {
       // Snapshotted as they were, so the reversal reads as the mirror of the
       // same month's facts rather than a second computation of them.
       hoursWorked:     original.hoursWorked ?? null,
+      periodsTaught:   original.periodsTaught ?? null,
       hourlyRate:      original.hourlyRate  ?? null,
       baseAmount:      -original.baseAmount,
       allowances:      original.allowances.map((a) => ({ ...a.toObject?.() ?? a, amount: -a.amount })),
@@ -888,8 +1275,9 @@ module.exports = {
   endOfMonth,
   nextPayslipNo,
   timeToMinutes,
-  dayMinutes,
-  hoursWorkedInMonth,
+  periodsForDay,
+  periodsTaughtInMonth,
+  figuresForStructure,
   computeFromStructure,
   structuresInForce,
   generateRun,
@@ -903,4 +1291,15 @@ module.exports = {
   regenerateRun,
   discardRun,
   createAdjustment,
+  REVIEW_DAYS_DEFAULT,
+  reviewDaysFor,
+  reviewState,
+  assertReviewSettled,
+  sendForReview,
+  closeReview,
+  respondToQuery,
+  listMyPayroll,
+  myQueryFormOptions,
+  raiseQuery,
+  withdrawQuery,
 };

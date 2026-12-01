@@ -93,6 +93,52 @@ export interface PayrollRun {
   adjustmentNo?:   number;
   /** The confirmed month run an adjustment corrects. */
   adjustsRunId?:   string | null;
+  // ── Staff review ──
+  reviewSentAt?:   string | null;
+  reviewDeadline?: string | null;
+  reviewClosedAt?: string | null;
+  /** Computed by the server: never sent, open for queries, or closed. */
+  reviewState?:    ReviewState;
+  /** List only: staff queries still waiting for an answer. */
+  openQueries?:    number;
+}
+
+export type ReviewState = "none" | "open" | "closed";
+export type PayrollQueryKind   = "marked_absent" | "replacement" | "other";
+export type PayrollQueryStatus = "open" | "accepted" | "rejected" | "withdrawn";
+
+/** A staff member's query on their own line while a run is with staff for review. */
+export interface PayrollQuery {
+  _id:               string;
+  runId?:            string;
+  lineId?:           string;
+  userId?:           string;
+  kind:              PayrollQueryKind;
+  date:              string | null;
+  periodName:        string | null;
+  periods:           number;
+  replacedUserName:  string | null;
+  message:           string;
+  status:            PayrollQueryStatus;
+  response:          string | null;
+  respondedAt:       string | null;
+  periodsAdded:      number;
+  createdAt:         string;
+}
+
+/** One of my own payroll lines, as GET /my-payroll returns it. */
+export interface MyPayrollItem {
+  run: Pick<PayrollRun, "_id" | "periodMonth" | "adjustmentNo" | "status" | "reviewState" | "reviewSentAt" | "reviewDeadline">;
+  line: Pick<Payslip,
+    "_id" | "payType" | "baseAmount" | "hoursWorked" | "hourlyRate" | "periodsTaught" |
+    "allowances" | "deductions" | "gross" | "totalDeductions" | "net" | "status" | "excluded" |
+    "payslipNo" | "paidAt">;
+  queries: PayrollQuery[];
+}
+
+export interface MyQueryFormOptions {
+  periods:    { _id: string; name: string; startTime: string; endTime: string }[];
+  colleagues: { _id: string; name: string }[];
 }
 
 export interface PayslipLine {
@@ -111,6 +157,11 @@ export interface Payslip {
   /** Hourly payslips only: the attendance the base was computed from. */
   hoursWorked?:    number | null;
   hourlyRate?:     number | null;
+  /**
+   * Hourly pay from the timetable: periods taught (each paid as one hour).
+   * Null on payslips from before pay was counted in periods.
+   */
+  periodsTaught?:  number | null;
   allowances:      PayslipLine[];
   deductions:      PayslipLine[];
   gross:           number;
@@ -143,6 +194,8 @@ export interface PayslipLinePatch {
 export interface PayrollDetail {
   run:      PayrollRun;
   payslips: Payslip[];
+  /** Staff queries on this run, oldest first. */
+  queries?: PayrollQuery[];
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

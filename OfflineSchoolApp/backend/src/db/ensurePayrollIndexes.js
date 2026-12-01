@@ -26,6 +26,7 @@
  */
 
 const mongoose = require("mongoose");
+require("./models/PayrollQuery");
 
 const KEY = { schoolId: 1, periodMonth: 1, adjustmentNo: 1 };
 
@@ -42,6 +43,14 @@ async function ensurePayrollIndexes({ dryRun = false, log = console.log, error =
   const PayrollRun = mongoose.model("PayrollRun");
   const coll = PayrollRun.collection;
   const NAME = PayrollRun.LIVE_INDEX_NAME;
+
+  // Staff payroll queries: a new collection, so its indexes (including the
+  // unique one that stops an offline phone's resend creating a second query)
+  // can be built without meeting conflicting data.
+  if (!dryRun) {
+    await mongoose.model("PayrollQuery").createIndexes()
+      .catch((err) => error(`[indexes] payrollqueries: ${err.message}`));
+  }
 
   const missing = await coll.countDocuments({ adjustmentNo: { $exists: false } });
   if (missing) {

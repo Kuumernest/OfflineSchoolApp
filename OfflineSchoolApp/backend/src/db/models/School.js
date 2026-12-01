@@ -249,6 +249,15 @@ const settingsSchema = new mongoose.Schema(
     },
 
     /**
+     * Payroll review by staff: how many days a run sent to the staff on it
+     * stays open for their queries before it may be approved or paid. 1–14,
+     * default 3 (payroll.service REVIEW_DAYS_DEFAULT). Set by an admin.
+     */
+    payroll: {
+      reviewDays: { type: Number, default: null, min: 1, max: 14 },
+    },
+
+    /**
      * How the phones of this school keep their local data (docs/40).
      *
      * perUserLocalData: each account on a shared phone gets its own local

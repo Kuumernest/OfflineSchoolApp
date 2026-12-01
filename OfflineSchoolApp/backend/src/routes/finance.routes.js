@@ -22,14 +22,22 @@ const {
   confirmRun,
   reverseRun,
   endOfMonth,
-  hoursWorkedInMonth,
+  periodsTaughtInMonth,
   editLine,
   setLineExcluded,
   addLine,
   regenerateRun,
   discardRun,
   createAdjustment,
+  reviewState,
+  reviewDaysFor,
+  assertReviewSettled,
+  sendForReview,
+  closeReview,
+  respondToQuery,
 } = require("../services/payroll.service");
+const PayrollQuery    = require("../db/models/PayrollQuery");
+const School          = require("../db/models/School");
 
 const financeReports = require("../services/financeReports.service");
 const approvals      = require("../services/approvals.service");
@@ -616,10 +624,10 @@ router.patch("/salary-structures/:id", canSetSalary, asyncHandler(async (req, re
 
 // GET /finance/payroll/hours-preview?periodMonth=YYYY-MM
 //
-// The hours each hourly teacher actually worked in a month, as payroll will
-// read them when it generates that month's run. Shown before generation so a
-// bursar can see that "162.5 h" is attendance and not arithmetic — and fix a
-// mis-marked register BEFORE it becomes a payslip.
+// The periods each hourly teacher taught in a month (timetable × staff
+// register; one period is paid as one hour), as payroll will count them when
+// it generates that month's run. Shown before generation so a mis-marked
+// register can be fixed BEFORE it becomes a payslip.
 router.get("/payroll/hours-preview", canReadPayroll, asyncHandler(async (req, res) => {
   const schoolId = resolveSchoolId(req, req.query.schoolId);
   if (!schoolId) return bad(res, "schoolId is required");
@@ -639,7 +647,7 @@ router.get("/payroll/hours-preview", canReadPayroll, asyncHandler(async (req, re
     $or: [{ effectiveTo: null }, { effectiveTo: { $gte: endOfMonth(periodMonth) } }],
   }).select("userId baseAmount").lean();
 
-  const hoursByTeacher = await hoursWorkedInMonth(
+  const taughtByTeacher = await periodsTaughtInMonth(
     schoolId,
     structures.map((s) => String(s.userId)),
     periodMonth
@@ -649,11 +657,14 @@ router.get("/payroll/hours-preview", canReadPayroll, asyncHandler(async (req, re
     success: true,
     count:   structures.length,
     data:    structures.map((s) => {
-      const slot  = hoursByTeacher.get(String(s.userId));
-      const hours = slot ? Math.round((slot.minutes / 60) * 100) / 100 : 0;
+      const slot    = taughtByTeacher.get(String(s.userId));
+      const periods = slot?.periods ?? 0;
+      // One period is paid as one hour.
+      const hours   = periods;
       return {
         userId:       String(s.userId),
         hourlyRate:   s.baseAmount,
+        periods,
         hours,
         daysWorked:   slot?.days ?? 0,
         estimatedPay: Math.round(s.baseAmount * hours),
@@ -673,7 +684,40 @@ router.get("/payroll", canReadPayroll, asyncHandler(async (req, res) => {
   // A month's adjustments sit directly under it, in order.
   const rows = await PayrollRun.find({ schoolId, deletedAt: null })
     .sort({ periodMonth: -1, adjustmentNo: 1 }).lean();
-  return res.json({ success: true, count: rows.length, data: rows });
+
+  // Open staff queries per run, so the list can flag what needs an answer.
+  const counts = await PayrollQuery.aggregate([
+    { $match: { schoolId, status: "open", runId: { $in: rows.map((r) => String(r._id)) } } },
+    { $group: { _id: "$runId", n: { $sum: 1 } } },
+  ]);
+  const openBy = new Map(counts.map((c) => [String(c._id), c.n]));
+  const now = new Date();
+  const data = rows.map((r) => ({
+    ...r,
+    reviewState: reviewState(r, now),
+    openQueries: openBy.get(String(r._id)) ?? 0,
+  }));
+  return res.json({ success: true, count: data.length, data });
+}));
+
+// GET/PUT /api/finance/payroll/settings   { reviewDays: 1–14 }
+// How long a run sent to staff stays open for their queries. Read by anyone
+// who works the payroll; set only by an admin (payroll.setSalary).
+router.get("/payroll/settings", canReadPayroll, asyncHandler(async (req, res) => {
+  const schoolId = resolveSchoolId(req, req.query.schoolId);
+  if (!schoolId) return bad(res, "schoolId is required");
+  return res.json({ success: true, data: { reviewDays: await reviewDaysFor(schoolId) } });
+}));
+
+router.put("/payroll/settings", canSetSalary, asyncHandler(async (req, res) => {
+  const schoolId = resolveSchoolId(req, req.body.schoolId);
+  if (!schoolId) return bad(res, "schoolId is required");
+  const days = Number(req.body.reviewDays);
+  if (!Number.isInteger(days) || days < 1 || days > 14) {
+    return bad(res, "The review period must be a whole number of days from 1 to 14", "VALIDATION_ERROR");
+  }
+  await School.updateOne({ _id: schoolId }, { $set: { "settings.payroll.reviewDays": days } });
+  return res.json({ success: true, data: { reviewDays: days } });
 }));
 
 router.get("/payroll/:runId", canReadPayroll, asyncHandler(async (req, res) => {
@@ -694,11 +738,15 @@ router.get("/payroll/:runId", canReadPayroll, asyncHandler(async (req, res) => {
   }).select("name email role").lean();
   const byId = new Map(staff.map((s) => [String(s._id), s]));
 
+  const queries = await PayrollQuery.find({ schoolId, runId: String(run._id) })
+    .sort({ createdAt: 1 }).lean();
+
   return res.json({
     success: true,
     data: {
-      run,
+      run: { ...run, reviewState: reviewState(run) },
       payslips: payslips.map((p) => ({ ...p, staff: byId.get(String(p.userId)) ?? null })),
+      queries,
     },
   });
 }));
@@ -764,6 +812,12 @@ router.post("/payroll/:runId/request-approval", canRunPayroll, asyncHandler(asyn
       success: false, code: "NOT_DRAFT",
       message: `This run is already ${run.status}`,
     });
+  }
+
+  try {
+    await assertReviewSettled(run);
+  } catch (err) {
+    return res.status(err.status ?? 409).json({ success: false, code: err.code, message: err.message });
   }
 
   try {
@@ -937,6 +991,33 @@ router.post("/payroll/:runId/regenerate", canRunPayroll, payrollAction(async ({ 
 router.post("/payroll/:runId/discard", canRunPayroll, payrollAction(async ({ req, schoolId, by }) => {
   const { run } = await discardRun({ schoolId, runId: req.params.runId, discardedBy: by });
   return { body: { run, message: "Draft discarded. The month can be generated again." } };
+}));
+
+// ── Staff review ─────────────────────────────────────────────────────────────
+
+// POST /api/finance/payroll/:runId/review/send
+// Each staff member on the run sees their own line and may raise queries until
+// the school's review period ends. Approval and payment wait for it.
+router.post("/payroll/:runId/review/send", canRunPayroll, payrollAction(async ({ req, schoolId, by }) => {
+  const result = await sendForReview({ schoolId, runId: req.params.runId, sentBy: by });
+  return { body: result };
+}));
+
+// POST /api/finance/payroll/:runId/review/close — end it before the deadline.
+router.post("/payroll/:runId/review/close", canRunPayroll, payrollAction(async ({ req, schoolId, by }) => {
+  const result = await closeReview({ schoolId, runId: req.params.runId, closedBy: by });
+  return { body: result };
+}));
+
+// POST /api/finance/payroll/:runId/queries/:queryId/respond
+//   { decision: "accept"|"reject", response?, periods? }
+router.post("/payroll/:runId/queries/:queryId/respond", canRunPayroll, payrollAction(async ({ req, schoolId, by }) => {
+  const result = await respondToQuery({
+    schoolId, runId: req.params.runId, queryId: req.params.queryId,
+    decision: req.body?.decision, response: req.body?.response, periods: req.body?.periods,
+    respondedBy: by,
+  });
+  return { body: result };
 }));
 
 // POST /api/finance/payroll/:runId/adjustments

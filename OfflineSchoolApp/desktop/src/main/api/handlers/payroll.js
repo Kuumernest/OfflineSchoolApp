@@ -47,6 +47,23 @@
 const ok = (payload) => ({ status: 200, data: { success: true, ...payload } });
 
 /**
+ * A run's staff-review state — payroll.service.js reviewState, same rule.
+ *
+ * Staff queries (PayrollQuery) are not mirrored. An open query can only exist
+ * on a run that was sent for review and has not been paid, so for every other
+ * run "no queries" is a fact this machine can state. For a run that HAS been
+ * sent for review, the handlers below decline and the server answers.
+ */
+const reviewState = (run, now = new Date()) => {
+  if (!run?.reviewSentAt) return "none";
+  if (run.reviewClosedAt) return "closed";
+  return run.reviewDeadline && now < new Date(run.reviewDeadline) ? "open" : "closed";
+};
+
+/** Could this run be carrying staff queries this machine cannot see? */
+const mayHaveQueries = (run) => Boolean(run?.reviewSentAt);
+
+/**
  * MongoDB's ascending string order — byte comparison, not localeCompare.
  *
  * Sorting names with localeCompare puts "M. Etoa" after "Mme Fomba" and Mongo
@@ -106,7 +123,14 @@ module.exports = [
           return am < bm ? 1 : -1;
         });
 
-      return ok({ count: rows.length, data: rows });
+      // Open queries can only sit on an unpaid run sent for review; with
+      // none of those, every count is a known zero.
+      if (rows.some((r) => mayHaveQueries(r) && (r.status === "draft" || r.status === "approved"))) {
+        return null;
+      }
+      const now = new Date();
+      const data = rows.map((r) => ({ ...r, reviewState: reviewState(r, now), openQueries: 0 }));
+      return ok({ count: data.length, data });
     },
   },
 
@@ -121,6 +145,8 @@ module.exports = [
       // locally: "this machine has not seen that run" and "no such run" are
       // different facts, and only the server knows the second.
       if (!run || run.schoolId !== schoolId || run.deletedAt) return null;
+      // Sent for review: its queries live only on the server.
+      if (mayHaveQueries(run)) return null;
 
       const payslips = docs.find("salaryPayment", {
         schoolId, runId: run._id, deletedAt: null,
@@ -135,7 +161,7 @@ module.exports = [
         joined.push({ ...p, staff });
       }
 
-      return ok({ data: { run, payslips: joined } });
+      return ok({ data: { run: { ...run, reviewState: reviewState(run) }, payslips: joined, queries: [] } });
     },
   },
 

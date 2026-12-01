@@ -33,6 +33,8 @@ import { reminderMessageKey, reminderRoute } from "../../src/utils/attendanceRem
 import { StatTile, ActionTile, TileIcon } from "../../src/components/Tiles";
 import { COLORS, SEMANTIC, ACCENT } from "../../src/theme/colors";
 import { HeaderIcon, IconSquare, EmptyState } from "../../src/components/Tinted";
+import MyPayroll                from "../../src/services/myPayroll.service";
+import { formatDateTime }      from "../../src/i18n/format";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // STATIC DATA
@@ -66,6 +68,7 @@ const buildModules = (t) => [
   { id: "attendance",    title: t("teacherHome.modAttendanceTitle"),    icon: "calendar-outline",      kind: "attendance", route: "/teacher/attendance",    description: t("teacherHome.modAttendanceDesc")                            },
   { id: "timetable",     title: t("teacherHome.modTimetableTitle"),     icon: "time-outline",          kind: "timetable", route: "/teacher/timetable",     description: t("teacherHome.modTimetableDesc")                             },
   { id: "announcements", title: t("teacherHome.modAnnouncementsTitle"), icon: "megaphone-outline",     kind: "announcements", route: "/teacher/announcements", description: t("teacherHome.modAnnouncementsDesc"), badge: "announcements" },
+  { id: "payroll",       title: t("myPay.modTitle"),                    icon: "cash-outline",          kind: "finance",  route: "/teacher/payroll",       description: t("myPay.modDesc")                                            },
 ];
 
 const ALERT_STYLES = {
@@ -213,6 +216,8 @@ export default function TeacherDashboard() {
   const [loading,         setLoading]         = useState(true);
   const [error,           setError]           = useState(null);
   const [refreshing,      setRefreshing]      = useState(false);
+  // { deadline } while a payroll draft is open for this teacher's review.
+  const [payReview,       setPayReview]       = useState(null);
 
   // ✅ FIX: Initialise to `null` (unknown) so we don't flash incomplete
   //    state before the async check resolves. Only show the banner/redirect
@@ -266,6 +271,22 @@ export default function TeacherDashboard() {
     if (!teacherId) { setLoading(false); return; }
     loadStats();
   }, [loadStats]);
+
+  // ── Payroll review window ─────────────────────────────────────────────────
+  // The cache first (works offline), then a quiet refresh. Never an error on
+  // the dashboard: the pay screen itself says when it could not fetch.
+  const loadPayReview = useCallback(async () => {
+    try {
+      const { items } = await MyPayroll.listCached();
+      setPayReview(MyPayroll.openReviewDeadline(items));
+      setPayReview(MyPayroll.openReviewDeadline(await MyPayroll.pull()));
+    } catch { /* offline: the cached answer stands */ }
+  }, []);
+
+  useEffect(() => {
+    if (!teacherId) return;
+    loadPayReview();
+  }, [teacherId, loadPayReview]);
 
   // ── Load announcements on mount ───────────────────────────────────────────
   // ✅ FIX: Use userRef.current so this effect only fires when teacherId
@@ -396,7 +417,8 @@ export default function TeacherDashboard() {
   const onRefresh = useCallback(() => {
     loadStats(true);
     fetchAllAnnouncements(userRef.current).catch(() => {});
-  }, [loadStats, fetchAllAnnouncements]);
+    loadPayReview();
+  }, [loadStats, fetchAllAnnouncements, loadPayReview]);
 
   if (!teacherId) return null;
 
@@ -556,6 +578,27 @@ export default function TeacherDashboard() {
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={20} color={annTone.icon} />
+          </TouchableOpacity>
+        )}
+
+        {payReview && (
+          <TouchableOpacity
+            style={styles.payBanner}
+            onPress={() => handleNav("/teacher/payroll")}
+            activeOpacity={0.8}
+          >
+            <View style={styles.payBannerIcon}>
+              <Ionicons name="cash" size={24} color={SEMANTIC.info.icon} />
+            </View>
+            <View style={styles.marksBannerText}>
+              <Text style={styles.payBannerTitle}>{t("myPay.dashTitle")}</Text>
+              <Text style={styles.payBannerSub}>
+                {payReview.deadline
+                  ? t("myPay.dashSub", { deadline: formatDateTime(payReview.deadline) })
+                  : t("myPay.dashSubNoDeadline")}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={SEMANTIC.info.icon} />
           </TouchableOpacity>
         )}
 
@@ -961,6 +1004,15 @@ const styles = StyleSheet.create({
   marksBannerText:  { flex: 1 },
   marksBannerTitle: { fontSize: 14, fontWeight: "700", color: SEMANTIC.error.text },
   marksBannerSub:   { fontSize: 12, color: SEMANTIC.error.text, marginTop: 2 },
+
+  payBanner: {
+    flexDirection: "row", alignItems: "center", backgroundColor: SEMANTIC.info.bg,
+    borderWidth: 1, borderColor: SEMANTIC.info.box,
+    marginHorizontal: 16, marginTop: 12, marginBottom: 4, borderRadius: 14, padding: 14, gap: 12,
+  },
+  payBannerIcon:  { width: 40, height: 40, borderRadius: 10, backgroundColor: SEMANTIC.info.box, alignItems: "center", justifyContent: "center" },
+  payBannerTitle: { fontSize: 14, fontWeight: "700", color: SEMANTIC.info.text },
+  payBannerSub:   { fontSize: 12, color: SEMANTIC.info.text, marginTop: 2 },
 
   errorBanner: { flexDirection: "row", alignItems: "center", backgroundColor: SEMANTIC.error.box, marginHorizontal: 20, marginBottom: 16, padding: 12, borderRadius: 10, gap: 8 },
   errorText:   { flex: 1, fontSize: 13, color: SEMANTIC.error.text, fontWeight: "500" },

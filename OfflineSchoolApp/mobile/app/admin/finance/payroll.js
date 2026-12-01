@@ -217,10 +217,15 @@ export default function PayrollScreen() {
                             p.hoursWorked != null &&
                             p.hourlyRate != null && (
                               <Text style={styles.lineMeta} numberOfLines={1}>
-                                {t("payroll.hoursLine", {
-                                  hours: p.hoursWorked,
-                                  rate:  formatMoney(p.hourlyRate),
-                                })}
+                                {p.periodsTaught != null
+                                  ? t("payroll.periodsLine", {
+                                      count: p.periodsTaught,
+                                      rate:  formatMoney(p.hourlyRate),
+                                    })
+                                  : t("payroll.hoursLine", {
+                                      hours: p.hoursWorked,
+                                      rate:  formatMoney(p.hourlyRate),
+                                    })}
                               </Text>
                             )}
                         </View>

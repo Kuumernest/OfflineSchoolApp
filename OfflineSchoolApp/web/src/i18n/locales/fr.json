@@ -199,7 +199,8 @@
     "approvals": "Validations",
     "platformSettings": "Paramètres de la plateforme",
     "classIntelligence": "Intelligence de classe",
-    "intelligenceReview": "Revue de l'intelligence"
+    "intelligenceReview": "Revue de l'intelligence",
+    "myPay": "Ma paie"
   },
   "academic": {
     "student": "Élève",
@@ -2431,8 +2432,8 @@
     "payTypeHourly": "Payé à l'heure",
     "baseMonthly": "Salaire mensuel de base",
     "baseHourly": "Taux horaire",
-    "hourlyHint": "XAF entiers par heure. La paie de chaque mois est calculée à partir des heures de présence réelles de l'enseignant (pointage d'arrivée/départ du personnel).",
-    "hourlyPreviewNote": "Paie horaire : ces totaux dépendent des heures travaillées. La base du bulletin est le taux × les heures enregistrées dans les pointages du mois.",
+    "hourlyHint": "XAF entiers par heure. Chaque mois, chaque séance de l'emploi du temps assurée compte pour une heure : les séances des jours où l'enseignant est marqué présent, ou en cas de retard celles qui commencent après son arrivée.",
+    "hourlyPreviewNote": "Paie horaire : ces totaux dépendent des séances assurées. La base du bulletin est le taux × les séances de l'emploi du temps des jours où l'enseignant était présent ce mois-ci.",
     "perHour": "/h",
     "editSalary": "Corriger ce salaire",
     "editHint": "Corrige le salaire en vigueur au lieu de le remplacer. Possible uniquement tant qu'aucun bulletin n'a été payé sur cette base."
@@ -2510,7 +2511,11 @@
     "adjustmentNotice": "Cet ajustement ne contient que les différences par rapport au mois confirmé. Utilisez des montants négatifs pour réduire ce qui a été payé.",
     "reversedNotice": "Annulée le {{date}}. Motif : {{reason}}",
     "noLines": "Aucune ligne pour l'instant.",
-    "approvalPendingHint": "En attente d'approbation — retirez la demande pour modifier cette paie."
+    "approvalPendingHint": "En attente d'approbation — retirez la demande pour modifier cette paie.",
+    "periodsLine": "{{count}} séance × {{rate}}",
+    "periodsLine_other": "{{count}} séances × {{rate}}",
+    "periodsTaught": "Séances assurées",
+    "periodsHint": "Chaque séance est payée comme une heure × {{rate}}"
   },
   "finrep": {
     "title": "Rapports financiers",
@@ -6083,5 +6088,86 @@
       "no_offline_data": "Pas de connexion, et cet élève ne figure pas dans les données de frais enregistrées sur cet appareil. Reconnectez-vous une fois pour les télécharger.",
       "server_missing": "Le serveur a enregistré le passage mais n'a pas pu charger les frais de cet élève. Rescannez ; si cela persiste, vérifiez le compte de frais de l'élève."
     }
+  },
+  "payrollReview": {
+    "send": "Envoyer au personnel pour vérification",
+    "sendAgain": "Renvoyer pour vérification",
+    "sendTitle": "Envoyer cette paie au personnel pour vérification ?",
+    "sendBody": "Chaque personne de cette paie verra uniquement sa propre ligne dans Ma paie et pourra faire des réclamations jusqu'à la fin de la période de vérification. Vous pouvez continuer à modifier les lignes ; le personnel voit toujours les montants à jour. La paie ne peut être approuvée ni payée avant la fin de la vérification et la réponse à chaque réclamation.",
+    "sentToast": "Envoyée à {{count}} membre du personnel pour {{days}} jours",
+    "sentToast_other": "Envoyée à {{count}} membres du personnel pour {{days}} jours",
+    "closeEarly": "Clôturer la vérification",
+    "closeTitle": "Clôturer la vérification maintenant ?",
+    "closeBody": "Le personnel ne pourra plus faire de réclamation sur cette paie, qui pourra alors être approuvée ou payée.",
+    "closedToast": "Vérification clôturée",
+    "holdOpen": "En vérification par le personnel jusqu'au {{date}}",
+    "holdQueries": "{{count}} réclamation du personnel est sans réponse",
+    "holdQueries_other": "{{count}} réclamations du personnel sont sans réponse",
+    "openNotice": "En vérification par le personnel jusqu'au {{date}}.",
+    "closedNotice": "Vérification par le personnel clôturée le {{date}}.",
+    "openQueries": "{{count}} réclamation ouverte",
+    "openQueries_other": "{{count}} réclamations ouvertes",
+    "allAnswered": "Toutes les réclamations ont reçu une réponse.",
+    "noQueries": "Aucune réclamation.",
+    "inReviewBadge": "En vérification",
+    "settingTitle": "Vérification de la paie par le personnel",
+    "settingHint": "Lorsque l'économe envoie une paie au personnel pour vérification, chacun peut faire des réclamations sur sa propre ligne pendant ce nombre de jours. La paie ne peut être approuvée ni payée avant la fin de la période (ou la clôture anticipée) et la réponse à chaque réclamation.",
+    "settingLabel": "Période de vérification (jours)",
+    "settingRange": "Nombre entier de jours, de 1 à 14",
+    "settingSaved": "Période de vérification enregistrée"
+  },
+  "payrollQuery": {
+    "kind": {
+      "marked_absent": "Marqué absent alors que j'ai enseigné",
+      "replacement": "J'ai remplacé un collègue",
+      "other": "Autre"
+    },
+    "periodCount": "{{count}} séance",
+    "periodCount_other": "{{count}} séances",
+    "replacedWho": "pour {{name}}",
+    "status": {
+      "open": "Ouverte",
+      "accepted": "Acceptée",
+      "rejected": "Rejetée",
+      "withdrawn": "Retirée"
+    },
+    "periodsAdded": "+{{count}} séance ajoutée",
+    "periodsAdded_other": "+{{count}} séances ajoutées",
+    "response": "Réponse",
+    "accept": "Accepter",
+    "reject": "Rejeter",
+    "acceptTitle": "Accepter cette réclamation ?",
+    "rejectTitle": "Rejeter cette réclamation ?",
+    "acceptAddsHint": "Les séances ci-dessous sont ajoutées à la ligne de l'enseignant à son taux horaire (une séance est payée comme une heure). Vous pourrez encore modifier la ligne ensuite.",
+    "acceptNoPayHint": "Accepter enregistre seulement votre réponse. Modifiez la ligne si le montant doit changer.",
+    "periodsToAdd": "Séances à ajouter",
+    "rejectReason": "Motif du rejet ? Le membre du personnel le verra.",
+    "responseOptional": "Réponse (facultative)",
+    "answeredToast": "Réponse enregistrée",
+    "respond": "Répondre à la réclamation",
+    "openBadge": "Réclamation"
+  },
+  "myPay": {
+    "title": "Ma paie",
+    "blurb": "Vos bulletins de paie, et toute paie qui vous est envoyée pour vérification avant paiement.",
+    "none": "Rien pour l'instant",
+    "noneHint": "Vos bulletins apparaissent ici dès qu'une paie vous est envoyée pour vérification ou est payée.",
+    "notYetPaid": "Pas encore payée",
+    "excluded": "Exclu de cette paie",
+    "raise": "Faire une réclamation",
+    "raiseTitle": "Faire une réclamation",
+    "reviewOpen": "Vérifiez vos montants. Vous pouvez faire des réclamations jusqu'au {{date}}.",
+    "reviewClosed": "La période de vérification est terminée. La paie est en cours de finalisation.",
+    "myQueries": "Mes réclamations",
+    "withdraw": "Retirer",
+    "sentToast": "Réclamation envoyée à l'économe",
+    "kind": "Quel est le problème ?",
+    "date": "Jour",
+    "period": "Séance",
+    "periods": "Nombre de séances",
+    "colleague": "Collègue remplacé",
+    "message": "Décrivez le problème",
+    "messageOptional": "Précisions (facultatif)",
+    "send": "Envoyer la réclamation"
   }
 }

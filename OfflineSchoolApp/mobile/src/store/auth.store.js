@@ -943,6 +943,10 @@ export const useAuthStore = create((set, get) => ({
     try { await require("../services/gateSnapshot.service").clearSnapshot(); }
     catch { /* non-critical */ }
 
+    // A staff member's own payroll lines, likewise (myPayroll.service.js).
+    try { await require("../services/myPayroll.service").clearMyPayroll(); }
+    catch { /* non-critical */ }
+
     resetSyncLock();
 
     // Per-user local data: wait for the sync to let go of this account's

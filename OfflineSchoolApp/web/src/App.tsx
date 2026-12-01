@@ -89,6 +89,7 @@ const AnnualResultsPage = lazyPage(() => import("@/pages/exams/annual-results/in
 
 const AnnouncementsPage = lazyPage(() => import("@/pages/announcements/index"));
 const MessagesPage      = lazyPage(() => import("@/pages/messages/index"));
+const MyPayPage         = lazyPage(() => import("@/pages/my-pay/index"));
 const MessageAuditPage  = lazyPage(() => import("@/pages/messages/audit"));
 
 const ReportsOverview  = lazyPage(() => import("@/pages/reports/index"));
@@ -279,6 +280,10 @@ export default function App() {
                 and reading someone else's are separate rights, and the API
                 draws the same line. */}
             <Route path="/messages"  element={page(<MessagesPage />)} />
+
+            {/* Your own payslips, and queries on a payroll sent to staff for
+                review. Scoped to the signed-in user by the API. */}
+            <Route path="/my-pay"    element={page(<MyPayPage />)} />
 
             {/* The gate. Not a role: gate.scan is delegable (a bursar who also
                 runs the gate), so the staff group lets everyone in and the page

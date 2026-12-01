@@ -480,6 +480,13 @@ export default function TeacherSettingsScreen() {
             onPress={() => router.push("/teacher/profile/setup")}
           />
           <SettingRow
+            icon="cash-outline"
+            iconBg={ACCENT.teal.solid}
+            title={t("myPay.modTitle")}
+            subtitle={t("myPay.settingsSub")}
+            onPress={() => router.push("/teacher/payroll")}
+          />
+          <SettingRow
             icon="lock-closed-outline"
             iconBg={ACCENT.amber.solid}
             title={t("teacherSettings.changePassword")}
