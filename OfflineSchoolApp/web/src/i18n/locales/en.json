@@ -199,7 +199,8 @@
     "approvals": "Approvals",
     "platformSettings": "Platform settings",
     "classIntelligence": "Class intelligence",
-    "intelligenceReview": "Intelligence review"
+    "intelligenceReview": "Intelligence review",
+    "myPay": "My pay"
   },
   "academic": {
     "student": "Student",
@@ -2431,8 +2432,8 @@
     "payTypeHourly": "Paid by the hour",
     "baseMonthly": "Monthly base pay",
     "baseHourly": "Hourly rate",
-    "hourlyHint": "Whole XAF per hour. Payroll computes each month's pay from the hours the teacher was actually present (staff attendance check-in/check-out).",
-    "hourlyPreviewNote": "Hourly pay: these totals depend on the hours worked. The payslip's base is the rate × the hours recorded in staff attendance for that month.",
+    "hourlyHint": "Whole XAF per hour. Each month, every timetabled period the teacher taught counts as one hour: their periods on days the staff register marks them present, or on a late day the periods starting after check-in.",
+    "hourlyPreviewNote": "Hourly pay: these totals depend on the periods taught. The payslip's base is the rate × the timetabled periods on the days the teacher was marked present that month.",
     "perHour": "/h",
     "editSalary": "Correct this salary",
     "editHint": "Corrects the salary in force rather than replacing it. Only possible until a payslip has been paid against it."
@@ -2510,7 +2511,11 @@
     "adjustmentNotice": "This adjustment holds only differences against the confirmed month. Use negative amounts to reduce what was paid.",
     "reversedNotice": "Reversed on {{date}}. Reason: {{reason}}",
     "noLines": "No lines yet.",
-    "approvalPendingHint": "Waiting for approval — withdraw the request to change this run."
+    "approvalPendingHint": "Waiting for approval — withdraw the request to change this run.",
+    "periodsLine": "{{count}} period × {{rate}}",
+    "periodsLine_other": "{{count}} periods × {{rate}}",
+    "periodsTaught": "Periods taught",
+    "periodsHint": "Each period is paid as one hour × {{rate}}"
   },
   "finrep": {
     "title": "Financial reports",
@@ -6083,5 +6088,86 @@
       "no_offline_data": "No connection, and this pupil is not in the fee data saved on this device. Reconnect once to download it.",
       "server_missing": "The server recorded the passage but could not load this pupil's fees. Try the scan again; if it persists, check the pupil's fee account."
     }
+  },
+  "payrollReview": {
+    "send": "Send to staff for review",
+    "sendAgain": "Send for review again",
+    "sendTitle": "Send this payroll to staff for review?",
+    "sendBody": "Each person on this run will see only their own line under My pay and can raise queries until the review period ends. You can keep editing lines; they always see the current figures. The run cannot be approved or paid until the review is over and every query is answered.",
+    "sentToast": "Sent to {{count}} staff member for {{days}} days",
+    "sentToast_other": "Sent to {{count}} staff members for {{days}} days",
+    "closeEarly": "Close review early",
+    "closeTitle": "Close the review now?",
+    "closeBody": "Staff will no longer be able to raise queries on this run, and it can then be approved or paid.",
+    "closedToast": "Review closed",
+    "holdOpen": "With staff for review until {{date}}",
+    "holdQueries": "{{count}} staff query is still unanswered",
+    "holdQueries_other": "{{count}} staff queries are still unanswered",
+    "openNotice": "With staff for review until {{date}}.",
+    "closedNotice": "Staff review closed on {{date}}.",
+    "openQueries": "{{count}} open query",
+    "openQueries_other": "{{count}} open queries",
+    "allAnswered": "Every query has been answered.",
+    "noQueries": "No queries raised.",
+    "inReviewBadge": "In review",
+    "settingTitle": "Payroll review by staff",
+    "settingHint": "When the bursar sends a payroll to staff for review, each person can raise queries on their own line for this many days. The payroll cannot be approved or paid until the period ends (or the review is closed early) and every query is answered.",
+    "settingLabel": "Review period (days)",
+    "settingRange": "Whole days from 1 to 14",
+    "settingSaved": "Review period saved"
+  },
+  "payrollQuery": {
+    "kind": {
+      "marked_absent": "Marked absent but taught",
+      "replacement": "Replaced a colleague",
+      "other": "Other"
+    },
+    "periodCount": "{{count}} period",
+    "periodCount_other": "{{count}} periods",
+    "replacedWho": "for {{name}}",
+    "status": {
+      "open": "Open",
+      "accepted": "Accepted",
+      "rejected": "Rejected",
+      "withdrawn": "Withdrawn"
+    },
+    "periodsAdded": "+{{count}} period added",
+    "periodsAdded_other": "+{{count}} periods added",
+    "response": "Answer",
+    "accept": "Accept",
+    "reject": "Reject",
+    "acceptTitle": "Accept this query?",
+    "rejectTitle": "Reject this query?",
+    "acceptAddsHint": "The periods below are added to this teacher's line at their hourly rate (one period is paid as one hour). You can still edit the line afterwards.",
+    "acceptNoPayHint": "Accepting records your answer only. Edit the line if the pay needs to change.",
+    "periodsToAdd": "Periods to add",
+    "rejectReason": "Why is it rejected? The staff member will see this.",
+    "responseOptional": "Answer (optional)",
+    "answeredToast": "Query answered",
+    "respond": "Answer query",
+    "openBadge": "Query"
+  },
+  "myPay": {
+    "title": "My pay",
+    "blurb": "Your payslips, and any payroll sent to you for checking before it is paid.",
+    "none": "Nothing here yet",
+    "noneHint": "Your payslips appear here once a payroll is sent to you for review or paid.",
+    "notYetPaid": "Not yet paid",
+    "excluded": "Left off this run",
+    "raise": "Raise a query",
+    "raiseTitle": "Raise a query",
+    "reviewOpen": "Check your figures. You can raise queries until {{date}}.",
+    "reviewClosed": "The review period is over. The payroll is being finalised.",
+    "myQueries": "My queries",
+    "withdraw": "Withdraw",
+    "sentToast": "Query sent to the bursar",
+    "kind": "What is wrong?",
+    "date": "Day",
+    "period": "Period",
+    "periods": "Number of periods",
+    "colleague": "Colleague you replaced",
+    "message": "Describe the problem",
+    "messageOptional": "Details (optional)",
+    "send": "Send query"
   }
 }

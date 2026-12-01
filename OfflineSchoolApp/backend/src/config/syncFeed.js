@@ -554,6 +554,13 @@ const EXCLUDED = {
     "passes in force inside GET /api/gate/snapshot, with the minimal fee facts " +
     "beside them, under gate.verify — not as a mirrored collection.",
 
+  PayrollQuery:
+    "A staff member's query on their own payroll line during a review. Read " +
+    "and answered live: the bursar sees them in GET /finance/payroll/:id and a " +
+    "teacher sees only their own through GET /my-payroll — a per-owner filter " +
+    "the feed has no way to express, and a stale copy would let a run be paid " +
+    "while a query the server holds is still open.",
+
   GateEvent:
     "Arrival and departure scans, written by the gate device and read live. A " +
     "desktop mirror of it would be out of date the moment it was fetched.",

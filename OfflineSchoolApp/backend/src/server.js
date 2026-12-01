@@ -767,6 +767,13 @@ app.use("/api/finance",
   loadRoute("./routes/finance.routes")
 );
 
+// A staff member's own payroll lines and the queries they raise on them while
+// a run is with staff for review. Scoped to the signed-in user inside.
+app.use("/api/my-payroll",
+  auth.authenticate,
+  loadRoute("./routes/myPayroll.routes")
+);
+
 // End-of-year rollover. Admin-only, enforced inside the router.
 app.use("/api/promotion",
   auth.authenticate,

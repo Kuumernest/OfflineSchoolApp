@@ -2,7 +2,13 @@
 "use strict";
 
 /**
- * Assert hourly pay, end to end from attendance to reversal.
+ * Assert hourly pay, end to end from the timetable and the staff register to
+ * reversal.
+ *
+ * Hourly staff are paid by PERIODS TAUGHT: each timetabled period on a day
+ * the register marks them present counts as one hour at their rate; on a day
+ * marked late, only the periods starting at or after check-in. Check-in and
+ * check-out hours no longer decide pay.
  *
  * Spins up mongodb-memory-server like check-approvals.js, so it needs no
  * external MongoDB and touches nothing real.
@@ -10,14 +16,14 @@
  * What it proves:
  *   • the time parser accepts what the marking screen writes and refuses
  *     what it cannot mean                                     (no DB needed)
- *   • an hourly structure's base is rate × the month's actual attendance
- *     hours, while a monthly structure ignores attendance entirely
- *   • an hourly teacher with no readable attendance that month is owed their
- *     allowances but no base — the monthly structure is the one that means
- *     "paid regardless"
- *   • days marked absent / on_leave / without both times count for nothing
- *   • the payslip snapshots payType, hoursWorked and hourlyRate, and a
- *     reversal mirrors them without recomputing
+ *   • one record pays: present → every period; late → periods from check-in;
+ *     late with no check-in → every period; absent → none     (no DB needed)
+ *   • over a month: breaks, inactive or deleted periods, deleted slots and
+ *     deleted classes pay nothing; a present day with no timetable pays
+ *     nothing; another month's days do not leak in
+ *   • a monthly structure ignores all of it
+ *   • the payslip snapshots payType, periodsTaught, hoursWorked and the rate,
+ *     and a reversal mirrors them without recomputing
  *
  *   node scripts/check-hourly-payroll.js
  */
@@ -26,6 +32,7 @@ const { stopQuietly } = require("./stopQuietly");
 
 const mongoose = require("mongoose");
 
+require("../src/db/models");
 const payroll = require("../src/services/payroll.service");
 
 const SalaryStructure = require("../src/db/models/SalaryStructure");
@@ -65,18 +72,25 @@ const main = async () => {
 
   console.log("--- one attendance record ---");
 
-  check("a full morning and afternoon",
-    payroll.dayMinutes(att("a", TEACHER, "2026-08-03", "present", "07:30", "15:30")),
-    480);
-  check("check-out before check-in is a marking mistake, not a shift",
-    payroll.dayMinutes(att("b", TEACHER, "2026-08-03", "present", "15:30", "07:30")),
-    null);
-  check("equal times count for nothing",
-    payroll.dayMinutes(att("c", TEACHER, "2026-08-03", "present", "08:00", "08:00")),
-    null);
-  check("no check-out means the day cannot be counted",
-    payroll.dayMinutes(att("d", TEACHER, "2026-08-03", "present", "07:30", null)),
-    null);
+  const day = [
+    { periodId: "p1", startTime: "07:30" },
+    { periodId: "p2", startTime: "08:30" },
+    { periodId: "p3", startTime: "09:30" },
+  ];
+  check("present pays every timetabled period",
+    payroll.periodsForDay({ status: "present", checkInTime: "10:00" }, day), 3);
+  check("late pays only periods starting at or after check-in",
+    payroll.periodsForDay({ status: "late", checkInTime: "08:30" }, day), 2);
+  check("late after the last period started pays nothing",
+    payroll.periodsForDay({ status: "late", checkInTime: "11:00" }, day), 0);
+  check("late with no readable check-in pays every period",
+    payroll.periodsForDay({ status: "late", checkInTime: null }, day), 3);
+  check("absent pays nothing",
+    payroll.periodsForDay({ status: "absent" }, day), 0);
+  check("on leave pays nothing",
+    payroll.periodsForDay({ status: "on_leave" }, day), 0);
+  check("a day with no timetable pays nothing",
+    payroll.periodsForDay({ status: "present" }, []), 0);
 
   console.log("--- computing a payslip from a structure ---");
 
@@ -114,24 +128,61 @@ const main = async () => {
   });
   await mongoose.connect(mongo.getUri(), { dbName: "hourly-payroll-check" });
 
-  console.log("--- hours read from the register ---");
+  console.log("--- periods read from the timetable and the register ---");
 
-  // The month under test: two good days, a late day, an absent day, a day
-  // with no check-out, and a present day in July that must not leak in.
-  await TeacherAttendance.collection.insertMany([
-    att("a1", TEACHER, `${MONTH}-03`, "present",  "07:30", "12:30"), // 300
-    att("a2", TEACHER, `${MONTH}-04`, "present",  "08:00", "15:30"), // 450
-    att("a3", TEACHER, `${MONTH}-05`, "late",     "08:10", "12:10"), // 240
-    att("a4", TEACHER, `${MONTH}-06`, "absent",   "07:30", "15:30"), // absent
-    att("a5", TEACHER, `${MONTH}-07`, "present",  "07:30", null),    // unreadable
-    att("a6", TEACHER, "2026-07-31",  "present",  "07:30", "15:30"), // other month
+  const Period        = mongoose.model("Period");
+  const Class         = mongoose.model("Class");
+  const TimetableSlot = mongoose.model("TimetableSlot");
+
+  const period = (id, startTime, extra = {}) => ({
+    _id: id, schoolId: SCHOOL, name: id, startTime, endTime: "23:00",
+    isActive: true, isBreak: false, deletedAt: null, ...extra,
+  });
+  await Period.collection.insertMany([
+    period("p1", "07:30"),
+    period("p2", "08:30"),
+    period("p3", "09:30"),
+    period("brk", "10:30", { isBreak: true }),
+    period("p4", "11:00"),
+    period("p-off", "13:00", { isActive: false }),
+    period("p-gone", "14:00", { deletedAt: new Date() }),
+  ]);
+  await Class.collection.insertMany([
+    { _id: "c-a", schoolId: SCHOOL, name: "Form 1", isActive: true,  deletedAt: null },
+    { _id: "c-b", schoolId: SCHOOL, name: "Form 2", isActive: true,  deletedAt: new Date() },
+  ]);
+  const slot = (id, dayOfWeek, periodId, extra = {}) => ({
+    _id: id, schoolId: SCHOOL, teacherId: TEACHER, classId: "c-a", subjectId: "s",
+    dayOfWeek, periodId, deletedAt: null, ...extra,
+  });
+  await TimetableSlot.collection.insertMany([
+    slot("m1", "MON", "p1"), slot("m2", "MON", "p2"), slot("m3", "MON", "p3"),
+    slot("m-brk", "MON", "brk"),                               // a break: never paid
+    slot("m-off", "MON", "p-off"),                             // inactive period
+    slot("m-gone", "MON", "p-gone"),                           // deleted period
+    slot("t1", "TUE", "p1", { classId: "c-b" }),               // deleted class
+    slot("t4", "TUE", "p4"),
+    slot("t-del", "TUE", "p2", { deletedAt: new Date() }),     // deleted slot
+    slot("w2", "WED", "p2"), slot("w4", "WED", "p4"),
   ]);
 
-  const hours = await payroll.hoursWorkedInMonth(SCHOOL, [TEACHER], MONTH);
-  check("only the countable days land in the month",
-    hours.get(TEACHER), { minutes: 990, days: 3 });
+  // 2026-08-03 and -10 and -17 are Mondays; -04 Tuesday; -05 Wednesday;
+  // -06 Thursday (nothing timetabled); 2026-07-27 a Monday in July.
+  await TeacherAttendance.collection.insertMany([
+    att("a1", TEACHER, `${MONTH}-03`, "present", "07:00", null),    // 3
+    att("a2", TEACHER, `${MONTH}-04`, "present", null,    null),    // 1
+    att("a3", TEACHER, `${MONTH}-05`, "late",    "09:00", "12:00"), // 1 (p4)
+    att("a4", TEACHER, `${MONTH}-06`, "present", "07:30", "15:30"), // 0, no timetable
+    att("a5", TEACHER, `${MONTH}-10`, "late",    null,    null),    // 3
+    att("a6", TEACHER, `${MONTH}-17`, "absent",  "07:30", "15:30"), // 0
+    att("a7", TEACHER, "2026-07-27",  "present", "07:30", "15:30"), // other month
+  ]);
 
-  const none = await payroll.hoursWorkedInMonth(SCHOOL, [FIXED], MONTH);
+  const taught = await payroll.periodsTaughtInMonth(SCHOOL, [TEACHER], MONTH);
+  check("only timetabled, live periods on attended days count",
+    taught.get(TEACHER), { periods: 8, days: 4 });
+
+  const none = await payroll.periodsTaughtInMonth(SCHOOL, [FIXED], MONTH);
   check("a teacher with no records at all is absent from the map",
     none.has(FIXED), false);
 
@@ -164,13 +215,16 @@ const main = async () => {
     [100_000, "monthly", null]);
 
   const hourlySlip = payslips.find((p) => p.userId === TEACHER);
-  check("the hourly teacher's base is 990 minutes at 2500/h",
-    hourlySlip.baseAmount, 41_250);
-  check("the hourly slip answers where the hours came from",
-    [hourlySlip.hoursWorked, hourlySlip.hourlyRate], [16.5, 2_500]);
+  check("the hourly teacher's base is 8 periods at 2500 per period-hour",
+    hourlySlip.baseAmount, 20_000);
+  check("the hourly slip answers where the figure came from",
+    [hourlySlip.periodsTaught, hourlySlip.hoursWorked, hourlySlip.hourlyRate], [8, 8, 2_500]);
+
+  const fixedTaught = payslips.find((p) => p.userId === FIXED);
+  check("a monthly slip carries no periods", fixedTaught.periodsTaught, null);
 
   check("the run totals add up",
-    [run.totalGross, run.totalNet], [141_250, 141_250]);
+    [run.totalGross, run.totalNet], [120_000, 120_000]);
 
   console.log("--- confirming, then reversing ---");
 
@@ -189,11 +243,11 @@ const main = async () => {
     schoolId: SCHOOL, reversesId: hourlySlip._id,
   }).lean();
   check("the reversal mirrors the hourly facts without recomputing them",
-    [rev.payType, rev.hoursWorked, rev.hourlyRate], ["hourly", 16.5, 2_500]);
+    [rev.payType, rev.periodsTaught, rev.hoursWorked, rev.hourlyRate], ["hourly", 8, 8, 2_500]);
   // The fixtures carry no deductions, so the mirror of net is the mirror of
   // base. Deduction arithmetic is covered by the pure section above.
   check("the reversal's amounts are the originals negated",
-    [rev.baseAmount, rev.net], [-41_250, -41_250]);
+    [rev.baseAmount, rev.net], [-20_000, -20_000]);
 
   console.log("--- and the route module still loads ---");
   // The hours-preview endpoint lives in the router; requiring it proves the

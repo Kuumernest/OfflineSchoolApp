@@ -87,6 +87,23 @@ const payrollRunSchema = new mongoose.Schema(
      */
     discardedBy: { type: String, default: null },
 
+    // ── Staff review ─────────────────────────────────────────────────────────
+    /**
+     * Sent to the staff on it for checking before it is approved or paid.
+     * Each person sees only their own line and may raise queries until the
+     * deadline (the school's settings.payroll.reviewDays after sending), or
+     * until the bursar closes the review early. While the window is open, or
+     * any query is unanswered, the run cannot be put up for approval or paid
+     * (payroll.service assertReviewSettled). Status stays "draft" throughout,
+     * so the lines remain editable — catching and fixing errors is the point.
+     */
+    reviewSentAt:   { type: Date,   default: null },
+    reviewSentBy:   { type: String, default: null },
+    reviewDeadline: { type: Date,   default: null },
+    /** Closed early by the bursar; null when it simply ran to its deadline. */
+    reviewClosedAt: { type: Date,   default: null },
+    reviewClosedBy: { type: String, default: null },
+
     deletedAt: { type: Date, default: null, index: true },
   },
   {

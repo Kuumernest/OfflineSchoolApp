@@ -14,10 +14,10 @@
 // "Adjustment n" run holding only the deltas, or reversed, which appends
 // mirror payslips and leaves the originals exactly as issued.
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Play, ChevronLeft, Info, Pencil, RotateCcw, Trash2, Plus, Ban, Undo2 } from "lucide-react";
+import { Play, ChevronLeft, Info, Pencil, RotateCcw, Trash2, Plus, Ban, Undo2, Send, Lock, MessageSquare } from "lucide-react";
 
 import { useUser }          from "@/store/auth.store";
 import { PageHeader }       from "@/components/ui/PageHeader";
@@ -41,11 +41,13 @@ import {
   fetchRuns, fetchRun, generateRun, confirmRun, reverseRun,
   editPayslipLine, setPayslipExcluded, addPayslipLine,
   regenerateRun, discardRun, createAdjustment, fetchStaff,
+  sendRunForReview, closeRunReview, respondToPayrollQuery,
 } from "@/services/finance.service";
 import type {
-  PayrollRun, Payslip, PayslipLinePatch, RunStatus, SpendMethod,
+  PayrollQuery, PayrollRun, Payslip, PayslipLinePatch, RunStatus, SpendMethod,
 } from "@/types/finance.types";
 import { PayslipLineModal } from "./PayslipLineModal";
+import { QueryList, RespondDialog } from "./PayrollQueries";
 
 const METHODS: SpendMethod[] = ["cash", "mobile_money", "bank", "cheque", "other"];
 
@@ -74,6 +76,10 @@ export default function PayrollPage() {
   const net = useNeedsInternet();
   const [genOpen, setGenOpen]       = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [reviewOpen, setReviewOpen]   = useState(false);
+  const [closeReviewOpen, setCloseReviewOpen] = useState(false);
+  /** The query being answered, and how. */
+  const [responding, setResponding] = useState<{ query: PayrollQuery; decision: "accept" | "reject" } | null>(null);
   const [reverseOpen, setReverseOpen] = useState(false);
   const [regenOpen, setRegenOpen]     = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
@@ -194,6 +200,37 @@ export default function PayrollPage() {
     onError: fail(t("payroll.addAdjustment")),
   });
 
+  const reviewMutation = useMutation({
+    mutationFn: () => sendRunForReview(selectedId as string, schoolId),
+    onSuccess: (res) => {
+      toast({ kind: "success", title: t("payrollReview.sentToast", { count: res.staff, days: res.days }) });
+      setReviewOpen(false);
+      invalidate();
+    },
+    onError: fail(t("payrollReview.send")),
+  });
+
+  const closeReviewMutation = useMutation({
+    mutationFn: () => closeRunReview(selectedId as string, schoolId),
+    onSuccess: () => {
+      toast({ kind: "success", title: t("payrollReview.closedToast") });
+      setCloseReviewOpen(false);
+      invalidate();
+    },
+    onError: fail(t("payrollReview.closeEarly")),
+  });
+
+  const respondMutation = useMutation({
+    mutationFn: (body: { decision: "accept" | "reject"; response?: string; periods?: number }) =>
+      respondToPayrollQuery(selectedId as string, responding!.query._id, schoolId, body),
+    onSuccess: () => {
+      toast({ kind: "success", title: t("payrollQuery.answeredToast") });
+      setResponding(null);
+      invalidate();
+    },
+    onError: fail(t("payrollQuery.respond")),
+  });
+
   const runLabel = (run: PayrollRun) =>
     isAdjustment(run)
       ? t("payroll.adjustmentLabel", { month: fmt.monthLabel(run.periodMonth), n: run.adjustmentNo })
@@ -213,6 +250,24 @@ export default function PayrollPage() {
     const excludedCount = payslips.filter((p) => p.excluded && p.status === "draft").length;
     const includedCount = payslips.filter((p) => !p.excluded && !p.reversesId).length;
     const onRun = new Set(payslips.map((p) => p.userId));
+    const queries     = detail?.queries ?? [];
+    const reviewState = run?.reviewState ?? "none";
+    const openQueries = queries.filter((q) => q.status === "open").length;
+    const queriesByLine = new Map<string, PayrollQuery[]>();
+    for (const q of queries) {
+      const k = String(q.lineId);
+      queriesByLine.set(k, [...(queriesByLine.get(k) ?? []), q]);
+    }
+    // Why approval/payment is held back, if it is: the review, then queries.
+    const reviewHold =
+      reviewState === "open"
+        ? t("payrollReview.holdOpen", { date: fmt.dateTime(run?.reviewDeadline) })
+        : openQueries > 0
+          ? t("payrollReview.holdQueries", { count: openQueries })
+          : null;
+    const respondingLine = responding
+      ? payslips.find((p) => p._id === responding.query.lineId)
+      : undefined;
 
     return (
       <div className="space-y-5">
@@ -246,8 +301,24 @@ export default function PayrollPage() {
                   {t("payroll.discard")}
                 </Button>
               )}
+              {isDraft && reviewState !== "open" && (
+                <Button variant="secondary" icon={<Send className="h-4 w-4" />}
+                  disabled={net.blocked || includedCount === 0} title={net.hint}
+                  onClick={() => setReviewOpen(true)}>
+                  {reviewState === "closed" ? t("payrollReview.sendAgain") : t("payrollReview.send")}
+                </Button>
+              )}
+              {reviewState === "open" && isDraft && (
+                <Button variant="secondary" icon={<Lock className="h-4 w-4" />}
+                  disabled={net.blocked || openQueries > 0}
+                  title={openQueries > 0 ? t("payrollReview.holdQueries", { count: openQueries }) : net.hint}
+                  onClick={() => setCloseReviewOpen(true)}>
+                  {t("payrollReview.closeEarly")}
+                </Button>
+              )}
               {(isDraft || run?.status === "approved") && (
-                <Button disabled={net.blocked || includedCount === 0} title={net.hint}
+                <Button disabled={net.blocked || includedCount === 0 || !!reviewHold}
+                  title={reviewHold ?? net.hint}
                   onClick={() => setConfirmOpen(true)}>
                   {t("payroll.confirmRun")}
                 </Button>
@@ -280,6 +351,24 @@ export default function PayrollPage() {
                   {run.status === "draft" && t("payroll.draftNotice")}
                   {run.status === "draft" && adjustment && " "}
                   {adjustment && t("payroll.adjustmentNotice")}
+                </p>
+              </div>
+            )}
+            {reviewState !== "none" && run.status !== "reversed" && (
+              <div className={cn(
+                "flex items-start gap-2 rounded-card border px-4 py-3 text-sm text-ink-body",
+                reviewState === "open" || openQueries > 0
+                  ? "border-info/30 bg-info/8" : "border-success/30 bg-success/8",
+              )}>
+                <MessageSquare className="mt-0.5 h-4 w-4 shrink-0 text-info-text" aria-hidden="true" />
+                <p>
+                  {reviewState === "open"
+                    ? t("payrollReview.openNotice", { date: fmt.dateTime(run.reviewDeadline) })
+                    : t("payrollReview.closedNotice", { date: fmt.dateTime(run.reviewClosedAt ?? run.reviewDeadline) })}
+                  {" "}
+                  {openQueries > 0
+                    ? t("payrollReview.openQueries", { count: openQueries })
+                    : queries.length > 0 ? t("payrollReview.allAnswered") : t("payrollReview.noQueries")}
                 </p>
               </div>
             )}
@@ -338,10 +427,14 @@ export default function PayrollPage() {
                     </Tr>
                   )}
                   {payslips.map((p) => (
-                    <Tr key={p._id} className={cn(p.excluded && "opacity-60")}>
+                    <Fragment key={p._id}>
+                    <Tr className={cn(p.excluded && "opacity-60")}>
                       <Td className="font-medium text-ink">
                         <span className={cn(p.excluded && "line-through")}>{p.staff?.name ?? p.userId}</span>
                         {p.excluded && <Badge variant="danger" className="ml-2">{t("payroll.excludedBadge")}</Badge>}
+                        {(queriesByLine.get(p._id) ?? []).some((q) => q.status === "open") && (
+                          <Badge variant="warning" className="ml-2">{t("payrollQuery.openBadge")}</Badge>
+                        )}
                         {p.editedAt && <Badge variant="info" className="ml-2">{t("payroll.editedBadge")}</Badge>}
                         {p.note && (
                           <span className="block text-[11px] font-normal text-ink-faint">{p.note}</span>
@@ -356,10 +449,15 @@ export default function PayrollPage() {
                         {fmt.money(p.baseAmount)}
                         {p.payType === "hourly" && p.hoursWorked != null && p.hourlyRate != null && (
                           <span className="block text-[11px] text-ink-faint tabular">
-                            {t("payroll.hoursLine", {
-                              hours: p.hoursWorked,
-                              rate:  fmt.money(p.hourlyRate),
-                            })}
+                            {p.periodsTaught != null
+                              ? t("payroll.periodsLine", {
+                                  count: p.periodsTaught,
+                                  rate:  fmt.money(p.hourlyRate),
+                                })
+                              : t("payroll.hoursLine", {
+                                  hours: p.hoursWorked,
+                                  rate:  fmt.money(p.hourlyRate),
+                                })}
                           </span>
                         )}
                       </Td>
@@ -386,6 +484,18 @@ export default function PayrollPage() {
                         </Td>
                       )}
                     </Tr>
+                    {(queriesByLine.get(p._id)?.length ?? 0) > 0 && (
+                      <Tr>
+                        <Td colSpan={isDraft ? 7 : 6} wrap className="bg-surface-muted">
+                          <QueryList
+                            queries={queriesByLine.get(p._id) ?? []}
+                            canRespond={isDraft && !net.blocked}
+                            onRespond={(query, decision) => setResponding({ query, decision })}
+                          />
+                        </Td>
+                      </Tr>
+                    )}
+                    </Fragment>
                   ))}
                 </TBody>
               </Table>
@@ -494,6 +604,33 @@ export default function PayrollPage() {
           onConfirm={() => adjustMutation.mutate()}
         />
 
+        <ConfirmDialog
+          open={reviewOpen}
+          onClose={() => setReviewOpen(false)}
+          title={t("payrollReview.sendTitle")}
+          body={t("payrollReview.sendBody")}
+          action={t("payrollReview.send")}
+          loading={reviewMutation.isPending}
+          onConfirm={() => reviewMutation.mutate()}
+        />
+        <ConfirmDialog
+          open={closeReviewOpen}
+          onClose={() => setCloseReviewOpen(false)}
+          title={t("payrollReview.closeTitle")}
+          body={t("payrollReview.closeBody")}
+          action={t("payrollReview.closeEarly")}
+          loading={closeReviewMutation.isPending}
+          onConfirm={() => closeReviewMutation.mutate()}
+        />
+        <RespondDialog
+          query={responding?.query ?? null}
+          decision={responding?.decision ?? "accept"}
+          addsPeriods={respondingLine?.payType === "hourly" && responding?.query.kind !== "other"}
+          saving={respondMutation.isPending}
+          onClose={() => setResponding(null)}
+          onSubmit={(body) => respondMutation.mutate(body)}
+        />
+
         <PayslipLineModal
           open={editing !== null}
           onClose={() => setEditing(null)}
@@ -551,6 +688,14 @@ export default function PayrollPage() {
                   </Td>
                   <Td>
                     <Badge variant={STATUS_VARIANT[r.status]}>{t(`payroll.${r.status}`)}</Badge>
+                    {r.reviewState === "open" && r.status === "draft" && (
+                      <Badge variant="info" className="ml-2">{t("payrollReview.inReviewBadge")}</Badge>
+                    )}
+                    {(r.openQueries ?? 0) > 0 && (
+                      <Badge variant="warning" className="ml-2">
+                        {t("payrollReview.openQueries", { count: r.openQueries })}
+                      </Badge>
+                    )}
                   </Td>
                   <Td numeric className="text-ink-muted">{fmt.number(r.staffCount)}</Td>
                   <Td numeric className="text-ink-muted">{fmt.money(r.totalGross)}</Td>

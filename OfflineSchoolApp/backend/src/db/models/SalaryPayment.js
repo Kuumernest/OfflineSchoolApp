@@ -58,6 +58,15 @@ const salaryPaymentSchema = new mongoose.Schema(
      */
     hoursWorked: { type: Number, default: null },
     hourlyRate:  { type: Number, default: null },
+    /**
+     * Hourly pay from the timetable: the periods taught that month (each
+     * timetabled period on a day marked present, or on a late day the periods
+     * starting after check-in). One period is paid as one hour, so
+     * hoursWorked equals it. Null on monthly payslips and on hourly payslips
+     * issued before pay was counted in periods — those hours came from
+     * check-in/check-out times.
+     */
+    periodsTaught: { type: Number, default: null },
 
     /**
      * What was actually paid. Negative on a reversal, so summing the column

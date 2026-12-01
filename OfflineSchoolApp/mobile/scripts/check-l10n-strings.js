@@ -59,7 +59,8 @@ const COUNTED = [
   "fees.studentsOwing", "fees.selectedCount", "payroll.staffCount", "finrep.paymentCount",
   "prog.incomplete", "exp.downloaded", "codes.selectedCount", "idc.skipped", "idc.cardCount",
   "teacher.students.classSummary", "teacher.subjects.subjectCount", "teacher.subjects.studentCount",
-  "teacher.timetable.slotsThisWeek",
+  "teacher.timetable.slotsThisWeek", "payroll.periodsLine",
+  "myPay.periodsCount", "myPay.periodsAdded",
 ];
 const get = (o, p) => p.split(".").reduce((n, k) => n?.[k], o);
 for (const key of COUNTED) {
@@ -67,8 +68,8 @@ for (const key of COUNTED) {
     const v = get(dict, key);
     check(`${lng} ${key} is a one/other object`,
       v && typeof v === "object" && typeof v.one === "string" && typeof v.other === "string", true);
-    const one = T(lng, key, { count: 1, className: "X", max: 20 });
-    const many = T(lng, key, { count: 3, className: "X", max: 20 });
+    const one = T(lng, key, { count: 1, className: "X", max: 20, rate: "X" });
+    const many = T(lng, key, { count: 3, className: "X", max: 20, rate: "X" });
     check(`${lng} ${key} renders two different forms for 1 and 3`,
       one !== many && !/missing/.test(one) && !/missing/.test(many) && one.startsWith("1") === /^\{\{count\}\}/.test(v.one), true);
   }

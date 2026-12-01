@@ -65,6 +65,7 @@ export const SCREEN_IDENTITY = {
   "/teacher/explorations":  { accent: "violet", icon: "compass" },
   "/teacher/profile":       { accent: "violet", icon: "person" },
   "/teacher/settings":      { accent: "slate",  icon: "settings" },
+  "/teacher/payroll":       { accent: "teal",   icon: "cash" },
   "/student":               { accent: "blue",   icon: "home" },
   "/student/subjects":      { accent: "slate",  icon: "book" },
   "/student/timetable":     { accent: "teal",   icon: "time" },

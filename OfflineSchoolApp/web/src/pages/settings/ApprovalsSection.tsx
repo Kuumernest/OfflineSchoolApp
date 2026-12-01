@@ -39,6 +39,7 @@ import {
   fetchApprovalSummary, saveThresholds,
   type ApprovalThresholds,
 } from "@/services/approval.service";
+import PayrollReviewCard from "@/pages/settings/PayrollReviewCard";
 
 /** What the fields hold while being typed: "" means never. */
 interface Draft {
@@ -259,6 +260,8 @@ export default function ApprovalsSection({ schoolId }: { schoolId: string }) {
           </span>
         )}
       </div>
+
+      <PayrollReviewCard schoolId={schoolId} />
     </div>
   );
 }

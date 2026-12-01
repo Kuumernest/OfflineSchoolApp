@@ -10,6 +10,7 @@ import type {
   PayrollDetail,
   Payslip,
   PayslipLinePatch,
+  PayrollQuery,
   StaffRef,
   FinanceReport,
   SpendMethod,
@@ -164,6 +165,9 @@ export async function updateSalaryStructure(
 export interface HoursPreviewRow {
   userId:       string;
   hourlyRate:   number;
+  /** Timetabled periods taught on days marked present (or late, from check-in). */
+  periods:      number;
+  /** Equal to periods: one period is paid as one hour. */
   hours:        number;
   daysWorked:   number;
   estimatedPay: number;
@@ -266,6 +270,43 @@ export async function regenerateRun(
 export async function discardRun(runId: string, schoolId: string): Promise<{ run: PayrollRun }> {
   const { data } = await api.post(`${BASE}/payroll/${runId}/discard`, { schoolId });
   return data as { run: PayrollRun };
+}
+
+// ─── Staff review ─────────────────────────────────────────────────────────────
+
+/** Send a draft to the staff on it; approval and payment wait for the review. */
+export async function sendRunForReview(
+  runId: string,
+  schoolId: string
+): Promise<{ run: PayrollRun; days: number; staff: number }> {
+  const { data } = await api.post(`${BASE}/payroll/${runId}/review/send`, { schoolId });
+  return data as { run: PayrollRun; days: number; staff: number };
+}
+
+/** End the review before its deadline (refused while a query is open). */
+export async function closeRunReview(runId: string, schoolId: string): Promise<{ run: PayrollRun }> {
+  const { data } = await api.post(`${BASE}/payroll/${runId}/review/close`, { schoolId });
+  return data as { run: PayrollRun };
+}
+
+export async function respondToPayrollQuery(
+  runId: string,
+  queryId: string,
+  schoolId: string,
+  body: { decision: "accept" | "reject"; response?: string; periods?: number }
+): Promise<{ query: PayrollQuery }> {
+  const { data } = await api.post(`${BASE}/payroll/${runId}/queries/${queryId}/respond`, { schoolId, ...body });
+  return data as { query: PayrollQuery };
+}
+
+export async function fetchPayrollSettings(schoolId: string): Promise<{ reviewDays: number }> {
+  const { data } = await api.get(`${BASE}/payroll/settings${qs({ schoolId })}`);
+  return unwrap<{ reviewDays: number }>(data);
+}
+
+export async function savePayrollSettings(schoolId: string, reviewDays: number): Promise<{ reviewDays: number }> {
+  const { data } = await api.put(`${BASE}/payroll/settings`, { schoolId, reviewDays });
+  return unwrap<{ reviewDays: number }>(data);
 }
 
 /** Open "Adjustment n" against a confirmed month. */

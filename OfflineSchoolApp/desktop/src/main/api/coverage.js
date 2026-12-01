@@ -591,6 +591,56 @@ const ONLINE_ONLY = [
       "local discard could not promise the month is actually free.",
   },
   {
+    endpoint: "POST /finance/payroll/:id/review/send",
+    because:
+      "Opens the staff review window with a deadline taken from the school's " +
+      "setting, and staff then reach the run through the server alone.",
+  },
+  {
+    endpoint: "POST /finance/payroll/:id/review/close",
+    because:
+      "Refused while any staff query is open, and staff queries are not " +
+      "mirrored (syncFeed EXCLUDED PayrollQuery) — only the server can know.",
+  },
+  {
+    endpoint: "POST /finance/payroll/:id/queries/:id/respond",
+    because:
+      "Answers a staff query, which is not mirrored, and accepting one moves " +
+      "the run's totals before payment.",
+  },
+  {
+    endpoint: "GET /finance/payroll/settings",
+    because: "Read beside the setting's save, which is online-only.",
+  },
+  {
+    endpoint: "PUT /finance/payroll/settings",
+    because:
+      "Changes how long every future staff review stays open; admin-only " +
+      "(payroll.setSalary) and only meaningful with a connection to send runs.",
+  },
+  {
+    endpoint: "GET /my-payroll",
+    because:
+      "A staff member's own lines and queries. Queries are not mirrored, and " +
+      "the feed cannot limit payslips to their owner (syncFeed EXCLUDED " +
+      "PayrollQuery), so this is answered by the server.",
+  },
+  {
+    endpoint: "GET /my-payroll/form-options",
+    because: "Only used to raise a query, which is online-only.",
+  },
+  {
+    endpoint: "POST /my-payroll/lines/:id/queries",
+    because:
+      "Only allowed while the server's review window is open, and the bursar " +
+      "sees it only once it lands; a locally-held query would let a run be " +
+      "paid around it.",
+  },
+  {
+    endpoint: "POST /my-payroll/queries/:id/withdraw",
+    because: "Same as raising one: the query lives on the server.",
+  },
+  {
     endpoint: "POST /finance/payroll/:id/adjustments",
     because:
       "Opens a numbered adjustment run against a confirmed month. The number " +

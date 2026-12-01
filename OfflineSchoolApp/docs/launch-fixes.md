@@ -218,6 +218,37 @@ Notes:
 - "Blocked if the month's payslips were shared to staff": the app has no payslip sharing to staff yet, so there is nothing to check — add the guard when sharing exists.
 - [x] Mobile (read-only payroll list): adjustments are labelled "Month – Adjustment n" and listed under their month (additive `adjustment_no` column on `payroll_runs_cache`); `approved` has a badge and label. Fixed on the way: the run cache only ever inserted, so a draft discarded on the web would have stayed on the phone forever — a pull now drops this school's cached runs the server no longer lists. `check:payrollcache` (real SQLite, old table).
 
+## Change — hourly pay counted in periods taught (owner, 2026-11-30)
+
+Owner's rule: hourly staff are paid by the periods they teach, "a period is an hour".
+
+- [x] `payroll.service.js periodsTaughtInMonth`: for each day in the month the staff register marks a teacher **present**, every period on their timetable for that weekday counts; on a day marked **late**, only the periods starting at or after the recorded check-in (no check-in recorded → all of that day's periods). Absent / on leave → none. Each period is paid as one hour at the existing hourly rate — rates are unchanged. Check-out times no longer matter.
+- [x] "Timetabled" is the staff register's rule (`utils/teacherSchedule.js`): undeleted slot, period active, undeleted and not a break, class active and undeleted.
+- [x] Payslips snapshot `periodsTaught` (additive; `hoursWorked` = the same number). Web and mobile show "8 periods × rate"; payslips issued before this keep showing hours. Editing a draft line edits periods. `GET /finance/payroll/hours-preview` returns `periods` too.
+- [x] `check:hourly` rewritten for the new rule (breaks, inactive/deleted periods, deleted slots and classes, late from check-in, other months).
+
+Notes:
+- Substitutions are not recorded anywhere, so cover lessons are not counted: add a substitute's extra periods by editing their draft line (owner, 2026-11-30).
+- The timetable has no history. A month is counted against the timetable as it stands when the run is generated or regenerated — generate a month before changing the timetable for the next one.
+- Draft runs generated before this change keep their clocked hours until regenerated; confirmed payslips never change.
+
+## Feature — payroll review by staff before payment (owner, 2026-12-01)
+
+Owner's rules: the bursar/admin may send a generated payroll to staff for checking; each school sets the review period; staff raise queries ("marked absent in this period", "I replaced this teacher in this period on this day") that show on their line for the bursar.
+
+- [x] **Send for review** — `POST /finance/payroll/:runId/review/send` (draft, not while an approval request is pending). Deadline = now + the school's `settings.payroll.reviewDays` (1–14, default 3; `GET/PUT /finance/payroll/settings`, save admin-only). `PayrollRun.reviewSentAt/By`, `reviewDeadline`, `reviewClosedAt/By` (additive). Lines stay editable during the review and staff always see current figures. Sending again after a review closed reopens it.
+- [x] **Gate** (owner's choice): the run cannot be put up for approval or paid while the window is open (`REVIEW_OPEN`) or while any query is unanswered (`QUERIES_OPEN`) — `assertReviewSettled`, called by `confirmRun` and the request-approval route. `POST …/review/close` ends it early, refused while a query is open.
+- [x] **Queries** — new `PayrollQuery` model (not mirrored; syncFeed EXCLUDED with the reason). Kinds: marked absent but taught / replaced a colleague / other. Period kinds need a day inside the run's month; optional period (name snapshotted); periods 1–20; replacement names a colleague (snapshotted). `clientId` makes an offline phone's resend idempotent.
+- [x] **Answering** — `POST …/queries/:queryId/respond` accept|reject. Accepting a period query on an hourly line adds the periods at the rate (one period = one hour; the bursar may accept fewer, or 0), marks the line edited with a note (owner's choice). Monthly lines / "other": answer only. Rejecting needs a reason the staff member sees.
+- [x] **Staff side** — `/api/my-payroll` (new router, scoped to the signed-in user; pupils and super_admin refused; a colleague's line answers 404): own lines on runs sent for review plus confirmed/reversed payslips, never an unsent draft, never the bursar's note; queries; form options (periods, colleagues); raise; withdraw.
+- [x] **Web** — payroll page: Send to staff for review, Close review early, review banner, open-query badges in the list and on lines, queries under each line with Accept/Reject; Confirm disabled with the reason while held. Settings → Approvals: review period card. New "My pay" page (`/my-pay`, teacher/bursar/admin) to read one's lines and raise or withdraw queries.
+- [x] **Desktop** — the nine endpoints listed online-only; the offline run list/detail answers as before but defers to the server for a run sent for review (its queries are not mirrored).
+- [x] `check:payrollstaffreview` (38 assertions, including HTTP authorisation of `/my-payroll`).
+
+Notes:
+- Staff are told in the app (My pay; the phone's teacher dashboard) — no email or SMS is sent when a payroll goes out for review.
+- Accepting a "marked absent" query pays the period; it does not correct the attendance register.
+
 ## Launch order
 
 1. `cd OfflineSchoolApp/backend && npm run check:all` on a stable machine (plus the web checks) — all green.
