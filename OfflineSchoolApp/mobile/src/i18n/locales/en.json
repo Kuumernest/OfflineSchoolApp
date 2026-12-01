@@ -484,7 +484,21 @@
     "assigned": "Assigned",
     "headerUnassigned": " • {{count}} unassigned",
     "filterAll": "All ({{count}})",
-    "filterUnassigned": "Unassigned ({{count}})"
+    "filterUnassigned": "Unassigned ({{count}})",
+    "detailTitle": "Teacher details",
+    "detailNotFound": "This teacher is not on this phone. Pull to refresh the teacher list and try again.",
+    "joined": "Added on",
+    "profileTitle": "Profile",
+    "profileNotFilled": "Not filled in",
+    "profileNone": "This teacher has not filled in their profile yet. They fill it in from Settings in the mobile app.",
+    "profileIncomplete": "Profile not finished",
+    "profileUpdated": "Last updated {{date}}",
+    "profileOffline": "The teacher's profile is loaded from the server and isn't kept on this phone. Connect to the internet to see it.",
+    "profileLoadFailed": "Couldn't load the teacher's profile.",
+    "byClass": "Subjects by class",
+    "noSubjects": "No subjects assigned yet.",
+    "labelRelation": "Relationship",
+    "labelMedical": "Medical conditions / disabilities"
   },
   "subjects": {
     "title": "Subjects",
