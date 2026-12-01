@@ -44,6 +44,7 @@ export const PAGE_IDENTITY: Record<string, PageIdentity> = {
   "/exams/reports":             { accent: "slate",  icon: BarChart3 },
   "/promotion":                 { accent: "blue",   icon: TrendingUp },
   "/fees":                      { accent: "teal",   icon: Wallet },
+  "/my-pay":                    { accent: "teal",   icon: Wallet },
   "/fees/structures":           { accent: "teal",   icon: ClipboardList },
   "/finance":                   { accent: "teal",   icon: Banknote },
   "/finance/expenses":          { accent: "teal",   icon: Receipt },

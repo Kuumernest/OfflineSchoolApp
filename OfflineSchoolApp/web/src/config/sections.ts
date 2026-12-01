@@ -73,7 +73,7 @@ export const NAV_GROUPS: Array<{
   { labelKey: "navGroup.academics", label: "Academics",
     paths: ["/classes", "/attendance", "/exams", "/promotion"] },
   { labelKey: "navGroup.money", label: "Money",
-    paths: ["/fees", "/finance"] },
+    paths: ["/fees", "/finance", "/my-pay"] },
   { labelKey: "navGroup.documents", label: "Documents",
     paths: ["/documents", "/exports", "/reports"] },
   { labelKey: "navGroup.communication", label: "Communication",
