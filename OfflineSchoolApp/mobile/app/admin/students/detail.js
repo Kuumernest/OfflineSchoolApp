@@ -20,6 +20,10 @@ import {
   COLORS, ACCENT, SEMANTIC, levelAccent, accentBadge, statusBadge,
 } from "../../../src/theme/colors";
 import { HeaderIcon, IconSquare } from "../../../src/components/Tinted";
+import StudentPhoto       from "../../../src/components/StudentPhoto";
+import StudentPhotoCard   from "../../../src/components/students/StudentPhotoCard";
+import { hasPermission }  from "../../../src/utils/authHelpers";
+import { ADMIN_ROLES }    from "../../../src/services/studentDocuments.service";
 
 // ─────────────────────────────────────────────────────────
 // HELPERS
@@ -550,6 +554,10 @@ export default function StudentDetailScreen() {
   const enrollmentNo     = student?.enrollmentNo ?? student?.enrollment_no ?? null;
   const mustReset        = student?.mustResetPassword ?? student?.must_reset_password ?? false;
   const firstLetter      = (student?.name || "?").charAt(0).toUpperCase();
+  const photoUrl         = student?.photo_url ?? student?.photoUrl ?? null;
+  // The office-side photo and verification codes are documents.manage on the
+  // server (backend/src/routes/documents.routes.js:132, config/permissions.js:250).
+  const canDocuments     = hasPermission("documents.manage", ADMIN_ROLES);
   const statusColors     = statusBadge(statusTone(statusConfig.key));
   const classBadge       = accentBadge(levelAccent(
     (classes || []).find((c) => String(c._id ?? c.id) === String(classIdForMove ?? ""))?.level
@@ -611,17 +619,23 @@ export default function StudentDetailScreen() {
 
         {/* Profile card */}
         <View style={styles.profileCard}>
-          <View style={[
-            styles.avatar,
-            { backgroundColor: isSuspended ? ACCENT.red.solid : ACCENT.blue.solid },
-          ]}>
-            <Text style={[
-              styles.avatarText,
-              { color: COLORS.onPrimary },
+          {/* The passport photo when there is one, else the initial (web:
+              StudentDetailPage.tsx:1074 StudentPhoto). */}
+          {photoUrl ? (
+            <StudentPhoto photoUrl={photoUrl} name={student.name} size="md" shape="card" />
+          ) : (
+            <View style={[
+              styles.avatar,
+              { backgroundColor: isSuspended ? ACCENT.red.solid : ACCENT.blue.solid },
             ]}>
-              {firstLetter}
-            </Text>
-          </View>
+              <Text style={[
+                styles.avatarText,
+                { color: COLORS.onPrimary },
+              ]}>
+                {firstLetter}
+              </Text>
+            </View>
+          )}
 
           <View style={{ flex: 1 }}>
             <Text style={styles.profileName} numberOfLines={1}>
@@ -694,6 +708,17 @@ export default function StudentDetailScreen() {
           <InfoRow icon="calendar-outline" label={t("studentRecord.created")}        value={formatDate(student.createdAt || student.created_at)} />
           <InfoRow icon="calendar-outline" label={t("studentRecord.lastUpdated")}   value={formatDate(student.updatedAt || student.updated_at)} />
         </Section>
+
+        {/* ID card photo — online only, as on the web (StudentDetailPage.tsx:1322) */}
+        {canDocuments && (
+          <StudentPhotoCard
+            studentId={student.id || student._id || studentId}
+            schoolId={schoolId}
+            name={student.name}
+            photoUrl={photoUrl}
+            onChanged={(url) => setStudent((s) => ({ ...s, photo_url: url }))}
+          />
+        )}
 
         {/* Actions */}
         <View style={styles.actionsSection}>

@@ -9186,5 +9186,20 @@
       "settingSaved": "Période de vérification enregistrée"
     },
     "noPermission": "Votre compte ne peut pas modifier ces paramètres."
+  },
+  "studentMore": {
+    "tryAgain": "Veuillez réessayer.",
+    "photoTitle": "Photo de la carte",
+    "photoHint": "Une photo nette de la tête et des épaules. C'est elle qui figure sur la carte de l'élève. JPEG, PNG ou WebP, jusqu'à 5 Mo.",
+    "photoAdd": "Ajouter une photo",
+    "photoChange": "Changer la photo",
+    "photoSaved": "Photo enregistrée",
+    "photoFailed": "Impossible d'enregistrer la photo",
+    "photoRemoveTitle": "Supprimer cette photo ?",
+    "photoRemoveBody": "La carte s'imprimera avec un cadre photo vide.",
+    "photoTooLarge": "Cette image dépasse 5 Mo. Choisissez-en une plus petite.",
+    "photoWrongType": "Choisissez une image JPEG, PNG ou WebP.",
+    "photoPermTitle": "Accès aux photos nécessaire",
+    "photoPermBody": "Autorisez l'accès à vos photos dans les réglages du téléphone pour choisir la photo de l'élève."
   }
 }

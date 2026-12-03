@@ -9186,5 +9186,20 @@
       "settingSaved": "Review period saved"
     },
     "noPermission": "Your account cannot change these settings."
+  },
+  "studentMore": {
+    "tryAgain": "Please try again.",
+    "photoTitle": "ID card photo",
+    "photoHint": "A clear head-and-shoulders picture. This is what prints on the student's ID card. JPEG, PNG or WebP, up to 5 MB.",
+    "photoAdd": "Add photo",
+    "photoChange": "Change photo",
+    "photoSaved": "Photo saved",
+    "photoFailed": "Could not save the photo",
+    "photoRemoveTitle": "Remove this photo?",
+    "photoRemoveBody": "The ID card will print with a blank photo box instead.",
+    "photoTooLarge": "This picture is larger than 5 MB. Choose a smaller one.",
+    "photoWrongType": "Choose a JPEG, PNG or WebP picture.",
+    "photoPermTitle": "Access to photos needed",
+    "photoPermBody": "Allow access to your photos in the phone's settings to choose the student's picture."
   }
 }
