@@ -8451,6 +8451,21 @@
       "one": "%{count} en retard",
       "other": "%{count} en retard"
     },
-    "overdueAmount": "%{amount} en retard"
+    "overdueAmount": "%{amount} en retard",
+    "penaltyTitle": "Pénalité de retard",
+    "penaltyMode": "Frais en cas de retard",
+    "penaltyMode_none": "Aucune pénalité",
+    "penaltyMode_fixed": "Un montant fixe",
+    "penaltyMode_percent": "Un pourcentage du solde dû",
+    "penaltyAmount": "Montant (XAF)",
+    "penaltyRate": "Pourcentage",
+    "penaltyRateHint": "Du solde encore impayé au moment de l'application",
+    "penaltyGrace": "Délai de grâce (jours)",
+    "penaltyGraceHint": "Jours après l'échéance avant qu'une pénalité puisse être ajoutée",
+    "itemLabelFrPh": "Frais de scolarité",
+    "errPenaltyMode": "La pénalité doit être nulle, un montant fixe ou un pourcentage.",
+    "errPenaltyAmount": "La pénalité doit être un nombre entier.",
+    "errPenaltyPercent": "Une pénalité en pourcentage ne peut pas dépasser 100.",
+    "errPenaltyGrace": "Le délai de grâce doit être un nombre entier de jours entre 0 et 365."
   }
 }

@@ -212,6 +212,24 @@ export const validate = (draft) => {
       return "feeStructures.errAmount";
     }
   }
+  return validatePenalty(draft.penalty);
+};
+
+/**
+ * The late-fee rule, refused here exactly where shared/feeStructures.js
+ * cleanPenalty (lines 60-83) refuses it on the server: mode none, fixed or
+ * percent; a whole amount of 0 or more, at most 100 for a percentage; whole
+ * grace days from 0 to 365. Checked on the phone because this write is
+ * queued, and a structure the server refuses would stop the outbox behind it.
+ */
+export const validatePenalty = (penalty) => {
+  if (!penalty || !penalty.mode || penalty.mode === "none") return null;
+  if (!["fixed", "percent"].includes(penalty.mode)) return "feeMore.errPenaltyMode";
+  const amount = Number(penalty.amount);
+  if (!Number.isInteger(amount) || amount < 0) return "feeMore.errPenaltyAmount";
+  if (penalty.mode === "percent" && amount > 100) return "feeMore.errPenaltyPercent";
+  const grace = Number(penalty.graceDays ?? 0);
+  if (!Number.isInteger(grace) || grace < 0 || grace > 365) return "feeMore.errPenaltyGrace";
   return null;
 };
 
@@ -237,6 +255,9 @@ export const create = async (schoolId, draft) => {
     dueDate:      draft.dueDate,
     classIds:     draft.classIds ?? [],
     items:        (draft.items ?? []).filter((i) => i.code?.trim() && i.label?.trim()),
+    // Web sends the rule on every structure, "none" when there is no late fee
+    // (web/src/pages/fees/structures.tsx:105-109).
+    penalty:      draft.penalty ?? { mode: "none", amount: 0, graceDays: 0 },
   };
 
   await upsert(db, { ...body, isActive: true, createdAt: now, updatedAt: now }, schoolId, false);
@@ -289,5 +310,5 @@ export const apply = async (id, { classId = null } = {}) => {
 };
 
 export default {
-  listLocal, getLocal, syncFromServer, validate, create, setActive, apply,
+  listLocal, getLocal, syncFromServer, validate, validatePenalty, create, setActive, apply,
 };

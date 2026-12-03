@@ -8451,6 +8451,21 @@
       "one": "%{count} overdue",
       "other": "%{count} overdue"
     },
-    "overdueAmount": "%{amount} overdue"
+    "overdueAmount": "%{amount} overdue",
+    "penaltyTitle": "Late fee",
+    "penaltyMode": "Charge for paying late",
+    "penaltyMode_none": "No late fee",
+    "penaltyMode_fixed": "A fixed amount",
+    "penaltyMode_percent": "A percentage of what is owed",
+    "penaltyAmount": "Amount (XAF)",
+    "penaltyRate": "Percentage",
+    "penaltyRateHint": "Of whatever is still unpaid when it is applied",
+    "penaltyGrace": "Grace period (days)",
+    "penaltyGraceHint": "Days after the due date before a late fee may be added",
+    "itemLabelFrPh": "Frais de scolarité",
+    "errPenaltyMode": "The late fee must be none, a fixed amount or a percentage.",
+    "errPenaltyAmount": "The late fee must be a whole number.",
+    "errPenaltyPercent": "A percentage late fee cannot exceed 100.",
+    "errPenaltyGrace": "The grace period must be a whole number of days from 0 to 365."
   }
 }
