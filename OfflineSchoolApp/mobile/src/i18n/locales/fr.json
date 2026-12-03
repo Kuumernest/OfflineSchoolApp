@@ -8326,5 +8326,37 @@
     "role_teacher": "Enseignant",
     "role_student": "Élève",
     "role_guardian": "Parent/Tuteur"
+  },
+  "feeMore": {
+    "penEntry": "Pénalités de retard",
+    "penEntryHint": "Prévisualiser et ajouter la pénalité prévue par vos grilles tarifaires",
+    "penTitle": "Ajouter les pénalités de retard",
+    "penNotAllowed": "Votre compte ne peut pas ajouter de pénalités.",
+    "penWarning": "Cette action ajoute des frais à la facture de chaque famille. Elle ne peut pas être annulée ici — une pénalité ajoutée par erreur doit être annulée sur le compte de l'élève.",
+    "penLoadFailed": "Impossible de charger la liste des pénalités.",
+    "penOwesSince": {
+      "one": "Doit %{amount}, %{count} jour de retard",
+      "other": "Doit %{amount}, %{count} jours de retard"
+    },
+    "penRulePercent": "%{rate} % du solde dû",
+    "penRuleFixed": "%{amount} fixe",
+    "penNobody": "Aucune pénalité à ajouter",
+    "penNobodyHint": "Une pénalité apparaît ici lorsqu'une grille tarifaire prévoyant une pénalité a dépassé son échéance et son délai de grâce.",
+    "penTotal": "Total %{amount}",
+    "penRaiseN": {
+      "one": "Ajouter %{count} pénalité",
+      "other": "Ajouter %{count} pénalités"
+    },
+    "penConfirmTitle": "Ajouter les pénalités ?",
+    "penConfirmBody": {
+      "one": "%{count} pénalité, %{amount} au total, sera ajoutée à la facture de l'élève.",
+      "other": "%{count} pénalités, %{amount} au total, seront ajoutées aux factures des élèves."
+    },
+    "penConfirm": "Ajouter",
+    "penRaised": {
+      "one": "%{count} pénalité ajoutée",
+      "other": "%{count} pénalités ajoutées"
+    },
+    "penFailed": "Les pénalités n'ont pas pu être ajoutées"
   }
 }

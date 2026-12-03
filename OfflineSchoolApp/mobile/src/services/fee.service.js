@@ -457,6 +457,50 @@ export const sendReminders = async ({ schoolId, academicYear, classId, mode = "o
   };
 };
 
+// ─────────────────────────────────────────────────────────────────────────────
+// LATE FEES — online only, never cached
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Who has earned a late fee, and how much. GET /fees/penalties
+ * (backend/src/routes/fees.routes.js:818, gated by fees.penalize).
+ *
+ * The amounts are the server's (feeReminders.service.js penaltyPreview), worked
+ * out per child from what that child owes; nothing is calculated here. Same
+ * call as web's fetchPenaltyCandidates (web/src/services/fee.service.ts:271):
+ * by academic year only — late fees are not narrowed by class.
+ *
+ * @returns {Promise<{ rows: object[], total: number }>}
+ */
+export const fetchPenaltyCandidates = async ({ schoolId, academicYear }) => {
+  const params = { schoolId };
+  if (academicYear) params.academicYear = academicYear;
+  const { data } = await api.get("/fees/penalties", { params });
+  return {
+    rows:  Array.isArray(data?.data) ? data.data : [],
+    total: Number(data?.total) || 0,
+  };
+};
+
+/**
+ * Raise the late fees. POST /fees/penalties (fees.routes.js:837). The server
+ * recomputes the preview itself rather than trusting a list from the client,
+ * and a second run collides with the unique index, so a double tap raises
+ * nothing twice (feeReminders.service.js applyPenalties).
+ *
+ * @returns {Promise<{ raised: number, total: number, skipped: number }>}
+ */
+export const applyPenalties = async ({ schoolId, academicYear }) => {
+  const body = { schoolId };
+  if (academicYear) body.academicYear = academicYear;
+  const { data } = await api.post("/fees/penalties", body);
+  return {
+    raised:  Number(data?.raised)  || 0,
+    total:   Number(data?.total)   || 0,
+    skipped: Number(data?.skipped) || 0,
+  };
+};
+
 export default {
   recordPayment,
   getStudentAccount,
@@ -467,4 +511,6 @@ export default {
   reversePayment,
   fetchReminderCandidates,
   sendReminders,
+  fetchPenaltyCandidates,
+  applyPenalties,
 };

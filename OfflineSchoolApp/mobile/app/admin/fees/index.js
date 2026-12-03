@@ -69,6 +69,9 @@ export default function FeesIndexScreen() {
   const year = useMemo(currentAcademicYear, []);
   // Chasing arrears is its own delegable right; a school may take it away.
   const canRemind = hasPermission("fees.remind", FINANCE_ROLES);
+  // Late fees are a separate delegable right (fees.penalize,
+  // backend/src/routes/fees.routes.js:94), as on web's ChaseArrears.tsx:60.
+  const canPenalize = hasPermission("fees.penalize", FINANCE_ROLES);
 
   const load = useCallback(async () => {
     try {
@@ -180,6 +183,23 @@ export default function FeesIndexScreen() {
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={styles.remindTitle}>{t("feeChase.entry")}</Text>
             <Text style={styles.remindSub} numberOfLines={1}>{t("feeChase.entryHint")}</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={16} color={REMIND_BADGE.text} />
+        </TouchableOpacity>
+      )}
+
+      {/* Add late fees — preview first, online only. */}
+      {canPenalize && (
+        <TouchableOpacity
+          style={styles.remindBtn}
+          onPress={() => router.push(`/admin/fees/penalties?year=${encodeURIComponent(year)}`)}
+          activeOpacity={0.8}
+          accessibilityRole="button"
+        >
+          <Ionicons name="alarm-outline" size={16} color={REMIND_BADGE.text} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.remindTitle}>{t("feeMore.penEntry")}</Text>
+            <Text style={styles.remindSub} numberOfLines={1}>{t("feeMore.penEntryHint")}</Text>
           </View>
           <Ionicons name="chevron-forward" size={16} color={REMIND_BADGE.text} />
         </TouchableOpacity>

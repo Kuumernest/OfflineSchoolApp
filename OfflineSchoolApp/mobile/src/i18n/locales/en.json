@@ -8326,5 +8326,37 @@
     "role_teacher": "Teacher",
     "role_student": "Student",
     "role_guardian": "Parent/Guardian"
+  },
+  "feeMore": {
+    "penEntry": "Late fees",
+    "penEntryHint": "Preview and add the late fee your fee structures define",
+    "penTitle": "Add late fees",
+    "penNotAllowed": "Your account cannot add late fees.",
+    "penWarning": "This adds a charge to each family's bill. It cannot be undone from here — a late fee raised in error has to be voided on the student's account.",
+    "penLoadFailed": "Could not load the late-fee list.",
+    "penOwesSince": {
+      "one": "Owes %{amount}, %{count} day late",
+      "other": "Owes %{amount}, %{count} days late"
+    },
+    "penRulePercent": "%{rate}% of what is owed",
+    "penRuleFixed": "%{amount} fixed",
+    "penNobody": "No late fees to add",
+    "penNobodyHint": "A late fee appears here once a fee structure with a late-fee rule has passed its due date and its grace period.",
+    "penTotal": "Total %{amount}",
+    "penRaiseN": {
+      "one": "Add %{count} late fee",
+      "other": "Add %{count} late fees"
+    },
+    "penConfirmTitle": "Add late fees?",
+    "penConfirmBody": {
+      "one": "%{count} late fee, %{amount} in total, will be added to the pupil's bill.",
+      "other": "%{count} late fees, %{amount} in total, will be added to the pupils' bills."
+    },
+    "penConfirm": "Add",
+    "penRaised": {
+      "one": "%{count} late fee added",
+      "other": "%{count} late fees added"
+    },
+    "penFailed": "The late fees could not be added"
   }
 }
