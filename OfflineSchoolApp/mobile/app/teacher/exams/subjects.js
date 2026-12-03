@@ -446,6 +446,10 @@ function ScoreEntry({
   // Through the exam service, which caches the sheet on the device and reads
   // it back from there: offline the marks already saved — including ones still
   // waiting to upload — come back, where this used to show an empty sheet.
+  // Per pupil, the fields this screen shows no control for but must send
+  // back unchanged on save. Filled by loadScores.
+  const keptFieldsRef = useRef({});
+
   const loadScores = useCallback(async () => {
     if (!examId) return {};
     const res = await ExamService
@@ -453,13 +457,23 @@ function ScoreEntry({
       .catch(() => ({ scores: [] }));
 
     const existing = res?.scores || [];
-    const map = {};
+    const map  = {};
+    const kept = {};
     for (const s of existing) {
       map[String(s.studentId)] = {
         score:    s.score ?? "",
         isAbsent: s.isAbsent ?? false,
       };
+      // Not edited on this screen, but the server overwrites both on every
+      // save (exam.routes.js bulk scores: `teacherRemark || null`,
+      // `isExempt ?? false`). Sending them back unchanged is what keeps a
+      // remark or an exemption set elsewhere from being wiped.
+      kept[String(s.studentId)] = {
+        teacherRemark: s.teacherRemark ?? null,
+        isExempt:      Boolean(s.isExempt),
+      };
     }
+    keptFieldsRef.current = kept;
     return map;
   }, [examId, subjectId, classId, schoolId]);
 
@@ -546,12 +560,15 @@ function ScoreEntry({
     const current = flush();
     const records = safeStudents.map((s) => {
       const entry = current[s._id] || {};
+      const kept  = keptFieldsRef.current[String(s._id)] || {};
       const raw   = String(entry.score ?? "").trim();
       return {
-        studentId: s._id,
-        score:     raw === "" ? null : Number(raw),
+        studentId:     s._id,
+        score:         raw === "" ? null : Number(raw),
         maxScore,
-        isAbsent:  entry.isAbsent ?? false,
+        isAbsent:      entry.isAbsent ?? false,
+        isExempt:      kept.isExempt ?? false,
+        teacherRemark: kept.teacherRemark ?? null,
       };
     });
 
@@ -573,7 +590,7 @@ function ScoreEntry({
     }
 
     const unentered = records.filter(
-      (r) => !r.isAbsent && r.score === null
+      (r) => !r.isAbsent && !r.isExempt && r.score === null
     );
 
     const doSave = async () => {
@@ -587,7 +604,7 @@ function ScoreEntry({
         // service undoes the local write.
         const res = await ExamService.saveBulkScores({
           examId, classId, subjectId, examSubjectId, schoolId,
-          scores:    records.map((r) => ({ ...r, teacherRemark: null })),
+          scores:    records,
           enteredBy: userId || null,
         });
         await AsyncStorage.removeItem(
