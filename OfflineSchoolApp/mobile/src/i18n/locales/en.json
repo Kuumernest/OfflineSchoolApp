@@ -4252,7 +4252,10 @@
     "performanceOverview": "Performance Overview",
     "students": "Students",
     "avgGpa": "Avg GPA",
-    "pctPass": "{{pct}}% pass"
+    "pctPass": "{{pct}}% pass",
+    "classPickerLabel": "Class",
+    "top5ClassNamed": "Top 5 — %{name}",
+    "classRankingsNamed": "Class Rankings — %{name}"
   },
   "studentResult": {
     "tabs": {
