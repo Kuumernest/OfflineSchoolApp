@@ -9377,5 +9377,31 @@
     "messagesDesc": "Conversations with staff, pupils and parents",
     "progressionTitle": "Class progression",
     "progressionDesc": "Where each class moves next year, and the promotion bars"
+  },
+  "navM": {
+    "group": {
+      "platform": "Platform",
+      "overview": "Overview",
+      "people": "People",
+      "academics": "Academics",
+      "money": "Money",
+      "documents": "Documents",
+      "communication": "Communication",
+      "administration": "Administration"
+    },
+    "platform": "Platform dashboard",
+    "schools": "Schools",
+    "platformPerformance": "Cross-school performance",
+    "platformReports": "Platform reports",
+    "platformAudit": "Audit log",
+    "platformSettings": "Platform settings",
+    "intelligenceReview": "Intelligence review",
+    "termResults": "Term Results",
+    "annualResults": "Annual Results",
+    "pages": {
+      "one": "%{count} page",
+      "other": "%{count} pages"
+    },
+    "menuLabel": "Menu"
   }
 }

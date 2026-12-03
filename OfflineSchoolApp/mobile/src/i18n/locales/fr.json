@@ -9377,5 +9377,31 @@
     "messagesDesc": "Conversations avec le personnel, les élèves et les parents",
     "progressionTitle": "Progression des classes",
     "progressionDesc": "Classe suivante de chaque classe, et seuils de passage"
+  },
+  "navM": {
+    "group": {
+      "platform": "Plateforme",
+      "overview": "Vue d'ensemble",
+      "people": "Personnes",
+      "academics": "Scolarité",
+      "money": "Finances",
+      "documents": "Documents",
+      "communication": "Communication",
+      "administration": "Administration"
+    },
+    "platform": "Tableau de bord plateforme",
+    "schools": "Établissements",
+    "platformPerformance": "Performance inter-établissements",
+    "platformReports": "Rapports plateforme",
+    "platformAudit": "Journal d'audit",
+    "platformSettings": "Paramètres de la plateforme",
+    "intelligenceReview": "Revue de l'intelligence",
+    "termResults": "Résultats trimestriels",
+    "annualResults": "Résultats annuels",
+    "pages": {
+      "one": "%{count} page",
+      "other": "%{count} pages"
+    },
+    "menuLabel": "Menu"
   }
 }
