@@ -392,7 +392,7 @@ export default function PortalCodesScreen() {
       <Modal visible={open} animationType="slide" onRequestClose={closeForm}>
         <KeyboardAvoidingView
           style={[styles.sheet, { paddingTop: pad.paddingTop, paddingBottom: pad.paddingBottom }]}
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          behavior="padding"
         >
           <View style={styles.sheetHeader}>
             <Text style={styles.sheetTitle}>{t("portalCodesM.newAccess")}</Text>

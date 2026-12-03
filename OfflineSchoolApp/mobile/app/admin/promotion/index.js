@@ -550,7 +550,7 @@ export default function PromotionScreen() {
 
       {/* Generate (web index.tsx:505-546) */}
       <Modal visible={genOpen} transparent animationType="fade" onRequestClose={() => setGenOpen(false)}>
-        <KeyboardAvoidingView style={styles.modalWrap} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <KeyboardAvoidingView style={styles.modalWrap} behavior="padding">
           <View style={styles.modal}>
             <Text style={styles.modalTitle}>{t("promo.newRun")}</Text>
             <Text style={styles.label}>{t("promo.fromYear")}</Text>
@@ -661,7 +661,7 @@ export default function PromotionScreen() {
 
       {/* Reverse, with its required reason (web index.tsx:404-431) */}
       <Modal visible={reverseOpen} transparent animationType="fade" onRequestClose={() => setReverseOpen(false)}>
-        <KeyboardAvoidingView style={styles.modalWrap} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <KeyboardAvoidingView style={styles.modalWrap} behavior="padding">
           <View style={styles.modal}>
             <Text style={styles.modalTitle}>{t("promo.reverseTitle")}</Text>
             <Text style={styles.modalBody}>{t("promo.reverseBody")}</Text>

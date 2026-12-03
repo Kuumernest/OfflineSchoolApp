@@ -718,8 +718,8 @@ const SIGNED_OUT = [
 // rather than pretended about — and the list may only shrink. 93 when the
 // rule was written; 82 once the six intelligence screens added after it were
 // moved to the hook and the count stopped taking a 12-point detail padding
-// for a guess at the bar.
-const PADS_BY_HAND = 82;
+// for a guess at the bar; 80 after the parity screens (docs/22 §13).
+const PADS_BY_HAND = 80;
 
 const checkScreenEdges = () => {
   console.log("");

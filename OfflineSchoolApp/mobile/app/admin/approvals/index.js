@@ -381,7 +381,7 @@ export default function ApprovalsScreen() {
       <Modal visible={Boolean(rejecting)} transparent animationType="fade" onRequestClose={closeReject}>
         <KeyboardAvoidingView
           style={styles.modalBackdrop}
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          behavior="padding"
         >
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>{t("approvalsM.rejectTitle")}</Text>
