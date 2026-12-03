@@ -9402,6 +9402,7 @@
       "one": "%{count} page",
       "other": "%{count} pages"
     },
-    "menuLabel": "Menu"
+    "menuLabel": "Menu",
+    "teacherAssignments": "All of this teacher's assignments"
   }
 }
