@@ -21,6 +21,7 @@ import { useTranslation } from "../../../../src/i18n/useTranslation";
 // Results, report cards and PDFs are online-only: a failure for want of a
 // connection says so rather than "Network Error".
 import { needsInternetErrorText } from "../../../../src/hooks/useNeedsInternet";
+import { nextStatuses } from "../../../../src/utils/examStatus";
 import { COLORS, ACCENT, SEMANTIC, accentBadge, statusBadge } from "../../../../src/theme/colors";
 import { HeaderIcon, IconSquare, EmptyState } from "../../../../src/components/Tinted";
 
@@ -1312,9 +1313,10 @@ export default function ExamDetailScreen() {
   // ── Status change ─────────────────────────────────────────
 
   const handleStatusChange = useCallback(() => {
-    const options = Object.entries(STATUS_META).filter(
-      ([s]) => s !== exam?.status
-    );
+    // Only the moves web allows (src/utils/examStatus.js).
+    const options = nextStatuses(exam?.status)
+      .filter((s) => STATUS_META[s])
+      .map((s) => [s, STATUS_META[s]]);
     Alert.alert(
       t("examDetail.statusTitle"),
       t("examDetail.statusCurrent", {

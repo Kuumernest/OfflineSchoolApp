@@ -14,6 +14,7 @@ import { useAuthStore } from "../../../src/store/auth.store";
 import { ExamService }  from "../../../src/services/exam.service";
 import { useTranslation } from "../../../src/i18n/useTranslation";
 import { errorText } from "../../../src/utils/appError";
+import { nextStatuses } from "../../../src/utils/examStatus";
 import { COLORS, ACCENT, SEMANTIC } from "../../../src/theme/colors";
 import { HeaderIcon, IconSquare, Badge, EmptyState } from "../../../src/components/Tinted";
 
@@ -321,10 +322,11 @@ export default function ExamsDashboardScreen() {
       t("examsDash.changeStatus"),
       t("examsDash.currentStatus", { status: currentLabel }),
       [
-        ...Object.entries(STATUS_META)
-          .filter(([s]) => s !== currentStatus)
-          .map(([s, m]) => ({
-            text:    t(m.labelKey),
+        // Only the moves web allows (src/utils/examStatus.js).
+        ...nextStatuses(currentStatus)
+          .filter((s) => STATUS_META[s])
+          .map((s) => ({
+            text:    t(STATUS_META[s].labelKey),
             onPress: async () => {
               try {
                 await ExamService.updateExamStatus(exam._id || exam.id, s, schoolId);
