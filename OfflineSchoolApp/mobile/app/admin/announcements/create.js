@@ -37,11 +37,12 @@ import {
 // The preview's priority pill takes the status tone; the chips, the section
 // square and the send button take the priority's accent.
 const PRIORITY_COLORS = {
+  low:       statusBadge("info"),
   normal:    statusBadge("info"),
-  important: statusBadge("warning"),
+  high:      statusBadge("warning"),
   urgent:    statusBadge("error"),
 };
-const PRIORITY_ACCENT = { normal: "sky", important: "amber", urgent: "red" };
+const PRIORITY_ACCENT = { low: "slate", normal: "sky", high: "amber", urgent: "red" };
 
 const AUDIENCES = [
   {
@@ -74,7 +75,16 @@ const AUDIENCES = [
   },
 ];
 
+// The server's own set (Announcement.priority: low, normal, high, urgent),
+// as web offers it. This offered "important", which the server's enum
+// refuses: such a notice failed to save, or sat in the upload queue.
 const PRIORITIES = [
+  {
+    key:      "low",
+    labelKey: "annAdmin.prioLow",
+    icon:     "remove-circle-outline",
+    accent:   PRIORITY_ACCENT.low,
+  },
   {
     key:      "normal",
     labelKey: "annAdmin.prioNormal",
@@ -82,10 +92,10 @@ const PRIORITIES = [
     accent:   PRIORITY_ACCENT.normal,
   },
   {
-    key:      "important",
-    labelKey: "annAdmin.prioImportant",
+    key:      "high",
+    labelKey: "annAdmin.prioHigh",
     icon:     "alert-circle-outline",
-    accent:   PRIORITY_ACCENT.important,
+    accent:   PRIORITY_ACCENT.high,
   },
   {
     key:      "urgent",

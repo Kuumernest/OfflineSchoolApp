@@ -27,10 +27,12 @@ import {
 // CONSTANTS
 // ─────────────────────────────────────────────────────────────────────────────
 
-// The priority banner takes its status tone: normal info, important warning,
-// urgent error.
+// The priority banner takes its status tone: low and normal info, high (and
+// the old "important") warning, urgent error.
 const PRIORITY_STYLES = {
+  low:       { bg: SEMANTIC.info.bg,    color: SEMANTIC.info.text,    border: SEMANTIC.info.box,    icon: "remove-circle"      },
   normal:    { bg: SEMANTIC.info.bg,    color: SEMANTIC.info.text,    border: SEMANTIC.info.box,    icon: "information-circle" },
+  high:      { bg: SEMANTIC.warning.bg, color: SEMANTIC.warning.text, border: SEMANTIC.warning.box, icon: "alert-circle"       },
   important: { bg: SEMANTIC.warning.bg, color: SEMANTIC.warning.text, border: SEMANTIC.warning.box, icon: "alert-circle"       },
   urgent:    { bg: SEMANTIC.error.bg,   color: SEMANTIC.error.text,   border: SEMANTIC.error.box,   icon: "warning"             },
 };
@@ -55,7 +57,9 @@ const AUTHOR_ROLE_LABEL_KEYS = {
 
 /** The banner shouts the priority, so each one needs its own upper-case line. */
 const PRIORITY_BANNER_KEYS = {
+  low:       "annAdmin.bannerLow",
   normal:    "annAdmin.bannerNormal",
+  high:      "annAdmin.bannerHigh",
   important: "annAdmin.bannerImportant",
   urgent:    "annAdmin.bannerUrgent",
 };

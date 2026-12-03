@@ -595,7 +595,9 @@ const SPECS = [
       body:          row.body,
       audience:      row.audience,
       targetClasses: safeParse(row.target_classes, []),
-      priority:      row.priority,
+      // "important" (offered by older builds) is not in the server's enum
+      // and was refused on every retry; it is the same level as "high".
+      priority:      row.priority === "important" ? "high" : row.priority,
       isPinned:      row.is_pinned === 1,
       publishAt:     row.publish_at,
       expiresAt:     row.expires_at,

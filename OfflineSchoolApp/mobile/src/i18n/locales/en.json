@@ -4705,7 +4705,11 @@
     "showingTeacherCount": {
       "one": "Showing {{count}} teacher announcement",
       "other": "Showing {{count}} teacher announcements"
-    }
+    },
+    "prioLow": "Low",
+    "prioHigh": "High",
+    "bannerLow": "LOW-PRIORITY ANNOUNCEMENT",
+    "bannerHigh": "HIGH-PRIORITY ANNOUNCEMENT"
   },
   "annTeacher": {
     "unreadCount": {

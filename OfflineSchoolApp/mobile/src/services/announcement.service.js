@@ -672,6 +672,16 @@ export const getAnnouncementById = async (id) => {
 // CREATE
 // ─────────────────────────────────────────────────────────────────────────────
 
+/**
+ * A priority the server accepts (Announcement.priority: low, normal, high,
+ * urgent). Older builds offered "important", which the enum refuses; it is
+ * the same level as "high". Anything else unknown becomes "normal".
+ */
+export const serverPriority = (p) => {
+  if (p === "important") return "high";
+  return ["low", "normal", "high", "urgent"].includes(p) ? p : "normal";
+};
+
 export const createAnnouncement = async ({
   title,
   body,
@@ -686,6 +696,7 @@ export const createAnnouncement = async ({
 }) => {
   if (!title?.trim()) throw appError("svcErr.titleRequired", "Title is required");
   if (!body?.trim())  throw appError("svcErr.bodyRequired", "Body is required");
+  priority = serverPriority(priority);
 
   const db   = await getDatabase();
   await ensureTable(db);
@@ -871,7 +882,7 @@ export const updateAnnouncement = async (id, updates) => {
   if (updates.body          !== undefined) { setParts.push("body = ?");            params.push(updates.body.trim()); }
   if (updates.audience      !== undefined) { setParts.push("audience = ?");        params.push(updates.audience); }
   if (updates.targetClasses !== undefined) { setParts.push("target_classes = ?"); params.push(JSON.stringify(updates.targetClasses)); }
-  if (updates.priority      !== undefined) { setParts.push("priority = ?");        params.push(updates.priority); }
+  if (updates.priority      !== undefined) { updates.priority = serverPriority(updates.priority); setParts.push("priority = ?"); params.push(updates.priority); }
   if (updates.isPinned      !== undefined) { setParts.push("is_pinned = ?");       params.push(updates.isPinned ? 1 : 0); }
   if (updates.isActive      !== undefined) { setParts.push("is_active = ?");       params.push(updates.isActive ? 1 : 0); }
   if (updates.expiresAt     !== undefined) { setParts.push("expires_at = ?");      params.push(updates.expiresAt); }

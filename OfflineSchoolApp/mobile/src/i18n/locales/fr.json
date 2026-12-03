@@ -4705,7 +4705,11 @@
     "showingTeacherCount": {
       "one": "{{count}} communiqué d'enseignant affiché",
       "other": "{{count}} communiqués d'enseignants affichés"
-    }
+    },
+    "prioLow": "Basse",
+    "prioHigh": "Haute",
+    "bannerLow": "COMMUNIQUÉ DE FAIBLE PRIORITÉ",
+    "bannerHigh": "COMMUNIQUÉ PRIORITAIRE"
   },
   "annTeacher": {
     "unreadCount": {
