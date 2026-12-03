@@ -42,6 +42,7 @@ export const SCREEN_IDENTITY = {
   "/admin/attendance":      { accent: "green",  icon: "checkbox" },
   "/admin/fees":            { accent: "teal",   icon: "wallet" },
   "/admin/finance":         { accent: "teal",   icon: "cash" },
+  "/admin/my-pay":          { accent: "teal",   icon: "cash" },
   "/admin/announcements":   { accent: "sky",    icon: "megaphone" },
   "/admin/reports":         { accent: "slate",  icon: "stats-chart" },
   "/admin/documents":       { accent: "slate",  icon: "folder-open" },
