@@ -8,11 +8,13 @@
  * Nothing here is a school's choice: the calculation is decided once for every
  * school (shared/academicRules.js), so this states it, says which bar a class
  * without its own is judged against, and counts the year's results. Read only,
- * like web; the bars themselves are set on web's Promotion → Progression.
+ * like web; the bars themselves are set on Promotion → Progression (linked).
  */
 
 import React, { useEffect, useState } from "react";
 import { View, Text, StyleSheet } from "react-native";
+import { router } from "expo-router";
+import { hasPermission } from "../../utils/authHelpers";
 import { Ionicons } from "@expo/vector-icons";
 
 import { useTranslation } from "../../i18n/useTranslation";
@@ -66,7 +68,19 @@ export default function CalculationRulesSection({ schoolId }) {
             ? t("settingsMore.rules.defaultBarSchool", { bar: data.bars.defaultBar })
             : t("settingsMore.rules.defaultBarPassMark", { bar: data.bars.defaultBar })}
           {" "}
-          <Text style={st.strong}>{t("settingsMore.rules.editBars")}</Text>
+          {/* A link, as on web, now that the phone has the progression screen;
+              plain text for someone who cannot open it. */}
+          {hasPermission("promotion.run", ["super_admin", "school_admin"]) ? (
+            <Text
+              style={[st.strong, { color: ACCENT.blue.deep, textDecorationLine: "underline" }]}
+              onPress={() => router.push("/admin/promotion/progression")}
+              accessibilityRole="link"
+            >
+              {t("settingsMore.rules.editBars")}
+            </Text>
+          ) : (
+            <Text style={st.strong}>{t("settingsMore.rules.editBars")}</Text>
+          )}
         </Text>
         <View style={st.countBox}>
           <Ionicons name="information-circle-outline" size={16} color={COLORS.textSecondary} />

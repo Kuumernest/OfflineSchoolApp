@@ -191,14 +191,20 @@ export default function BursarFinancePanel({ schoolId, reloadKey, onNavigate }) 
 
       {/* ── Waiting for a signature ──────────────────────────────────── */}
       {approvalsInUse && (
-        <View style={[styles.panel, styles.amberEdge]}>
+        // Opens the approvals screen, as web's "Open approvals" link does.
+        <TouchableOpacity
+          style={[styles.panel, styles.amberEdge]}
+          onPress={() => onNavigate("/admin/approvals")}
+          activeOpacity={0.8}
+          accessibilityRole="button"
+        >
           <Text style={styles.kicker}>{t("financeMore.bursar.approvalsTitle")}</Text>
           <View style={styles.approvalRow}>
             <Text style={[styles.bigNumber, pending > 0 && { color: SEMANTIC.warning.text }]}>{pending}</Text>
             <Text style={styles.muted}>{t("financeMore.bursar.approvalsWaiting")}</Text>
           </View>
           {mine > 0 && <Text style={styles.faint}>{t("financeMore.bursar.approvalsMine", { total: mine })}</Text>}
-        </View>
+        </TouchableOpacity>
       )}
 
       {/* ── The flow: today only ─────────────────────────────────────── */}

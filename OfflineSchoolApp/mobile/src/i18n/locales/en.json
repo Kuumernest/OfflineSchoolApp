@@ -9368,5 +9368,14 @@
     "noAccess": "Recording passages at the gate needs the \"Scan at the gate\" permission. Ask your school administrator.",
     "teacherModTitle": "Gate",
     "teacherModDesc": "Scan pupils in and out on gate duty"
+  },
+  "dashMore": {
+    "approvalsDesc": "Requests waiting for a decision",
+    "watchDesc": "Pupils whose results, attendance or fees need attention",
+    "portalCodesDesc": "Parent portal codes, one code for all of a family’s children",
+    "msgAuditDesc": "Read conversations for safeguarding",
+    "messagesDesc": "Conversations with staff, pupils and parents",
+    "progressionTitle": "Class progression",
+    "progressionDesc": "Where each class moves next year, and the promotion bars"
   }
 }

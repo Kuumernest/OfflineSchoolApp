@@ -9368,5 +9368,14 @@
     "noAccess": "L'enregistrement des passages au portail nécessite l'autorisation « Scanner au portail ». Adressez-vous à l'administrateur de l'école.",
     "teacherModTitle": "Portail",
     "teacherModDesc": "Scanner les entrées et sorties des élèves pendant la surveillance du portail"
+  },
+  "dashMore": {
+    "approvalsDesc": "Demandes en attente de décision",
+    "watchDesc": "Élèves dont les résultats, l’assiduité ou les frais demandent de l’attention",
+    "portalCodesDesc": "Codes du portail parents, un code pour tous les enfants d’une famille",
+    "msgAuditDesc": "Lire les conversations pour la protection des élèves",
+    "messagesDesc": "Conversations avec le personnel, les élèves et les parents",
+    "progressionTitle": "Progression des classes",
+    "progressionDesc": "Classe suivante de chaque classe, et seuils de passage"
   }
 }
