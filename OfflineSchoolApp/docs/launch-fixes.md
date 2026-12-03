@@ -288,3 +288,10 @@ Pass `MONGODB_URI` with `read -rs MONGODB_URI && export MONGODB_URI` so the conn
 - C9: schools that saved JHS / SHS / vocational / university keep that value (shown as a selected chip) until someone picks a Cameroon type — not rewritten automatically.
 - C11: action items are recounted on the panel's 60 s poll; the overdue-fees count reads the whole school's fee ledger each time. Fine at this size — cache it if a large school's database feels it.
 - C12: a layout's look was checked through its CSS and the section gates, not by printing a card in a browser — worth one visual print of each before the first issue.
+
+## Mobile–web parity (2026-12-03)
+
+Branch `fix/mobile-parity-launch`: 13 mobile bugs, the sync progress bar
+removed, mobile fee reversal and reminders, term/annual results, past-day
+attendance, and class reactivation on web. What was fixed, what is deferred
+until after launch, and the phone tests: docs/22-release-readiness.md §13.

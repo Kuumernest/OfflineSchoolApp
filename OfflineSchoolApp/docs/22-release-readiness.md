@@ -303,3 +303,97 @@ list change, is recorded in §7.
 
 `git diff --check` is clean; `git status --short` is empty after the final
 commit. Nothing has been pushed.
+
+## 13. Mobile–web parity (2026-12-03)
+
+*Branch `fix/mobile-parity-launch`. A screen-by-screen comparison of the web
+console and the mobile app found bugs in what mobile already does and whole
+features that only web has. The bugs and three of the features are fixed on
+this branch; the rest is deferred until after launch (below).*
+
+**Fixed before launch** (IMPLEMENTED; lint, types, i18n, l10n and the sync,
+outbox, marks, fees, academic-terms and report-card checks pass; NOT TESTED
+on a device):
+
+| Commit | Change |
+|---|---|
+| `e6f5544` | Mobile: sync progress bar removed from the bottom status strip |
+| `1332516` | Teacher announcements reach the chosen classes and their parents (were sent to every pupil, no parent) |
+| `efd1744` | Teacher marks save keeps remarks and exemptions (were wiped) |
+| `fd42f3a` | Exam create/edit sets the sequence and the classes (exams from a phone had neither) |
+| `5b05c6c` | Add student offers active classes only (inactive ones failed on sync) |
+| `5a91489` | Exam class rankings one class at a time (classes were interleaved) |
+| `0ab4ca7` | Announcement priorities limited to the server's low/normal/high/urgent ("important" was refused) |
+| `cbe018f` | Exam status changes limited to web's transitions (draft → published was possible; Android lost buttons) |
+| `2b093fc` | Report cards: exam picker, one-pupil print fixed, chosen template used |
+| `3671113` | Expenses awaiting approval or rejected left out of the total |
+| `02b9834` | Add teacher shows the temporary password when the welcome email fails |
+| `0dd5485` | Teacher sees why a marks sheet was rejected |
+| `da6d190` | School settings: Collège/Lycée types; region, division, next-term date, report-card language |
+| `4efcf28` | Publish enabled only when marks are in and results processed; Process locked while published |
+| `e5c510d` | Mobile: reverse a fee payment (online only, reason required, `fees.manage`) |
+| `e02b0a5` | Mobile: fee reminders — preview, send anyway, result (online only, `fees.remind`; no penalties) |
+| `50e9312` | Mobile: term and annual results — compute, publish/unpublish, print one card or the class |
+| `29e3cd9`, `7a72cb1` | Mobile: attendance for past days (admin and teacher registers); registers dated by the phone's local day; offline queue keyed by day and period |
+| `8686444` | Web: reactivate/deactivate a class (via `PUT /admin/classes/:id`; the old `toggle-active` route never existed) |
+
+**Deferred until after launch** (KNOWN LIMITATION — web only for now):
+
+- *Fees:* late penalties; payment plans; note field, "waiver" and "other"
+  methods and waived totals on the student fee screen; class/year filters and
+  overdue figures on the fees list; late-penalty settings and French item
+  labels on fee structures.
+- *Finance:* payroll actions (generate, review, confirm, reverse — mobile is
+  read-only); salary structures; bursar finance dashboard; "My pay" for admins
+  and bursars; expense categories, "other" method and reference field; custom
+  date ranges on finance reports and exports.
+- *Exams and results:* draft save for marks; exam search, filters, CSV export;
+  server-side rankings with class/grade scope and search; ready-made report
+  layouts; teacher auto-fill on exam create; report-card roster limited to the
+  exam's classes and preview without issuing; timetable workload, free periods
+  and print.
+- *Admin:* approvals queue; students-to-watch list; portal access codes;
+  message audit; Messages for admins and bursars; promotion actions and
+  progression rules (mobile is read-only).
+- *Settings:* academic structure, calculation rules, report layout,
+  permissions, approval thresholds; editable grade bands; office accounts
+  (bursar role, password reset, delete).
+- *People:* student photo, overview and document verifications on student
+  detail; the six student fields mobile does not edit, change history and
+  phone validation; inactive/removed teachers and restore; teacher password
+  reset; editable staff number; class-subjects with no teacher.
+- *Announcements and messages:* edit, expiry date, mark all read, "parents"
+  audience; delete own message; conversation search.
+- *Gate:* grant/revoke authorization, in/out direction, server history, gate
+  for teachers on mobile.
+- *Insights:* class intelligence for admins and intervention follow-up;
+  intelligence review; student strengths.
+- *Other:* admin dashboard widgets and notifications panel; exports and
+  documents for teachers on mobile.
+
+**Phone tests for this branch** (add to §10):
+
+1. Teacher: send a class notice and a subject notice, online and offline;
+   a pupil and a parent of that class see it, a pupil of another class does not.
+2. Teacher: open a sheet with a remark/exemption set on web, save marks on the
+   phone; the remark and exemption remain on web. Reject a sheet on web; the
+   reason shows on the phone.
+3. Admin: create an exam (sequence, two classes); on web it shows both classes
+   and prints a sequence card. Status menu shows at most two choices.
+4. Report cards from the Reports menu: pick exam, class; print one pupil; pick
+   a custom template, then built-in.
+5. Exam over two classes: rankings show one class at a time.
+6. Expenses over the approval threshold: struck through, "Awaiting approval",
+   not in the total; after approval on web it counts.
+7. Add a teacher with mail misconfigured: the password shows; offline: the
+   "saved on this phone" message.
+8. School settings online: set region, division, next-term date, language;
+   reopen on web. Offline: those fields are hidden and saving keeps them.
+9. Reverse a payment (badges, no receipt on either row); reminders preview
+   with siblings sharing a guardian (one row per child), send.
+10. Term and annual results: compute, publish, unpublish with a reason, print
+    the class (page breaks, logo, photos), as a bursar (no actions).
+11. Attendance: step back two days, correct and save online and offline across
+    two periods; both reach the server; near midnight the date is today's.
+12. Web: deactivate a class on the phone, reactivate it on web.
+13. Bottom status strip: no bar during a sync; offline/uploading states show.
