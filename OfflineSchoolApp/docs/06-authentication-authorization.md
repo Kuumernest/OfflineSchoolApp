@@ -175,7 +175,7 @@ like a permission. `normalizeRole()` now maps it to `school_admin` and the guard
 no longer carry it.
 
 **Why the bursar is not a second admin.** A bursar handles cash daily and is the
-one person with a standing reason to touch a pupil's record. Granting them
+one person with a standing reason to touch a student's record. Granting them
 `school_admin` — which the fee router effectively did, since its guard was the
 admin guard — means the person who takes the money can also change the grade of
 the child whose parent paid it, promote them, and edit the audit trail
@@ -360,7 +360,7 @@ resolveSchoolId(req, provided)
 
 `authenticate` also asks whether the caller's **own** school is open. A school
 the platform has switched off (`isActive: false`) or soft-deleted refuses every
-request from anyone scoped to it — administrator, bursar, teacher, pupil — with
+request from anyone scoped to it — administrator, bursar, teacher, student — with
 **401 `SCHOOL_INACTIVE`**, so a token issued before the switch fails at its very
 next use. `POST /api/auth/login` answers **403 `SCHOOL_INACTIVE`** to a correct
 password (it is not the password that is wrong), and `/api/auth/refresh` refuses
@@ -385,7 +385,7 @@ kind of wrong. Write handlers should call `namedAnotherSchool` and **refuse**.
 
 Seventeen routers each carried a private copy of this rule. The three that did
 not — `academicStructure`, `termResults`, `annualResults` — took `schoolId` off
-the query string and used it as given. With data in two schools, a pupil of one
+the query string and used it as given. With data in two schools, a student of one
 could read the other's entire term-results table by changing a parameter, and
 rewrite the other's academic structure, which is where `passMark` and
 `promotionThreshold` live.

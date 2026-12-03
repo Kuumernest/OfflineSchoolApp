@@ -1,7 +1,7 @@
 # My School On The Move — OfflineSchoolApp
 
 An **offline-first school management system** for schools with unreliable internet.
-Everything a school runs on — admissions, the pupil roster, fees, exams, results,
+Everything a school runs on — admissions, the student roster, fees, exams, results,
 payroll, the gate — keeps working with no connection, and reconciles with the
 cloud server when one appears.
 

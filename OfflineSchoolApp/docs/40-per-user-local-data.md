@@ -53,10 +53,10 @@ No local data. Out of scope.
 | `announcements` | `author_id` | reliable |
 | `quizzes`, `questions` | `created_by` | reliable |
 | `exams` | `createdBy`, `updatedBy` | `updatedBy` better for edits |
-| `quiz_attempts` | `user_id` | the pupil who took it = author |
+| `quiz_attempts` | `user_id` | the student who took it = author |
 | `teacher_attendance` | `teacherId` | the *subject*; author only for self check-in |
 | `subjects`, `teacher_assignments`, `timetable` | `teacher_id` | the *subject*, **not** the author (admin edits) — not usable |
-| `students` | `user_id` | the pupil's login — not usable |
+| `students` | `user_id` | the student's login — not usable |
 | `fee_payments`, `expenses`, `gate_events`, `classes`, `periods`, `users`, `attendance` | none | no author evidence on the row |
 | any table | outbox `owner_id` of a queued row with the same entity key / `__local.ids` | strong evidence where it exists |
 | device | last signed-in user (SecureStore `USER_KEY`; cleared on logout) | weak: says who was last here, not who made a row |

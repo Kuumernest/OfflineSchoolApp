@@ -34,7 +34,7 @@ Two reasons, both structural:
 
 ## Duplicate-sensitive entities
 
-These are the models where a duplicate is a real-world error — a pupil counted
+These are the models where a duplicate is a real-world error — a student counted
 twice, a payment recorded twice, a mark stored twice. Each has a **unique** index
 enforcing the natural key.
 
@@ -42,8 +42,8 @@ enforcing the natural key.
 |---|---|---|---|
 | `StudentAttendance` | `{schoolId, classId, studentId, subjectId, periodId, date}` | `unique`, named `unique_student_attendance` | `_id` is *derived* from the same tuple |
 | `TeacherAttendance` | equivalent tuple | `unique`, named `unique_teacher_attendance` | |
-| `StudentScore` | `{examId, studentId, subjectId}` | `unique, sparse` | `_id` derived; one mark per pupil per subject per exam |
-| `ResultSummary` | `{examId, studentId}` | `unique, sparse` | one summary per pupil per exam |
+| `StudentScore` | `{examId, studentId, subjectId}` | `unique, sparse` | `_id` derived; one mark per student per subject per exam |
+| `ResultSummary` | `{examId, studentId}` | `unique, sparse` | one summary per student per exam |
 | `TermResult` | `{schoolId, academicYear, term, classId, studentId}` | `unique, sparse` | |
 | `AnnualResult` | `{schoolId, academicYear, classId, studentId}` | `unique, sparse` | |
 | `Enrollment` | `{schoolId, studentId, academicYear}` | `unique` + `partialFilterExpression: {deletedAt: null}` | a soft-deleted enrolment does not block re-enrolment |
@@ -82,7 +82,7 @@ behaviour, not an oversight. See [13-financial-workflows.md](13-financial-workfl
 |---|---|---|
 | `School` | The tenant. | No `schoolId` — it *is* the school. 9 indexes. |
 | `User` | Staff and student accounts. | `role` enum: `super_admin`, `school_admin`, `bursar`, `teacher`, `student`. `password`, `tempPassword`, `mustResetPassword`, `isActive`. 10 indexes. |
-| `GuardianAccess` | A guardian's access code and the pupils it covers. | Guardians are **not** `User`s. One code covers all their children. |
+| `GuardianAccess` | A guardian's access code and the students it covers. | Guardians are **not** `User`s. One code covers all their children. |
 | `Counter` | Atomic sequences behind receipt and enrolment numbers. | Not synced — two offline machines cannot share a counter. |
 
 ### Academic structure
@@ -95,15 +95,15 @@ behaviour, not an oversight. See [13-financial-workflows.md](13-financial-workfl
 | `Period` | Timetable periods. |
 | `TeacherAssignment` | Which teacher teaches which subject in which class. |
 | `TimetableSlot` | The timetable grid. |
-| `Enrollment` | A pupil in a class for an academic year. |
+| `Enrollment` | A student in a class for an academic year. |
 | `GradingConfig` | Per-school grade bands; falls back to `shared/gradeScale.js`. |
 | `Grade` | Computed grade records. |
 
-### Pupils and admissions
+### Students and admissions
 
 | Model | Purpose |
 |---|---|
-| `Student` | The pupil record. `status`, `isActive`, `enrollmentNo`, `gateToken`, `classId`. 7 indexes. |
+| `Student` | The student record. `status`, `isActive`, `enrollmentNo`, `gateToken`, `classId`. 7 indexes. |
 | `StudentApplication` | Pre-admission applications, including the public intake route. 11 indexes. |
 | `PromotionRun`, `PromotionDecision` | End-of-year promotion. |
 | `GateEvent` | Arrival and departure scans. |
@@ -115,7 +115,7 @@ behaviour, not an oversight. See [13-financial-workflows.md](13-financial-workfl
 | `Exam` | An exam sitting. `status`: `draft`, `scheduled`, `ongoing`, `completed`. |
 | `ExamSubject` | Subject configuration within an exam (coefficient, max mark). |
 | `StudentScore` | One mark. Derived `_id`. Carries `syncStatus`. |
-| `ResultSummary` | Per-pupil per-exam aggregate: averages, positions, `isPublished`, `isLocked`. |
+| `ResultSummary` | Per-student per-exam aggregate: averages, positions, `isPublished`, `isLocked`. |
 | `TermResult`, `AnnualResult` | Term and annual aggregates. |
 | `ReportTemplate`, `GeneratedReport` | Report-card templates and rendered artefacts. |
 | `QuizModule` | Registers **6 models** in one file: `QuestionCategory`, `Question`, `Quiz`, `QuizAttempt`, `QuestionAnalytics`, `QuizAnalytics`. |
@@ -133,7 +133,7 @@ behaviour, not an oversight. See [13-financial-workflows.md](13-financial-workfl
 | Model | Purpose |
 |---|---|
 | `FeeStructure` | What a class owes for a year. |
-| `FeeCharge` | A charge raised against a pupil. |
+| `FeeCharge` | A charge raised against a student. |
 | `FeePayment` | A receipt. `receiptNo` unique per school once issued. |
 | `PaymentPlan` | Instalment arrangements. |
 | `Expense`, `ExpenseCategory` | Outgoings. |
@@ -225,7 +225,7 @@ The mobile app has screens for this at `app/admin/sync-overwrites/`.
 
 ## Index verification — TEST VERIFIED
 
-`backend/scripts/check-query-plans.js` seeds ~2 000 pupils across two schools
+`backend/scripts/check-query-plans.js` seeds ~2 000 students across two schools
 (16 000 scores, 10 000 register rows, 2 000 payments, 6 000 term results) and
 asserts with `explain("executionStats")` that every hot query uses an `IXSCAN`
 and not a collection scan. It passed 15/15 during this audit. Full numbers in

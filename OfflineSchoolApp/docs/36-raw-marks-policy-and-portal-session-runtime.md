@@ -64,7 +64,7 @@ Four things did not match the rules the application already states.
    lists above now answer 400 without a school, as `/exams/stats` already did,
    instead of filtering on a null school. On the sync feed an operator who
    names no school used to receive **every school's rows**; the tenant filter
-   now matches nothing for them. The exam-anchored per-pupil routes keep
+   now matches nothing for them. The exam-anchored per-student routes keep
    anchoring on the exam's own school (docs/20 §11.6, asserted by
    `check-marks-scope.js`): one exam is one school's, never all.
 4. **The desktop drew what the server would refuse.** The local
@@ -79,11 +79,11 @@ Four things did not match the rules the application already states.
 
 | Role | Raw marks online | Raw marks in the mirror | Unpublished results |
 |---|---|---|---|
-| Teacher | own pairs via `/teacher/results`; whole school via `/exams/:id/scores` and per published pupil result (recorded open policy) | whole school | never |
-| Bursar | only inside a published pupil result | marks of published exams only | never |
+| Teacher | own pairs via `/teacher/results`; whole school via `/exams/:id/scores` and per published student result (recorded open policy) | whole school | never |
+| Bursar | only inside a published student result | marks of published exams only | never |
 | School administrator | whole school | whole school | yes |
 | Operator | the named school; 400 without one on the sheet and the lists | the named school; nothing without one | yes, in the named school |
-| Pupil | own, via `/results/my-results`, published only | none | never |
+| Student | own, via `/results/my-results`, published only | none | never |
 | Guardian | child's, via the portal, published only | none | never |
 
 Cross-school: a staff member naming another school is refused at the door;
@@ -94,7 +94,7 @@ another school's ids answer nothing or 404.
 `check-raw-marks-scope.js` (37 assertions, in `check:all`): the teacher's
 pair and the school; the write refused outside the pair; the bursar's
 published-only reach on the routes and the feed; the administrator; the
-operator with and without a school on the routes and the feed; the pupil
+operator with and without a school on the routes and the feed; the student
 and a guardian token on every staff route; Beta's staff naming Alpha; the
 two export lists published-only.
 

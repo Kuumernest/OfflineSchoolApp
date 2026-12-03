@@ -28,7 +28,7 @@ So this stage produced:
 | Kind | What it is | What it proves |
 |---|---|---|
 | **Existing regression fixtures** | The 279 intelligence assertions from Stages 2–6, now 347 with this stage | That the engine does what its authors intended on constructed cases |
-| **Synthetic test data** | `scripts/calibration/fixtures/synthetic-cohort.json`, 14 pupils, hand-built to hit every review category | That the calibration *tooling* works end to end |
+| **Synthetic test data** | `scripts/calibration/fixtures/synthetic-cohort.json`, 14 students, hand-built to hit every review category | That the calibration *tooling* works end to end |
 | **Real cohort evidence** | — | **None yet.** |
 
 Every threshold decision in §6 is therefore **INSUFFICIENT EVIDENCE → KEEP**,
@@ -49,7 +49,7 @@ format, formatVersion, provenance { kind: synthetic | anonymised-real, note }
 grading            { passMark, grades[] }          the school's GradingConfig, or null
 academicStructure  { passMark }                    or null
 exams[]            examId, type, academicYear, term, sequenceNumber, startDate, parentExamId
-students[]         studentId, classId              optional; pupils with no results
+students[]         studentId, classId              optional; students with no results
 results[]          resultId, studentId, classId, examId, isPublished, computedAt,
                    subjects[] { subjectId, subjectName, normalizedMark, score,
                                 maxScore, coefficient, isAbsent, isExempt }
@@ -64,7 +64,7 @@ engine's treatment of them, not the export's:
 
 | State | Encoding | Engine's treatment |
 |---|---|---|
-| genuine zero | `score: 0`, flags false | counted — the pupil earned it |
+| genuine zero | `score: 0`, flags false | counted — the student earned it |
 | unentered | `score: null`, flags false | not counted |
 | absent | `isAbsent: true` | not counted |
 | exempt | `isExempt: true` | not counted |
@@ -84,9 +84,9 @@ person, and a review sheet with subject codes on it is one a teacher cannot read
 
 ### How identity is removed
 
-`export-cohort.js` replaces every pupil, class, exam, result and intervention id
+`export-cohort.js` replaces every student, class, exam, result and intervention id
 with an HMAC-SHA256 of the original under a salt that only the operator holds.
-The same pupil gets the same opaque id everywhere in the file, so a history stays
+The same student gets the same opaque id everywhere in the file, so a history stays
 a history; nobody without the salt can get back to the database. The exporter
 runs its own output through the validator and refuses to write a file that
 fails it.
@@ -95,7 +95,7 @@ fails it.
 
 Structure, types, ranges, referential integrity (every result names an exam),
 temporal ordering (a later sequence may not be dated before an earlier one),
-duplicate evidence (one mark per pupil per subject per exam), and the forbidden
+duplicate evidence (one mark per student per subject per exam), and the forbidden
 key scan. `check-calibration.js` feeds each of these a deliberately broken file
 and asserts it is refused by name.
 
@@ -111,7 +111,7 @@ backend/scripts/calibration/
 ├── run.js               CLI: cohort.json → report.json / report.md / review-cases.json
 ├── export-cohort.js     operator-run anonymising exporter (Mongoose; never run here)
 └── fixtures/
-    ├── synthetic-cohort.json        14 constructed pupils, clearly marked
+    ├── synthetic-cohort.json        14 constructed students, clearly marked
     └── synthetic-regression.json    the engine's current answers on them
 ```
 
@@ -141,7 +141,7 @@ A classification that appears or disappears under any ±1 move is **borderline**
 ### Review heuristics are not engine rules
 
 `FLAG_LIMITS` names the shares above which the report raises a flag — "more than
-40% of pupils with evidence carrying a risk insight is worth a look". They change
+40% of students with evidence carrying a risk insight is worth a look". They change
 nothing. They are printed beside every flag so a reader can argue with them.
 
 ### Determinism
@@ -217,7 +217,7 @@ histories. That evidence does not yet exist.
 
 Run on the constructed cohort the report raises `POSSIBLE_OVER_TRIGGERING_RISK`
 and `HIGHLY_BORDERLINE`. Neither means anything: the fixture was built to
-contain one of every edge case in fourteen pupils, which is a distribution no
+contain one of every edge case in fourteen students, which is a distribution no
 real class has. What the run does show is that the flags fire, the sensitivity
 table populates, the borderline detector finds the case placed exactly on the
 `declineDrop` line, every review category is covered, and the whole pipeline is
@@ -229,7 +229,7 @@ Written down now so the first real report is read with them in mind:
 
 1. **A cohort-wide fall between sequences** (a harder paper) will read as many
    individual declines. If `academic_decline` clusters on one sequence boundary
-   across the class, the signal is the paper, not the pupils.
+   across the class, the signal is the paper, not the students.
 2. **`strongMark` versus where marks actually cluster.** A school whose marks
    rarely exceed 13 will show almost no strengths; that is a fact about the
    threshold's fit, not about the children.
@@ -291,7 +291,7 @@ the right call on its own merits. `SCHOOL_ID` is the authorisation decision —
 choosing it from a development checkout would mean enumerating a production
 database to pick a school. `CALIBRATION_SALT` is the anonymisation key; a salt
 invented here would live in a transcript, and whoever held it could walk the
-exported ids back to the pupils. Both belong to the school's operator, on a
+exported ids back to the students. Both belong to the school's operator, on a
 machine they control.
 
 **No connection to the live database was made.** Nothing was read, nothing was
@@ -308,10 +308,10 @@ naming a child. It proves, by watching rather than reading:
 
 * it refuses to start with any input missing or a salt under 16 characters, and
   writes nothing;
-* it exports **one** school — two pupils, three exams, five results — and none
+* it exports **one** school — two students, three exams, five results — and none
   of the other school's;
 * no name, enrolment number, phone, guardian, note, raw id, school id or school
-  name survives; every pupil id is an opaque HMAC prefix; subject names are kept;
+  name survives; every student id is an opaque HMAC prefix; subject names are kept;
 * the six semantic states arrive intact and are tallied separately by the
   analysis; the CA mark never becomes an occasion; the unpublished draft is
   exported *as* unpublished and the loader hands the engine only published rows;
@@ -416,7 +416,7 @@ judgements are persisted, named, as `IntelligenceReview` records and
 cross-tabulated by the same `reviewFeedback.js` the offline sheet uses. That
 means the teacher-validation half of 7B no longer has to wait for the operator
 export: a head teacher can open the school's review cases today and two
-teachers can record independent judgements against live pupils. The operator
+teachers can record independent judgements against live students. The operator
 export remains the path for a cohort that must leave the building.
 
 ```
@@ -439,7 +439,7 @@ answers exactly where they were.
 ### What a teacher now does, and does not need a developer for
 
 Sidebar → **Intelligence review** (`/intelligence-review`, teachers, heads and
-the operator). The queue is the calibration sheet over live pupils the caller
+the operator). The queue is the calibration sheet over live students the caller
 may see, in priority order — borderline first, then the trend claims, then the
 rest (`REVIEW_PRIORITY` in `analyseCohort.js`, a presentation order that changes
 nothing the engine says). Opening a case shows three sections, always in the
@@ -460,7 +460,7 @@ same order and never blended:
    `reviewFeedback.validateReview` all read the same list.
 
 Submit → `POST /api/insights/reviews`. The server verifies the case against
-the engine before storing anything (`reviewCases.caseFor` analyses the pupil
+the engine before storing anything (`reviewCases.caseFor` analyses the student
 alone; a review of a case the engine does not produce today is 404
 `CASE_NOT_FOUND`), stores the **server's** classifications rather than the
 request's, stamps `engineVersion` and `reviewedBy`, refuses a second review by
@@ -500,7 +500,7 @@ The operator sees the selected school exactly as its head does, and, gated on
 `platform.dashboard`, `GET /api/super-admin/intelligence/calibration` — counts
 per school from the persisted reviews alone: reviews, reviewers, engine
 versions, outcomes, categories, data-quality citations, patterns. The engine is
-not run there and no pupil row is loaded; the test asserts no pupil id, name or
+not run there and no student row is loaded; the test asserts no student id, name or
 mark appears in it.
 
 ### Audit trail and revision
@@ -520,7 +520,7 @@ new category cannot renumber a fixture. The regression fixture was re-keyed
 accordingly — its 33 recorded answers are byte-identical and the check that
 holds them still passes. A `cross_subject_strength` category joins the sheet
 (student-scoped, the subjects named, no domain claimed) and the synthetic
-cohort gained one pupil so that every category has a case; that pupil, like the
+cohort gained one student so that every category has a case; that student, like the
 other fourteen, is not evidence about anything.
 
 ### Verification (Stage 7C)
@@ -529,7 +529,7 @@ other fourteen, is not evidence about anything.
 |---|---|
 | `check-review-workflow.js` (new) | 55 assertions, 0 failures — the workflow as two teachers, a head, a third teacher, the bursar and the operator |
 | `check-intelligence-access.js` | 61 assertions (was 52), 0 failures — shield, revision rights, the cross-school aggregate |
-| `check-calibration.js` | 68 assertions, 0 failures, against the re-keyed fixture and the 15-pupil cohort |
+| `check-calibration.js` | 68 assertions, 0 failures, against the re-keyed fixture and the 15-student cohort |
 | `npm run check:intel` | 9 scripts, 514 assertions, 0 failures |
 | `check:roles` (backend) | 94 assertions, 0 failures — no new permission key; `insights.review` reused |
 | web | `tsc` clean, `eslint` 0 errors (one pre-existing warning in LoginPage), `vite build` ok, `i18n:check` 3,213 keys in 2 languages, `api:check`, `check:roles`, `check:l10n` ok |
@@ -591,7 +591,7 @@ engineVersion (stamped by the server) · startedAt · endedAt · createdBy
 transitions[] {from, to, at, by, note} · evidence (counts) · decision
 ```
 
-It carries **no** salt, credential, export, pupil row, mark, result or review
+It carries **no** salt, credential, export, student row, mark, result or review
 document id, or reviewer's words. The evidence block is counts and code lists
 taken by the server from the persisted reviews at the moment of a transition.
 `check-pilot-readiness.js` §4 asserts all of this against the stored JSON with
@@ -636,7 +636,7 @@ casesWithMultipleReviews  ≥ 3
 
 This is a floor for calling the exercise analysable, not a proof of anything.
 Before declaring evidence sufficient the snapshot also has to be read, and it
-records for that purpose: pupils reviewed, cases reviewed, independent
+records for that purpose: students reviewed, cases reviewed, independent
 reviewers, cases with two or more reviews, categories represented, subjects
 represented, temporal patterns represented, repeated disagreements by category,
 data-quality citations, and how reviewers answered.
@@ -657,7 +657,7 @@ data-quality citations, and how reviewers answered.
 
 **Reviewer readiness**
 - [ ] at least two teachers identified, each holding an assignment for the classes in scope
-- [ ] each knows the pupils they will be asked about
+- [ ] each knows the students they will be asked about
 - [ ] each has read the briefing on the review page (the system is being tested; it is not expected to be right)
 - [ ] each will review independently — the shield enforces it; the briefing asks for it
 - [ ] the head understands the review process and the state model
@@ -670,7 +670,7 @@ data-quality citations, and how reviewers answered.
 - [ ] review revision available (`PATCH /insights/reviews/:id`)
 - [ ] calibration summary available (`/insights/calibration-summary`)
 - [ ] audit trail available (`reviewedBy`, `reviewedAt`, `engineVersion`, `revisions[]` on each review; `transitions[]` on the pilot)
-- [ ] live = offline for a sample of pupils (`/insights/student/:id/consistency`, or the button on any case)
+- [ ] live = offline for a sample of students (`/insights/student/:id/consistency`, or the button on any case)
 
 ### Workflow
 
@@ -695,8 +695,8 @@ data-quality citations, and how reviewers answered.
 ### Reviewer responsibilities (the briefing on the page)
 
 The system analyses academic evidence already on record; it does not diagnose
-pupils, predict careers or replace the teacher's judgement; the teacher is
-judging whether the detected pattern is reasonable for a pupil they know;
+students, predict careers or replace the teacher's judgement; the teacher is
+judging whether the detected pattern is reasonable for a student they know;
 disagreement is valuable evidence; reviews are made independently and colleagues'
 answers are hidden until one's own is submitted; where the problem is the data,
 the data-quality codes are ticked; nobody has told the system it is expected to
@@ -712,7 +712,7 @@ no threshold is moved to compensate for bad source data.
 
 ### Live = offline — and what the check found
 
-`GET /api/insights/student/:id/consistency` runs one pupil through the live
+`GET /api/insights/student/:id/consistency` runs one student through the live
 loader and through `cohortFromDocuments → toEngineInput → runEngine`, and
 diffs the two profiles and guidance lists path by path
 (`scripts/calibration/consistency.js`). It normalises nothing. On its first run
@@ -733,7 +733,7 @@ kind and state); `insights.pilot` — office roles, not delegable — opens,
 advances and concludes; the operator does so for the school selected with
 `?schoolId` and nothing without a selection; the bursar reaches none of it.
 The operator's cross-school figure now carries each school's open pilot kind
-and state and how many it has closed — counts, no pupil. No endpoint added in
+and state and how many it has closed — counts, no student. No endpoint added in
 this stage bypasses the door middleware or the capability registry.
 
 ### Verification (Stage 7D)
@@ -797,7 +797,7 @@ ENGINE_VERSION: 1.0.0
 | super-admin requires explicit selection | verified | `check-intelligence-access.js` §3, `check-pilot-readiness.js` §2 |
 | no salt exposed to school users | verified | `check-intelligence-access.js` §6; preflight `saltNotExposed` |
 | no raw cohort export to ordinary users | verified | `check-intelligence-access.js` §6 |
-| no pupil identity in the engine input | verified | preflight `engineInputNameFree` runs `validateCohort` over the live cohort |
+| no student identity in the engine input | verified | preflight `engineInputNameFree` runs `validateCohort` over the live cohort |
 | live/offline consistency operational | verified | preflight `consistencyOperational` on a sample; `/insights/student/:id/consistency` |
 
 ### What was put in place so the real pilot needs no developer
@@ -865,9 +865,9 @@ ENGINE_VERSION: 1.0.0
 
 The pilot validates one thing: whether the deterministic Student
 Intelligence interpretations are supported by real educational evidence and
-by the judgement of the teachers who know the pupils. It does not prove, and
+by the judgement of the teachers who know the students. It does not prove, and
 its result must never be read as proving: career prediction; psychological
-assessment; a prediction of a pupil's success; the accuracy of any AI
+assessment; a prediction of a student's success; the accuracy of any AI
 explanation (Stage 17's layer narrates the same readings and is not what the
 reviewers judge); universal educational validity beyond the school, the
 term and the subjects reviewed; or that an intervention caused a change
@@ -914,7 +914,7 @@ needs a written decision, and nothing moves to either on its own.
 
 ### Privacy
 
-Real pupil data enters no fixture, test, commit, log or document; the
+Real student data enters no fixture, test, commit, log or document; the
 committed fixtures remain synthetic. The engine input is name-free and the
 preflight re-checks it against the live cohort every time. Teacher screens show
 the minimum a teacher needs to recognise the case (name, class, enrolment
@@ -976,7 +976,7 @@ strengths layer only.
 | `check-strengths.js` (new) | 74 assertions, 0 failures — persistent / emerging / variable / declining / cross-subject / single-subject / secondary-only / sparse / contradictory / absences / interest / participation / teacher-observation rule / never-said / determinism; then every role and boundary, evidence by source, snapshots and history, confirmation stored apart, the guardian shape, live = offline for the layer |
 | `npm run check:intel` | 11 scripts, 670 assertions, 0 failures |
 | Whole-repository sweep, every `scripts/check-*.js` except the two that need mail credentials and the live-database maintenance report | **70 scripts, 4,466 assertions, 0 failures** (`check-desktop-parity.js` 1,365, `check-sync-feed.js` 61 among them) |
-| `check:roles` (backend) | 94 assertions, 0 failures — no capability minted for pupils; students still hold none |
+| `check:roles` (backend) | 94 assertions, 0 failures — no capability minted for students; students still hold none |
 | web | `tsc -b` clean, `eslint` 0 errors, `vite build` ok, `i18n:check` 3,530 keys in 2 languages, `api:check`, `check:roles`, `check:l10n` ok |
 | Engines | `ENGINE_VERSION` 1.0.0 and `shared/intelligence/` untouched; `STRENGTH_ENGINE_VERSION` 1.0.0 |
 | `check:all` | not run — SMTP/Brevo credentials absent, unchanged |
@@ -1009,7 +1009,7 @@ produces three things the calibration protocol can use:
 - **Participation and performance rows**, carried and not yet consumed. Whether
   and how the strengths engine should read them is a STRENGTH_ENGINE_VERSION
   1.1.0 decision under §6: repeated evidence, affected cases, expected effect,
-  regression, a documented increment. Nothing in 1.0.0 moves because a pupil
+  regression, a documented increment. Nothing in 1.0.0 moves because a student
   completed an activity.
 
 The recommender's quota (3 / 1 / 2 for six) and adjacency map are the layer's
@@ -1023,7 +1023,7 @@ office's summary (frequently skipped, frequently declined) before it is made.
 | `check-exploration.js` (new) | 86 assertions, 0 failures — catalog validity and versioning; quota, reasons, breadth, history, resources, determinism; the evidence matrix and the pair; discover / start / save / skip / decline / abandon / submit with replays and version conflicts; reflection privacy and revision; observation and rating apart; the strengths profile unmoved; guardian, office, feed classification |
 | `npm run check:intel` | 12 scripts, 756 assertions, 0 failures |
 | Whole-repository sweep, every `scripts/check-*.js` except the two that need mail credentials and the live-database maintenance report | **71 scripts, 4,552 assertions, 0 failures** (`check-create-replays.js`, `check-idempotency.js`, `check-sync-feed.js`, `check-desktop-parity.js` among them) |
-| `check:roles` (backend) | 94 assertions, 0 failures — no capability minted; pupils act by role |
+| `check:roles` (backend) | 94 assertions, 0 failures — no capability minted; students act by role |
 | web | `tsc -b` clean, `eslint` 0 errors, `vite build` ok, `i18n:check` 3,687 keys in 2 languages, `api:check`, `check:roles`, `check:l10n` ok |
 | mobile | `eslint` clean on the Explore screens, the service and the home entry; the `explore` key tree added to both locales in step with the web |
 | Engines | `ENGINE_VERSION` 1.0.0 and `STRENGTH_ENGINE_VERSION` 1.0.0 untouched; `EXPLORATION_ENGINE_VERSION` 1.0.0 |
@@ -1153,13 +1153,13 @@ whether `CONTRADICTED` readings correspond to something the teacher recognises
 one-step limit is too cautious or not cautious enough; whether the strong-mark
 bar for an assignment or a quiz should differ from the exam bar. Each is a
 comparison of a relationship code against a teacher's answer, never a fit of
-a weight. No real pupil has been through 1.2.0.
+a weight. No real student has been through 1.2.0.
 
 ### Verification (Stage 13)
 
 | | |
 |---|---|
-| `check-learning-integration.js` (new) | 67 assertions, 0 failures — baseline preserved, corroboration per family, one step at most, practical and formal marks never recounted, quiz retries one event, contradiction kept standing (never retired, never rescued), stale and neutral evidence, modalities unavailable not weak, attendance and submission as context, interest as context, six change codes about evidence, a 1.1.0 snapshot yields no codes, determinism, purity, no score or career key; then the routes as every role, the pupil's own view, snapshots with five versions, a corrected mark, a retraction, live = offline |
+| `check-learning-integration.js` (new) | 67 assertions, 0 failures — baseline preserved, corroboration per family, one step at most, practical and formal marks never recounted, quiz retries one event, contradiction kept standing (never retired, never rescued), stale and neutral evidence, modalities unavailable not weak, attendance and submission as context, interest as context, six change codes about evidence, a 1.1.0 snapshot yields no codes, determinism, purity, no score or career key; then the routes as every role, the student's own view, snapshots with five versions, a corrected mark, a retraction, live = offline |
 | `check-pilot-readiness.js` | 82 (the consistency summary names seven more difference classes, all false) |
 | `npm run check:intel` | 15 scripts, 950 assertions, 0 failures |
 | Whole-repository sweep, every `scripts/check-*.js` except the two that need mail credentials and the live-database maintenance report | **74 scripts, 4,746 assertions, 0 failures** |
@@ -1195,7 +1195,7 @@ can compare each against what teachers recognise: whether a `STABLE_*` or
 `STRENGTHENING` trajectory matches the teacher's sense of the year; whether
 a `PERSISTENT` contradiction points at something real (a task type, a
 period) or at noise; whether the resolution bar is too quick or too slow.
-Each is a categorical comparison, never a fit of a rate. No real pupil has
+Each is a categorical comparison, never a fit of a rate. No real student has
 been through the engine.
 
 ### Verification (Stage 14)
@@ -1238,14 +1238,14 @@ for an evidence gap) and the review window (14–120 days). A pilot can compare
 each guidance category against what the teacher would have suggested, each
 trigger against whether the teacher recognises the pattern, and each observed
 outcome against the teacher's own reading of the period — categorical
-comparisons, never a fit. No real pupil has been through either engine.
+comparisons, never a fit. No real student has been through either engine.
 
 ### Verification (Stage 15)
 
 | | |
 |---|---|
 | `check-development-guidance.js` (new) | 38 assertions, 0 failures — every rule case, the object contract, bounded categories and actions, categorical quality, agency, determinism, historical asOf, purity, forbidden vocabulary in the engine, its output and both locale catalogues; the route as every role, the guardian, live = offline, no model |
-| `check-development-interventions.js` (new) | 48 assertions, 0 failures — triggers and the no-single-observation rule, the proposal contract, every lifecycle move and every invalid one, roles, replay, review-due, outcome classification, legacy status; refusal without evidence, proposal, idempotent replay, the pupil's limited view, accept, activate, review, pause, resume, complete, decline, cancel, snapshot integrity, authorisation, the guardian's agreed support, live = offline, no new model |
+| `check-development-interventions.js` (new) | 48 assertions, 0 failures — triggers and the no-single-observation rule, the proposal contract, every lifecycle move and every invalid one, roles, replay, review-due, outcome classification, legacy status; refusal without evidence, proposal, idempotent replay, the student's limited view, accept, activate, review, pause, resume, complete, decline, cancel, snapshot integrity, authorisation, the guardian's agreed support, live = offline, no new model |
 | `check-pilot-readiness.js` | 82 (five more consistency classes expected false; a time-of-day flake in its "no mark" scan fixed by stripping timestamps) |
 | `check-interventions.js`, `check-teacher-intelligence.js` | unchanged in scope; their money-word scans now word-bound the short tokens ("fee", "xaf", "cfa") a generated uuid can contain |
 | `npm run check:intel` | 18 scripts, 1,098 assertions, 0 failures |
@@ -1283,16 +1283,16 @@ observation); the adaptive engine adds the review priority and the two-review
 bar before "the expected change is not shown". A pilot can compare each review
 outcome and each suggested adaptation against the decision the teacher
 actually took (both are stored), each completion against whether the teacher
-recognises the objective as addressed, and each pupil reflection code against
-what the pupil says in the room. Categorical comparisons; no rate; no real
-pupil has been through a plan.
+recognises the objective as addressed, and each student reflection code against
+what the student says in the room. Categorical comparisons; no rate; no real
+student has been through a plan.
 
 ### Verification (Stage 16)
 
 | | |
 |---|---|
-| `check-development-planning.js` (new) | 48 assertions, 0 failures — eligibility (never from weak evidence), the plan contract, bounded objectives and observable milestones, every lifecycle move and every invalid one, roles, replay, duplicates, milestones, reconstruction as of a date, purity and vocabulary; then the routes: refusal on weak evidence, creation, idempotent replay, duplicate refusal, the pupil's ownership rule, authorisation, propose, accept, activate, milestones, reflection, historical replay, pause, resume, review, constraints, decline, close, the guardian, live = offline, the feed registration |
-| `check-adaptive-support.js` (new) | 32 assertions, 0 failures — the five outcomes from improving, stable, declining, contradictory and missing evidence; completion by criteria; the pupil's and the teacher's feedback; a constraint; the intervention outcome; the boundary rule; the expected-change rule; the nine questions; the adaptation record; determinism; historical asOf; purity; then the routes: a reading on an active plan, a contradiction after a new boundary, a review that adapts, the pupil's limited view, refusals, a second review, live = offline |
+| `check-development-planning.js` (new) | 48 assertions, 0 failures — eligibility (never from weak evidence), the plan contract, bounded objectives and observable milestones, every lifecycle move and every invalid one, roles, replay, duplicates, milestones, reconstruction as of a date, purity and vocabulary; then the routes: refusal on weak evidence, creation, idempotent replay, duplicate refusal, the student's ownership rule, authorisation, propose, accept, activate, milestones, reflection, historical replay, pause, resume, review, constraints, decline, close, the guardian, live = offline, the feed registration |
+| `check-adaptive-support.js` (new) | 32 assertions, 0 failures — the five outcomes from improving, stable, declining, contradictory and missing evidence; completion by criteria; the student's and the teacher's feedback; a constraint; the intervention outcome; the boundary rule; the expected-change rule; the nine questions; the adaptation record; determinism; historical asOf; purity; then the routes: a reading on an active plan, a contradiction after a new boundary, a review that adapts, the student's limited view, refusals, a second review, live = offline |
 | `check-development.js` | 62 (its "no persistent model" assertion narrowed to its intent — no development-history model — now that a plan record exists) |
 | `check-pilot-readiness.js` | 82 (seven more consistency classes expected false) |
 | `npm run check:intel` | 20 scripts, 1,178 assertions, 0 failures |
@@ -1335,7 +1335,7 @@ the exercise needs no developer and cannot be mistaken for anything else.
 
 ### What real-world validation is not
 
-Synthetic pupils, synthetic marks, synthetic reviewers, development
+Synthetic students, synthetic marks, synthetic reviewers, development
 fixtures, Anthropic smoke tests, unit and integration tests, developer
 judgement, one person's opinion and generated evidence are not validation.
 The check scripts described below open a pilot of kind `real` against
@@ -1424,9 +1424,9 @@ with no pilot open, is a school record and stays one; it is never a real
 pilot's evidence. The review queue itself still shows every review to those
 the privacy rules allow. The snapshot records: `pilotRunId`, `since`,
 `engineVersion`, the counts (cases selected / reviewed / awaiting /
-multi-reviewed, pupils, reviews, reviewers), the code lists, the outcome
+multi-reviewed, students, reviews, reviewers), the code lists, the outcome
 tally, the data-quality citations, the engine drift, the explanation
-layer's tally and the pupils' answers — and no pupil, mark, reviewer, word,
+layer's tally and the students' answers — and no student, mark, reviewer, word,
 question, credential or secret.
 
 ### The explanation layer, watched
@@ -1434,7 +1434,7 @@ question, credential or secret.
 After each `explain` / `ask` answer the router increments a tally on the
 school's open pilot from the audit block only: request type, mode, fallback
 reason, validation codes, question category. Not the question, not the
-answer, not the pupil. The record and the report present it as the brief
+answer, not the student. The record and the report present it as the brief
 asks: explanation validation (model answers kept / rejected), citation
 validation (`MISSING_CITATION`, `UNSUPPORTED_CLAIM`, `CONTRADICTS_EVIDENCE`,
 `FUTURE_EVIDENCE`), safety (`CAREER_PREDICTION`, `PSYCHOLOGICAL_INFERENCE`,
@@ -1447,19 +1447,19 @@ is a finding of category `ADVANCED_INTELLIGENCE`. The advanced service
 exports no writer; a pilot is moved by nothing but the router on
 `insights.pilot`.
 
-### Pupils' answers (student-facing validation)
+### Students' answers (student-facing validation)
 
-Where a pilot includes actual pupil use, a pupil may answer six bounded
+Where a pilot includes actual student use, a student may answer six bounded
 questions about their own summary — whether they understood what was
 observed, inferred, uncertain, supported by evidence, open to explore, and
 theirs to choose — each from four words (`YES`, `PARTLY`, `NO`,
-`NOT_SHOWN`). There is no free text; an extra field is refused. A pupil is
-not asked whether the algorithm is "correct". One row per pupil per pilot
+`NOT_SHOWN`). There is no free text; an extra field is refused. A student is
+not asked whether the algorithm is "correct". One row per student per pilot
 (`IntelligenceStudentFeedback`), stamped with the pilot; nothing reads it
 but the report, which counts answers per question and withholds the
 breakdown below three responses. It never feeds an engine and no profile is
 built from it. Routes: `GET/POST /api/insights/student/me/pilot-feedback`,
-pupils only; the mobile summary shows the card only while a pilot is
+students only; the mobile summary shows the card only while a pilot is
 collecting and the phone is online.
 
 ### Teacher-facing validation and findings
@@ -1489,7 +1489,7 @@ multi-reviewed, incomplete, excluded, the window, data-quality citations,
 evidence-quality limitations as codes cited at or above the pattern
 minimum, the gate and any shortfall); review outcomes as counts under the
 brief's words; the four concern categories, each with a count and repeated
-codes as examples; the explanation layer as above; the pupils' answers;
+codes as examples; the explanation layer as above; the students' answers;
 findings by category, severity, status and source; the decision; the
 snapshot on record; and limitations — what was tested, what was not, what
 the evidence supports (`CURRENT_RULES_FOR_THIS_SCOPE`,
@@ -1517,7 +1517,7 @@ version.
 
 | | |
 |---|---|
-| `check-real-pilot.js` (new) | 87 assertions, 0 failures — the five groups and their statuses; four attestations; a real pilot blocked at a school with one reviewer and refused without confirmations; school isolation; reviewer separation inside a real pilot; evidence isolation (a synthetic pilot's reviews and an unpiloted review excluded and counted as excluded); the eleven-version baseline, drift named, `CALIBRATED` refused on drift; closed-pilot immutability (no new finding, no move, no delete route) and the amendment trail with who/when/what/why, marked after closure; the human gate (enough evidence still waits for a decision); the insufficient-evidence path; the explanation layer counted and unable to change a reading, a review or a pilot; the pupils' six questions (pupil only, no free text, replaced on resubmit, breakdown withheld below three); the report; no secret, pupil, mark or reviewer's words in the record, the report or on any pilot route |
+| `check-real-pilot.js` (new) | 87 assertions, 0 failures — the five groups and their statuses; four attestations; a real pilot blocked at a school with one reviewer and refused without confirmations; school isolation; reviewer separation inside a real pilot; evidence isolation (a synthetic pilot's reviews and an unpiloted review excluded and counted as excluded); the eleven-version baseline, drift named, `CALIBRATED` refused on drift; closed-pilot immutability (no new finding, no move, no delete route) and the amendment trail with who/when/what/why, marked after closure; the human gate (enough evidence still waits for a decision); the insufficient-evidence path; the explanation layer counted and unable to change a reading, a review or a pilot; the students' six questions (student only, no free text, replaced on resubmit, breakdown withheld below three); the report; no secret, student, mark or reviewer's words in the record, the report or on any pilot route |
 | `check-pilot-readiness.js` | 87 (was 86): four attestations pending, five groups, an amendment refused without a reason and recorded with one |
 | backend neighbours | review workflow 55, access 61, sync feed 61, advanced 106, calibration export 51, roles 94, tenant ids 53, orphans 6, cross-school 15 |
 | web | `check-pilot-ui.mjs` (new) 16; `tsc -b` clean; `eslint` 0 errors (one pre-existing warning); i18n 149 keys added in both languages; l10n 70; api; roles 31; normalisers 4; layout 60; intelui 16; `vite build` ok |

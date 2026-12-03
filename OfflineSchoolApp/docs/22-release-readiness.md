@@ -76,7 +76,7 @@ answer, both refresh modes refused, a refresh token from before an
 administrator's reset is `REFRESH_STALE`, three refusals leave the state
 unchanged, success returns the ordinary tokens and kills the temporary one,
 expired temporary token, sign-in again restarts the 15 minutes, a teacher's
-temporary token cannot reach the register, logout, a pupil by enrolment
+temporary token cannot reach the register, logout, a student by enrolment
 number, an unflagged administrator untouched. Ten existing suites that use
 temporary passwords rerun clean.
 
@@ -113,7 +113,7 @@ full chains.
 - Edge cases covered: already marked (no reminder), two periods of one class
   (one reminder), unassigned/inactive/cross-school (refused), malformed date
   (today), no class in the route (safe state), offline roster from the phone
-  with "not downloaded" distinguished from "no pupils".
+  with "not downloaded" distinguished from "no students".
 
 ## 6. Offline / sync
 
@@ -149,7 +149,7 @@ own suite (`check-outbox`, 57) and engine suite (`check-sync-engine`, 9).
 ## 7. Performance
 
 Tool: `backend/scripts/perf-critical-paths.js` (not in `check:all`). School:
-30 classes × 40 pupils = 1,200 pupils, 2,400 marks, 4,000 register rows,
+30 classes × 40 students = 1,200 students, 2,400 marks, 4,000 register rows,
 50 applications; 8 concurrent clients; MongoDB in memory on this developer
 machine. No thresholds are defined by the project; figures are recorded, not
 graded. Two runs were made: run 1 before the student-list change, while other
@@ -183,7 +183,7 @@ compare rows within a run; the table below is run 1 except where marked.
 | GET /admin/stats | 120 | 30.4 | 256 | 420 | 458 | 0 | 663 |
 
 **Findings and actions.**
-- `GET /admin/students` fetched every pupil, sorted in memory and sliced:
+- `GET /admin/students` fetched every student, sorted in memory and sliced:
   1.1 s median / 6.2 s p95 for 50 rows, growing with the school. IMPLEMENTED:
   a database pipeline for paged callers (same filter, same order under an
   English collation, skip/limit, total counted alongside); unpaged callers
@@ -198,7 +198,7 @@ compare rows within a run; the table below is run 1 except where marked.
 - `POST /exams/:id/scores/bulk` p95 1.9 s for 40 marks: bulkWrite plus one
   change-log row per mark; acceptable at class size, worth a look at
   school-wide imports.
-- `/students?search=` is a regex over nine fields; 2.6 s p95 at 1,200 pupils.
+- `/students?search=` is a regex over nine fields; 2.6 s p95 at 1,200 students.
   Index-backed text search is a future item. `check-query-plans` (16) still
   asserts index use on the non-search hot queries.
 - No N+1 pattern was found in the measured handlers; the sync feed pages are
@@ -235,7 +235,7 @@ Mobile, after an EAS build is available:
 1. Install the production APK/AAB on a device; sign in online.
 2. Temporary-password account: sign in → land on set-password → any other
    screen refused → change → dashboard.
-3. Attendance reminder card → register for that class, pupils listed, date
+3. Attendance reminder card → register for that class, students listed, date
    shown → mark → card disappears.
 4. Airplane mode: open attendance, mark a class, open marks; reconnect; sync
    badge clears; verify on the server.
@@ -318,14 +318,14 @@ on a device):
 | Commit | Change |
 |---|---|
 | `e6f5544` | Mobile: sync progress bar removed from the bottom status strip |
-| `1332516` | Teacher announcements reach the chosen classes and their parents (were sent to every pupil, no parent) |
+| `1332516` | Teacher announcements reach the chosen classes and their parents (were sent to every student, no parent) |
 | `efd1744` | Teacher marks save keeps remarks and exemptions (were wiped) |
 | `fd42f3a` | Exam create/edit sets the sequence and the classes (exams from a phone had neither) |
 | `5b05c6c` | Add student offers active classes only (inactive ones failed on sync) |
 | `5a91489` | Exam class rankings one class at a time (classes were interleaved) |
 | `0ab4ca7` | Announcement priorities limited to the server's low/normal/high/urgent ("important" was refused) |
 | `cbe018f` | Exam status changes limited to web's transitions (draft → published was possible; Android lost buttons) |
-| `2b093fc` | Report cards: exam picker, one-pupil print fixed, chosen template used |
+| `2b093fc` | Report cards: exam picker, one-student print fixed, chosen template used |
 | `3671113` | Expenses awaiting approval or rejected left out of the total |
 | `02b9834` | Add teacher shows the temporary password when the welcome email fails |
 | `0dd5485` | Teacher sees why a marks sheet was rejected |
@@ -353,7 +353,7 @@ commit per feature, `a527ee2`…`01eee71`:
 | Announcements | edit (admin any, teacher own), expiry and live/scheduled/expired badge, mark all read, parents audience |
 | Gate | grant/revoke passes, in/out/auto direction, server history, gate for teachers with `gate.scan` |
 | Timetable | teacher load, unfilled periods, print |
-| Web | provisional receipts (preview, print, share/download); attendance reports by pupil and by teacher |
+| Web | provisional receipts (preview, print, share/download); attendance reports by student and by teacher |
 
 **Not done** (KNOWN LIMITATION or PRODUCT DECISION):
 
@@ -378,7 +378,7 @@ commit per feature, `a527ee2`…`01eee71`:
   first only (`content.service.js`).
 
 **Where mobile deliberately differs from web:** the fees list keeps settled
-pupils (it is the phone's way in to take a payment); new fee structures take a
+students (it is the phone's way in to take a payment); new fee structures take a
 French label (the server stores it; web's form has no field); settings tabs
 and payroll actions are hidden without the capability, where web lets the
 server refuse; approve, withdraw and code revoke ask for confirmation; student
@@ -389,13 +389,13 @@ phone's copy, including unsent lessons.
 **Phone tests for this branch** (add to §10). First pass:
 
 1. Teacher: send a class notice and a subject notice, online and offline;
-   a pupil and a parent of that class see it, a pupil of another class does not.
+   a student and a parent of that class see it, a student of another class does not.
 2. Teacher: open a sheet with a remark/exemption set on web, save marks on the
    phone; the remark and exemption remain on web. Reject a sheet on web; the
    reason shows on the phone.
 3. Admin: create an exam (sequence, two classes); on web it shows both classes
    and prints a sequence card. Status menu shows at most two choices.
-4. Report cards from the Reports menu: pick exam, class; print one pupil; pick
+4. Report cards from the Reports menu: pick exam, class; print one student; pick
    a custom template, then built-in.
 5. Exam over two classes: rankings show one class at a time.
 6. Expenses over the approval threshold: struck through, "Awaiting approval",
@@ -449,5 +449,5 @@ Second pass:
     `gate.scan` scans from the teacher dashboard.
 33. Timetable: teacher load matches web; tap a gap to add a lesson; print.
 34. Web: desktop offline payment → provisional receipt preview, print,
-    download; after sync the official receipt. Attendance reports by pupil
+    download; after sync the official receipt. Attendance reports by student
     and by teacher over each range.

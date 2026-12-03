@@ -93,7 +93,7 @@ Attendance is last-write-wins over a **unique natural key**, so a re-mark
 `UPDATE`s the row. `markedBy` names whoever set the value that survived; nothing
 recorded what it replaced.
 
-> A pupil marked present by the form master and absent by a subject teacher an
+> A student marked present by the form master and absent by a subject teacher an
 > hour later ended the day absent, with no way for anyone to learn there had been
 > a disagreement at all — which is exactly the question a parent asks.
 

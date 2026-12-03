@@ -163,7 +163,7 @@ subtrees.
 | `portal.service.js` | Guardian code auth and portal data |
 | `gate.service.js` | Arrival and departure scanning |
 | `documentVerify.service.js` | Public document verification |
-| `earlyWarning.service.js` | At-risk pupil signals |
+| `earlyWarning.service.js` | At-risk student signals |
 | `email.service.js`, `email.transport.js` | Outbound mail |
 | `communication/policy.service.js` | Who may message whom — speaks in *principals* rather than roles, because guardians have no role |
 | `notification/` | Notification creation and portal filtering |

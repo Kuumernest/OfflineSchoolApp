@@ -11,7 +11,7 @@ flowchart TD
     AY --> CL["Classes"]
     CL --> SB["Subjects — usually scoped to a class"]
     SB --> TA["TeacherAssignment<br/>teacher × subject × class"]
-    CL --> EN["Enrollment<br/>pupil × class × year"]
+    CL --> EN["Enrollment<br/>student × class × year"]
     SQ --> EX["Exam — draft → scheduled → ongoing → completed"]
     EX --> ES["ExamSubject — coefficient, max mark"]
     ES --> SC["StudentScore — one mark, /20"]
@@ -83,7 +83,7 @@ the structure screen.
 
 There were four copies and they disagreed. Three carried a seven-band scale with
 no `C+` and their own remarks — *"Fairly Good"*, *"Poor"*, *"Very Poor"* — and
-those three were the ones that actually graded marks. A pupil on 11.5 was told
+those three were the ones that actually graded marks. A student on 11.5 was told
 *"C / Average"* by the report card while the school's own table said
 *"C+ / Above Average"*. Correcting the settings screen did not touch it, because
 the settings screen was not what did the grading.
@@ -147,16 +147,16 @@ readable through `GET /api/exams/:examId/submissions`.
 POST /api/exams/:examId/process
 ```
 
-Computes `ResultSummary` per pupil: subject averages weighted by coefficient, the
+Computes `ResultSummary` per student: subject averages weighted by coefficient, the
 overall average, and three positions — `classPosition`, `schoolPosition`,
 `gradePosition`, each with its own index.
 
-- **Class:** the pupils of one class, ranked on their own.
-- **Grade:** the pupils of every class sharing one **Level** (set on the class
+- **Class:** the students of one class, ranked on their own.
+- **Grade:** the students of every class sharing one **Level** (set on the class
   form; "Form 1" and "form 1" match). A class with no Level is in no grade: its
-  pupils get no grade position, and the report card hides that badge. The grade
+  students get no grade position, and the report card hides that badge. The grade
   is never guessed from the class name.
-- **School:** every pupil with a result in the exam.
+- **School:** every student with a result in the exam.
 
 Grade and school positions span classes, so processing one class re-ranks the
 other classes' unpublished rows too. Published rows count toward the totals but
@@ -219,7 +219,7 @@ Symmetrical route sets:
 | | Term | Annual |
 |---|---|---|
 | List | `GET /api/term-results` | `GET /api/annual-results` |
-| One pupil | `GET /api/term-results/student/:studentId` | `GET /api/annual-results/student/:studentId` |
+| One student | `GET /api/term-results/student/:studentId` | `GET /api/annual-results/student/:studentId` |
 | Compute | `POST /api/term-results/compute` | `POST /api/annual-results/compute` |
 | Publish | `POST /api/term-results/publish` | `POST /api/annual-results/publish` |
 | Report card | `GET /api/term-results/:studentId/report-card` | `GET /api/annual-results/:studentId/report-card` |
@@ -271,14 +271,14 @@ PUT    /api/promotion/progression              set it
 POST   /api/promotion/runs                     start a run (produces decisions)
 GET    /api/promotion/runs
 GET    /api/promotion/runs/:runId
-PATCH  /api/promotion/runs/:runId/decisions/:studentId   override one pupil
+PATCH  /api/promotion/runs/:runId/decisions/:studentId   override one student
 POST   /api/promotion/runs/:runId/commit       apply it
 POST   /api/promotion/runs/:runId/reverse      undo it
 DELETE /api/promotion/runs/:runId              discard an uncommitted run
 GET    /api/promotion/students/:studentId/history
 ```
 
-A run is a **proposal**. It computes a `PromotionDecision` per pupil against
+A run is a **proposal**. It computes a `PromotionDecision` per student against
 `promotionThreshold` (and `promotionExams`, and `maxAbsences` where set), an admin
 reviews and may override individual decisions, and only `commit` changes anything.
 `reverse` exists because an end-of-year mistake applied to a whole school is not

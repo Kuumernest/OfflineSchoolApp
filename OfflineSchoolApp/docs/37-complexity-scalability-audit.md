@@ -2,7 +2,7 @@
 
 How the current implementation grows with the school: time, memory,
 database work and the shape of the queries, read from the code and measured
-on synthetic schools of 100 to 5,000 pupils. Fixes were made only where the
+on synthetic schools of 100 to 5,000 students. Fixes were made only where the
 code did more work than the answer required and the answer could be kept
 exactly; everything else is classified and left.
 
@@ -10,7 +10,7 @@ exactly; everything else is classified and left.
 
 Academic results (mark reads and writes, result processing, term and annual
 computation, rankings, statistics, report cards, lists, exports), the
-intelligence pipeline (per-pupil readings, class intelligence, the
+intelligence pipeline (per-student readings, class intelligence, the
 school-wide analysis behind review cases, calibration and preflight, the
 advanced-intelligence context), both synchronisation architectures (the
 phone's `/sync/pull`, the desk's `/sync/changes`), finance, attendance,
@@ -36,7 +36,7 @@ strengths 1.2.0, the others 1.0.0).
 
 ## 4. Complexity map
 
-S pupils, M subjects per pupil, A published assessments per pupil (all
+S students, M subjects per student, A published assessments per student (all
 years), C classes, E exams in the school, T terms, V interventions, H
 homework per class, R result rows. Query counts are per request.
 
@@ -46,17 +46,17 @@ homework per class, R result rows. Query counts are per request.
 | Bulk mark write, one pair | O(S_c·B) | O(S_c) | 9–13 const | class |
 | Result processing, one exam | O(S·M + S log S) | O(S·M) | 9 const | school |
 | Term compute, whole school | O(S·M·E_t) | O(S_c·M) per class | 4 + 6C, sequential | classes |
-| Annual compute, whole school | **was** 1 + 4C + 4–6 per pupil; **now** 4 + 6C | O(S_c) | see §5 | classes |
+| Annual compute, whole school | **was** 1 + 4C + 4–6 per student; **now** 4 + 6C | O(S_c) | see §5 | classes |
 | Positions (term, annual) | **was** O(S_c²) per class; **now** O(S_c log S_c) | O(S_c) | 2 | class |
 | Exam result list, page | O(R log R) sort in memory when no class is named | O(page) | 2–5 | exam |
 | Rankings, page | **was** whole table read then sliced; **now** limit in the query | O(page) | 3–5 | exam |
 | Statistics | O(R·M) | O(R·M) | 1–3 | exam |
-| Sequence report card, one pupil | **was** O(S_e·M) cohort read; **now** O(S_c·M) | **was** 67 MB at 2,500 | 13–17 | class |
-| Term / annual report card, one pupil | O(S_sch·M·E) — the whole school's marks for the period | 143 MB at 2,500 | 15–18 | school (§8) |
+| Sequence report card, one student | **was** O(S_e·M) cohort read; **now** O(S_c·M) | **was** 67 MB at 2,500 | 13–17 | class |
+| Term / annual report card, one student | O(S_sch·M·E) — the whole school's marks for the period | 143 MB at 2,500 | 15–18 | school (§8) |
 | Class print (client loop) | S_c × one card | — | S_c × 15 | class × above |
-| Term / annual list, page | **was** whole-school staleness aggregation per page; **now** the page's pupils | O(page) | 5–6 | page |
+| Term / annual list, page | **was** whole-school staleness aggregation per page; **now** the page's students | O(page) | 5–6 | page |
 | Class intelligence | O(S_c·A·M) | O(S_c·A·M) | 9–12 const | class |
-| Pupil summary / strengths / guidance | O(A·M + H·S_c) | O(A·M + H·S_c) | 7–61 const in S | pupil's history |
+| Student summary / strengths / guidance | O(A·M + H·S_c) | O(A·M + H·S_c) | 7–61 const in S | student's history |
 | Review cases, whole school, miss | 44 × O(S·A·M) | O(S) profiles × 2 live | 9–14 const | school, CPU-bound |
 | Review cases, hit | O(S·A·M) serialise + hash | 3 copies of the cohort | 9–14 | school |
 | Preflight | review package + a second cohort load + 3 consistency checks | 2 × cohort | ~62–71 | school |
@@ -69,10 +69,10 @@ homework per class, R result rows. Query counts are per request.
 
 | Site | Verdict | Action |
 |---|---|---|
-| `annualGrading.computeClassAnnualAverages`: structure, grading config, term results and promotion exams read per pupil; one upsert per pupil (10,254 queries for 2,500 pupils) | genuine | **fixed**: one context per class, one read of the class's term results grouped by pupil, one read of promotion results, one `bulkWrite`; rows identical (checked pupil for pupil) |
-| `GET /exams/:id/submissions` and `/submissions/submissions`: `countDocuments` per ExamSubject (1,500 counts at 5,000 pupils; the web polls the first every 30 s) | genuine | **fixed**: one `$group` per request |
+| `annualGrading.computeClassAnnualAverages`: structure, grading config, term results and promotion exams read per student; one upsert per student (10,254 queries for 2,500 students) | genuine | **fixed**: one context per class, one read of the class's term results grouped by student, one read of promotion results, one `bulkWrite`; rows identical (checked student for student) |
+| `GET /exams/:id/submissions` and `/submissions/submissions`: `countDocuments` per ExamSubject (1,500 counts at 5,000 students; the web polls the first every 30 s) | genuine | **fixed**: one `$group` per request |
 | `exploration.history`: `ExplorationActivity.findOne` per non-catalog row | genuine, small (custom activities only) | documented |
-| `intelligence-summary`: full strength/development stack rebuilt per intervention and per active plan (V + P_a + K times) | genuine, bounded by one pupil's interventions; 55 queries, 100–140 ms | documented (docs/32 left it; unchanged) |
+| `intelligence-summary`: full strength/development stack rebuilt per intervention and per active plan (V + P_a + K times) | genuine, bounded by one student's interventions; 55 queries, 100–140 ms | documented (docs/32 left it; unchanged) |
 | `sendReminders`, `notifyAbsences`: `School.findById` without projection + `Student.findOne` per family | genuine, office batch / per register | documented |
 | portal guidance: `outcomeFor` per intervention rebuilds the child's history | genuine, per child | documented |
 | `taughtStudentsOnly`: the teacher's assignments read once per scoped collection per feed page (6×) | redundant | **fixed**: memoised on the request |
@@ -91,7 +91,7 @@ filters `{schoolId, updatedAt > at | (updatedAt = at, _id > id)}` and sorts
 every page and on every idle poll — N documents examined to return none. The
 phone's `/sync/pull` (`updatedAt >= since`) had the same shape.
 
-Measured: `StudentScore` feed page at 2,500 pupils, 150,000 documents
+Measured: `StudentScore` feed page at 2,500 students, 150,000 documents
 examined for 150,000 returned (the first page of a full sync), 2.5 s; the
 idle page examined every row to return zero (§13). **Added**
 `{schoolId: 1, updatedAt: 1, _id: 1}` on the twenty-five collections the feed
@@ -110,9 +110,9 @@ indexes at boot. The feed index, like every index in the models, reaches a
 production database only through `syncIndexes()` or a deployment step.
 **Decision required** (§15).
 
-Other plans, from `explain("executionStats")` at 2,500 pupils: published
+Other plans, from `explain("executionStats")` at 2,500 students: published
 history for the school 10,000/10,000 (IXSCAN, 85 ms; the whole-school
-analysis needs them all); one pupil's history 5 examined for 4 returned; the
+analysis needs them all); one student's history 5 examined for 4 returned; the
 exam list sorted by class position 2,500/2,500 (the sort is in memory when no
 class is named — an `{examId, classPosition}` index would serve the
 administrator's whole-exam list; not added: 333 ms at 2,500, once per page
@@ -127,18 +127,18 @@ Both bounded and cheap at the sizes tested.
 
 ## 7. Intelligence scaling
 
-Per-pupil routes are constant in S and linear in the pupil's own history:
+Per-student routes are constant in S and linear in the student's own history:
 guidance 7 queries, strengths 16, the summary 55, all 30–140 ms from 100 to
-5,000 pupils. Class intelligence is one class's history in 12 queries, 90–150
+5,000 students. Class intelligence is one class's history in 12 queries, 90–150
 ms at every size. None of them touches the school.
 
 The school-wide analysis is the cost centre. Its input is every published
-result of every pupil in scope with the subject breakdown, plus every exam
+result of every student in scope with the subject breakdown, plus every exam
 in the school, and the analysis runs the engine 44 times over it (the
 baseline and a sensitivity sweep of eleven thresholds × four deltas). Both
 are by design and neither is changed here.
 
-| Pupils | Cold (miss), before → after | Heap during the miss, before → after | Warm (hit) | Heap during a hit |
+| Students | Cold (miss), before → after | Heap during the miss, before → after | Warm (hit) | Heap during a hit |
 |---|---|---|---|---|
 | 1,200 | 16.6 s → 15.1 s | +514 → +184 MB | 0.9–1.0 s | +73 MB |
 | 2,500 | 28.1 s → 26.3 s | +367 → +356 MB | 1.8–2.0 s | +109 MB |
@@ -153,17 +153,17 @@ not free: the cohort is loaded, copied into the cohort document, serialised
 (`JSON.stringify`) and hashed on every call, which is what the 217 MB and
 3.7 s at 5,000 are. The memo keeps only the engine's output.
 
-Two things changed. The memoised report carried every pupil's full profile,
+Two things changed. The memoised report carried every student's full profile,
 which nothing reads after the analysis (the route voids the report, the
 calibration summary and the pilot read its reports and sensitivity table):
-at 5,000 pupils that was hundreds of megabytes per entry, up to six entries.
+at 5,000 students that was hundreds of megabytes per entry, up to six entries.
 The profiles are now dropped before the entry is kept; every output is
 unchanged. Preflight's second full cohort load and its five reads of the
 school's exams are documented, not changed (it is the head's pilot-time
 operation).
 
 **Remaining, documented (§15):** the per-call serialise-and-hash on a hit; a
-cold miss at 5,000 pupils needs more than a gigabyte of heap and blocks the
+cold miss at 5,000 students needs more than a gigabyte of heap and blocks the
 event loop for a minute, so two concurrent misses on a default Node heap are
 a crash risk; the sweep's 43 engine passes are the semantics of calibration.
 
@@ -175,12 +175,12 @@ queries per class, sequential, one `bulkWrite` per class. Annual compute was
 the N+1 of §5 and is now the same shape as term compute.
 
 Report cards: a **sequence** card read every score of the exam across every
-class to rank one pupil per subject. The ranking groups by `examSubjectId`
-(the pupil's own paper) and looks the pupil up in that group only, so the
-rows that can move the pupil's place are those sharing one of their keys;
+class to rank one student per subject. The ranking groups by `examSubjectId`
+(the student's own paper) and looks the student up in that group only, so the
+rows that can move the student's place are those sharing one of their keys;
 the read now carries those keys. Positions are unchanged (checked:
 every subject placed, out of the class's size). A **term** or **annual** card
-reads every mark of every pupil in the school for the period, because its
+reads every mark of every student in the school for the period, because its
 per-subject position is keyed by `subjectId` and is therefore school-wide;
 the code's comment says per class. Whether a term card's subject position is
 the class's or the school's is a product question, so this read is left as it
@@ -205,18 +205,18 @@ rows × collections, built in one response (1.3–1.8 MB measured for a
 teacher's first page).
 
 **Phone (`/sync/pull`).** Six collections, no paging: a first sync carries
-the whole school in one response (1.6 MB at 2,500 pupils for an
+the whole school in one response (1.6 MB at 2,500 students for an
 administrator). Soft deletes are filtered out and `deletedItems` is always
 empty, so a deletion never reaches the phone except through the whole-list
 pulls. The phone also pulls the last 30 days of the **whole school's**
 attendance on every sync, unpaged and not narrowed to the teacher's classes;
-at 2,000 pupils that is of the order of 250,000 rows per device per sync.
+at 2,000 students that is of the order of 250,000 rows per device per sync.
 These are contract and design questions, not local fixes (§15).
 
 ## 11. Clients
 
 Web: lists are paginated or class-scoped except the exam detail's results
-tab (every pupil of the exam), the whole-school review queue, the watch list,
+tab (every student of the exam), the whole-school review queue, the watch list,
 fees outstanding and arrears, and a promotion run's decisions, all drawn with
 a plain map; fine to about a thousand rows, at risk at 5,000. Term and annual
 pages left `page` out of their query key, so Next never fetched — fixed. The
@@ -226,7 +226,7 @@ loads and sorts the whole roster and ignores the search term (documented).
 Mobile: five SQLite indexes were never created because their names collided
 with the core schema's (`idx_scores_exam`, `idx_scores_student`,
 `idx_results_exam`, `idx_results_student`, `idx_exams_school`,
-`idx_ta_synced`, `idx_students_class`) — the mark sheet, the per-pupil
+`idx_ta_synced`, `idx_students_class`) — the mark sheet, the per-student
 reads and the class roster scanned their tables. Renamed; the indexes now
 exist. The teacher's results screen loads an unlimited history, starts every
 group expanded and computes analytics in render; the administrator's
@@ -258,7 +258,7 @@ request-scoped reuse would halve it (documented).
 
 ## 13. Synthetic benchmark
 
-Synthetic school: 40 pupils a class, 12 subjects, 4 published sequences in
+Synthetic school: 40 students a class, 12 subjects, 4 published sequences in
 two terms, one further sequence marked and unprocessed; fresh in-memory
 MongoDB per size, the real routers, five measured calls per path after one
 warm-up (the cold review opts out), peak heap sampled every 5 ms,
@@ -305,10 +305,10 @@ Query plans at 5,000 (after):
 | Query | stage | ms | examined | returned |
 |---|---|---:|---:|---:|
 | ResultSummary published history (school) | IXSCAN | 86 | 20000 | 20000 |
-| ResultSummary one pupil | IXSCAN | 0 | 5 | 4 |
+| ResultSummary one student | IXSCAN | 0 | 5 | 4 |
 | ResultSummary exam list sorted | IXSCAN | 331 | 5000 | 5000 |
 | StudentScore exam sheet (class) | IXSCAN | 7 | 480 | 480 |
-| StudentScore one pupil one exam | IXSCAN | 1 | 12 | 12 |
+| StudentScore one student one exam | IXSCAN | 1 | 12 | 12 |
 | StudentScore feed page (updatedAt keyset) | IXSCAN | 1210 | 300000 | 300000 |
 | ResultSummary feed page published | IXSCAN | 89 | 25000 | 20000 |
 | StudentScore feed page, idle cursor | IXSCAN | 2 | 0 | 0 |
@@ -406,7 +406,7 @@ The sequence-card cohort read, annual compute, submissions counts and staleness 
 
 ## 15. Remaining risks and decisions
 
-- **P1** A cold school-wide review at 5,000 pupils: 60 s on the event loop,
+- **P1** A cold school-wide review at 5,000 students: 60 s on the event loop,
   +1.1 GB heap. Mitigations that keep the semantics: serve the analysis from
   a worker or a job so it does not block; de-duplicate in-flight misses;
   start the process with a heap of 2 GB or more for schools above ~2,500.
@@ -421,7 +421,7 @@ The sequence-card cohort read, annual compute, submissions counts and staleness 
   make a hit a few milliseconds. Design change; not made here. *Since made
   on `cold-intelligence-analysis` (docs/38 §4): the fingerprint is that
   projection, and a hit reads a stored compressed report — 0.21 s and
-  +50 MB at 5,000 pupils on the machine docs/38 §8 measured.*
+  +50 MB at 5,000 students on the machine docs/38 §8 measured.*
 - **P1 (decision)** Term and annual report cards read the whole school's
   marks for the period; a class print multiplies that by the class. Per-class
   subject positions would make the read O(S_c); school-wide positions need a
@@ -442,37 +442,37 @@ The sequence-card cohort read, annual compute, submissions counts and staleness 
   list, fees outstanding, promotion decisions) at several thousand rows.
 - **P3** `/api/results/:examId` whole-exam list sorts in memory
   (`{examId, classPosition}` would serve it); unbounded `limit` on list
-  routes; the per-intervention rebuilds in the pupil summary; the
+  routes; the per-intervention rebuilds in the student summary; the
   notification senders' per-family reads; `Math.max(...arr)` on large arrays.
 
 ## 16. Tested boundary
 
-Synthetic schools up to **5,000 pupils, 125 classes, 12 subjects, 4
+Synthetic schools up to **5,000 students, 125 classes, 12 subjects, 4
 published sequences** (300,000 marks, 20,000 result summaries) on one
 developer machine, in-memory MongoDB. Larger sizes were not run.
 
-- Every per-pupil and per-class path stays flat from 100 to 5,000 pupils:
-  class intelligence 70–120 ms, pupil summary ≤ 140 ms, strengths and
-  guidance ≤ 80 ms, mark sheet ≤ 100 ms, one pupil's result ≤ 50 ms, a
+- Every per-student and per-class path stays flat from 100 to 5,000 students:
+  class intelligence 70–120 ms, student summary ≤ 140 ms, strengths and
+  guidance ≤ 80 ms, mark sheet ≤ 100 ms, one student's result ≤ 50 ms, a
   sequence report card 356 ms p50 at 5,000 (was 1.2 s), rankings 61 ms (was
   1.0 s), the term list 41 ms (was 2.3 s), a feed page 180–220 ms (was
   2.5–6 s), a delta pull 20 ms (was 213 ms).
 - Linear in the school, as expected and acceptable as office batches:
   result processing 15 s at 5,000 (+405 MB), term compute 7.7 s (was 18 s),
   annual compute 7.3 s (was 42.6 s), statistics 1.1 s.
-- **At 2,500 pupils** the whole-school review costs 26 s cold on the event
+- **At 2,500 students** the whole-school review costs 26 s cold on the event
   loop and +340 MB, 2 s and +109 MB warm; preflight 6 s. Workable for a
   head's occasional use on a 1 GB heap; two concurrent cold misses are not.
-- **At 5,000 pupils** the cold school-wide review is the first observed
+- **At 5,000 students** the cold school-wide review is the first observed
   bottleneck: 47 s blocking and +700 MB; the term and annual report card
-  (one pupil) reads the school's marks for the period, 1.9 s and +275 MB;
+  (one student) reads the school's marks for the period, 1.9 s and +275 MB;
   statistics and the whole-exam list sort grow with the exam. Beyond this
   size the cold review needs a heap above the default and must not run on
   the request thread.
 - Not verified: real hardware and a remote database (latency multiplies the
   sequential per-class batches), concurrent users beyond the four of
   docs/32, attendance volumes (not seeded here), multi-year histories
-  (A grows the per-pupil paths linearly), and whether production carries
+  (A grows the per-student paths linearly), and whether production carries
   the declared indexes at all.
 
 ## 17. Classification
@@ -483,7 +483,7 @@ Commit: `0f9f9f3`, recorded by the follow-up commit that completes this line.
 | Level | Items |
 |---|---|
 | P0 | none observed |
-| P1 | cold school-wide review memory and event-loop time at ≥ 2,500 pupils (infrastructure); term/annual card school-wide read (decision); production index provisioning (decision); the feed without its index (**fixed**) |
+| P1 | cold school-wide review memory and event-loop time at ≥ 2,500 students (infrastructure); term/annual card school-wide read (decision); production index provisioning (decision); the feed without its index (**fixed**) |
 | P2 | memo key cost on a hit; phone attendance pull; pull deletions; preflight double load; desktop store scans; web unpaginated school lists; annual compute N+1 (**fixed**); submission counts N+1 (**fixed**); mobile index collisions (**fixed**); taught-scope 6× (**fixed**) |
 | P3 | quadratic positions (**fixed**); staleness aggregation per page (**fixed**); report-card cohort read (**fixed**); rankings slice after read (**fixed**); attendance class report quadratic (**fixed**); teacher scope unscoped subject read (**fixed**); web result pages' query key (**fixed**); in-memory sort of the whole-exam list; unbounded limits |
 | Informational | everything linear and bounded in §4; the sensitivity sweep's 44 runs are the semantics of calibration |
@@ -522,29 +522,29 @@ Mobile: `src/services/examCache.service.js`, `src/services/attendance.service.js
 ## 20. Conclusion
 
 **A. Fixed before this audit** (verified): the school-wide analysis memo
-and single engine-input build; the teacher class queue; the per-pupil
+and single engine-input build; the teacher class queue; the per-student
 intelligence latencies; indexed plans for the sixteen hot queries.
 
 **B. Found and fixed here**, every output unchanged and each covered by
 `check-complexity.js`: the change feed's missing index (every page and
 every idle poll walked the school; now an index seek); annual compute's
-per-pupil N+1 (20,503 → 1,003 queries, 42.6 s → 7.3 s at 5,000); the two
+per-student N+1 (20,503 → 1,003 queries, 42.6 s → 7.3 s at 5,000); the two
 quadratic position loops; the per-subject count N+1 on both submission
 views; rankings reading the whole table to slice a page (1.0 s → 61 ms);
 the staleness aggregation over the whole school per page (2.3 s → 41 ms);
-the sequence report card reading the whole exam to rank one pupil (1.2 s →
+the sequence report card reading the whole exam to rank one student (1.2 s →
 356 ms, 122 → 22 MB); the taught-scope read six times per feed page; the
 teacher scope's cross-tenant subject scan; the class attendance report's
-quadratic loop; the memo holding every pupil's profile; the phone's five
+quadratic loop; the memo holding every student's profile; the phone's five
 never-created indexes; the web result pages' broken pagination key.
 
-**C. Acceptable as it stands**: everything per pupil or per class, which is
+**C. Acceptable as it stands**: everything per student or per class, which is
 flat to 5,000; the office batches (processing, term and annual compute,
 statistics), which are linear; finance, which is already aggregated; the
 mobile outbox and the desktop merge, which are sequential by design.
 
 **D. Remaining risks**: the cold school-wide review's event-loop time and
-heap at and above 2,500 pupils; the per-hit cost of the memo's key; the
+heap at and above 2,500 students; the per-hit cost of the memo's key; the
 term and annual card's school-wide read; the phone's school-wide attendance
 pull and deletion blindness; the desktop store's JSON scans; web
 whole-school lists without pagination.
@@ -556,6 +556,6 @@ request thread; whether the phone's attendance pull becomes class-scoped
 and paged.
 
 The system is not "fully scalable". It is linear or flat on every path
-measured up to 5,000 pupils, with one CPU- and memory-bound operation whose
+measured up to 5,000 students, with one CPU- and memory-bound operation whose
 cost is the semantics of calibration and whose placement is an
 infrastructure decision.

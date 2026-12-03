@@ -48,12 +48,12 @@ as relative, not absolute.
 |---|---|---|---|---|
 | The roster query the endpoint really makes (no sort, no limit) | 1 363 | 1 363 | 1 363 | 43 ms |
 | One class's roster | 75 | 75 | 75 | 7 ms |
-| A pupil by enrolment number | 1 | 1 | 1 | 7 ms |
+| A student by enrolment number | 1 | 1 | 1 | 7 ms |
 | One exam's scores for a class | 600 | 800 | 800 | 28 ms |
-| One pupil's scores across an exam | 8 | 8 | 8 | 8 ms |
+| One student's scores across an exam | 8 | 8 | 8 | 8 ms |
 | A term's results for a class, in rank order | 75 | 75 | 75 | 16 ms |
 | One class on one day (register) | 75 | 75 | 75 | 7 ms |
-| One pupil's term of attendance | 5 | 5 | 5 | 5 ms |
+| One student's term of attendance | 5 | 5 | 5 | 5 ms |
 | A family's payment history | 1 | 1 | 1 | 8 ms |
 | The day's takings | 100 | 100 | 100 | 8 ms |
 | A page of the change feed | 500 | 1 500 | 1 500 | 78 ms |
@@ -117,11 +117,11 @@ memory. The whole filtered set is fetched on every roster request.
 
 | | |
 |---|---|
-| Measured at ~1 363 pupils in one school | 77 ms median, 114 ms worst, against a 400 ms budget |
+| Measured at ~1 363 students in one school | 77 ms median, 114 ms worst, against a 400 ms budget |
 | Growth | fetch time and sort time both grow **linearly** |
-| Approximate ceiling before the budget is at risk | around 5 000–7 000 pupils per school — **extrapolated, NOT MEASURED** |
+| Approximate ceiling before the budget is at risk | around 5 000–7 000 students per school — **extrapolated, NOT MEASURED** |
 
-A single school with more pupils than that would need either a collated index
+A single school with more students than that would need either a collated index
 per filter shape, or accepting code-point ordering, or a different pagination
 strategy. None of those is needed at the sizes this system targets.
 

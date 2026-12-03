@@ -11,7 +11,7 @@ indexes.
 | Model | Purpose |
 |---|---|
 | `User` | Staff, admins, teachers, students-as-users. Role enum = the five roles in `config/roles.js`. Passwords bcrypt-hashed; temp-password flag drives the 15-minute token rule. |
-| `Student` | The pupil record: identity, class, status (pending / approved / suspended), photo, enrollment number. Merged with `StudentApplication` in the admissions queue. |
+| `Student` | The student record: identity, class, status (pending / approved / suspended), photo, enrollment number. Merged with `StudentApplication` in the admissions queue. |
 | `StudentApplication` | Public applications before conversion to a `Student`. |
 | `Enrollment` | Student ↔ class/year link (with a uniqueness index — see `check-enrollment-index.js`). |
 | `GuardianAccess` | Parent/guardian portal credential row. Not a `User`; authenticates the `/api/portal/*` surface. |

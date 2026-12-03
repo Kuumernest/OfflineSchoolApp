@@ -383,7 +383,7 @@ then re-publish and re-lock.
 since moved — that is the list to work from.
 
 **Order matters.** Recomputing changes `classPosition`, `schoolPosition` and
-`gradePosition` for **every pupil in the class**, not only the one whose mark
+`gradePosition` for **every student in the class**, not only the one whose mark
 changed. Report cards already issued to other families become out of date.
 
 **Do not** reprocess a published exam without telling the school first. Families
@@ -424,7 +424,7 @@ up signed URLs for one full signature lifetime, then turn it on — which is the
 sequence `nginx.conf` describes.
 
 **Do not** serve `/uploads/` from nginx's disk to work around it. That
-reintroduces an ungated path to guardian correspondence and pupils' photographs.
+reintroduces an ungated path to guardian correspondence and students' photographs.
 
 ---
 
