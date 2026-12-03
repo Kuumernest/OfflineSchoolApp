@@ -851,70 +851,28 @@ export const getTeacherSubjectsForUpload = getTeacherSubjectsForContent;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // UPLOAD CONTENT  —  online: direct upload | offline: queue it
+//
+// One upload per picked class. POST /teacher/content takes ONE classId and
+// checks the teacher's assignment to that class and the subject
+// (backend/src/routes/teacher.routes.js:1816, storing classIds: [classId] at
+// :1896). This used to send the first of the picked classes only, so a note
+// meant for 5A and 5B reached 5A alone while the screen said "2 classes".
+// Each class is now sent on its own — the server checks each — and the
+// answer says, per class, whether it was uploaded, queued or refused.
+// Offline, or when the connection drops part-way, each class still to send
+// gets its own upload_queue row (its own Idempotency-Key), so the queue
+// behaves exactly as it did for a single class.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export const uploadContent = async ({
-  file,
-  title,
-  description  = "",
-  subjectId,
-  subjectName  = "",
-  classIds,
-  classNames   = [],
-  contentType,
-  teacherId,
-  url          = "",
-  onProgress,
-}) => {
-  const classId = Array.isArray(classIds)
-    ? (classIds[0] || "")
-    : (classIds    || "");
+/** True when the request never got an answer (offline, timeout). */
+const isNetworkFailure = (err) => !err?.response || err?.code === "ECONNABORTED";
 
-  const className = Array.isArray(classNames)
-    ? (classNames[0] || "")
-    : (classNames    || "");
+/** The server's reason, or the request's. */
+const failureMessage = (err) =>
+  err?.response?.data?.error || err?.response?.data?.message || err?.message || "Upload failed";
 
-  // ── Validate ───────────────────────────────────────────────────────────────
-  const errors = validateUploadFields({ title, subjectId, classId, contentType });
-  if (errors.length) {
-    throw new Error(`Validation failed: ${errors.join("; ")}`);
-  }
-
-  const type = contentType.toLowerCase();
-
-  // ── Check connectivity ─────────────────────────────────────────────────────
-  const net = await NetInfo.fetch();
-
-  if (!net.isConnected) {
-    // ── OFFLINE — queue the upload ───────────────────────────────────────────
-    console.log(`[uploadContent] offline — queuing "${title}"`);
-
-    const queued = await queueUpload({
-      title,
-      description,
-      subjectId,
-      subjectName,
-      classId,
-      className,
-      classIds:    Array.isArray(classIds) ? classIds : [classId],
-      classNames:  Array.isArray(classNames) ? classNames : [className],
-      contentType: type,
-      teacherId,
-      url,
-      file,
-    });
-
-    return {
-      success:  true,
-      queued:   true,
-      offline:  true,
-      message:  "Upload queued — will upload automatically when online.",
-      content:  queued,
-      data:     queued,
-    };
-  }
-
-  // ── ONLINE — upload now ────────────────────────────────────────────────────
+/** One POST /teacher/content for one class. Network errors propagate. */
+const sendContentForClass = async ({ file, title, description, subjectId, classId, type, url, onProgress }) => {
   if (file?.uri) {
     const formData = new FormData();
     formData.append("file", {
@@ -931,107 +889,155 @@ export const uploadContent = async ({
     if (file.size)     formData.append("fileSize", String(file.size));
     if (file.mimeType) formData.append("mimeType", file.mimeType);
 
-    try {
-      const response = await api.post("/teacher/content", formData, {
-        headers: { "Content-Type": "multipart/form-data" },
-        onUploadProgress: (evt) => {
-          if (onProgress && evt.total) {
-            onProgress(Math.round((evt.loaded * 100) / evt.total));
-          }
-        },
-        timeout: 180_000,
-      });
-
-      const data = response.data ?? {};
-      return {
-        success:  true,
-        queued:   false,
-        offline:  false,
-        content:  data.content ? normaliseContentItem(data.content) : null,
-        data:     data.data    ? normaliseContentItem(data.data)    : null,
-      };
-    } catch (err) {
-      const status  = err.response?.status;
-      const message = err.response?.data?.error
-        || err.response?.data?.message
-        || err.message
-        || "Upload failed";
-
-      // ── If network dropped mid-upload → queue it ─────────────────────────
-      if (!err.response || err.code === "ECONNABORTED") {
-        console.warn(`[uploadContent] network lost mid-upload — queuing "${title}"`);
-        const queued = await queueUpload({
-          title, description, subjectId, subjectName,
-          classId, className,
-          classIds:   Array.isArray(classIds) ? classIds : [classId],
-          classNames: Array.isArray(classNames) ? classNames : [className],
-          contentType: type, teacherId, url, file,
-        });
-        return {
-          success: true,
-          queued:  true,
-          offline: true,
-          message: "Network lost — upload queued and will retry when online.",
-          content: queued,
-          data:    queued,
-        };
-      }
-
-      console.error(`[uploadContent] multipart ${status ?? "NETWORK"} — ${message}`);
-      throw new Error(message);
-    }
+    const response = await api.post("/teacher/content", formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+      onUploadProgress: (evt) => {
+        if (onProgress && evt.total) onProgress(Math.round((evt.loaded * 100) / evt.total));
+      },
+      timeout: 180_000,
+    });
+    return response.data ?? {};
   }
 
-  // ── Link / metadata only ───────────────────────────────────────────────────
-  try {
-    const body = {
-      title:       title.trim(),
-      description: description.trim(),
-      type,
-      subjectId:   subjectId.trim(),
-      classId:     classId.trim(),
-      url:         url || file?.url || null,
-    };
+  // Link / metadata only
+  const response = await api.post("/teacher/content", {
+    title:       title.trim(),
+    description: description.trim(),
+    type,
+    subjectId:   subjectId.trim(),
+    classId:     classId.trim(),
+    url:         url || file?.url || null,
+  });
+  return response.data ?? {};
+};
 
-    const response = await api.post("/teacher/content", body);
-    const data     = response.data ?? {};
+/**
+ * @returns {Promise<{
+ *   success: boolean, queued: boolean, offline: boolean,
+ *   content: object|null, data: object|null,
+ *   results: Array<{ classId: string, className: string,
+ *                    status: "uploaded"|"queued"|"failed", error?: string }>
+ * }>}
+ * Throws when nothing was uploaded or queued (every class refused); the error
+ * carries `results` so the screen can say which class failed and why.
+ */
+export const uploadContent = async ({
+  file,
+  title,
+  description  = "",
+  subjectId,
+  subjectName  = "",
+  classIds,
+  classNames   = [],
+  contentType,
+  teacherId,
+  url          = "",
+  onProgress,
+}) => {
+  const ids   = (Array.isArray(classIds) ? classIds : [classIds])
+    .map((c) => String(c ?? "").trim());
+  const names = Array.isArray(classNames) ? classNames : [classNames];
+  // One entry per distinct class, in the order picked.
+  const classes = [];
+  ids.forEach((classId, i) => {
+    if (classId && !classes.some((c) => c.classId === classId)) {
+      classes.push({ classId, className: String(names[i] || "") });
+    }
+  });
+
+  // ── Validate ───────────────────────────────────────────────────────────────
+  const errors = validateUploadFields({ title, subjectId, classId: classes[0]?.classId || "", contentType });
+  if (errors.length) {
+    throw new Error(`Validation failed: ${errors.join("; ")}`);
+  }
+
+  const type = contentType.toLowerCase();
+
+  const queueFor = (cls, withFile) => queueUpload({
+    title, description, subjectId, subjectName,
+    classId:    cls.classId,
+    className:  cls.className,
+    classIds:   [cls.classId],
+    classNames: [cls.className],
+    contentType: type, teacherId, url,
+    file: withFile ? file : null,
+  });
+
+  const results = [];
+  let firstContent = null, firstData = null, firstQueued = null;
+
+  // ── Check connectivity ─────────────────────────────────────────────────────
+  const net = await NetInfo.fetch();
+
+  if (!net.isConnected) {
+    // ── OFFLINE — queue one upload per class ─────────────────────────────────
+    console.log(`[uploadContent] offline — queuing "${title}" for ${classes.length} class(es)`);
+    for (const cls of classes) {
+      const queued = await queueFor(cls, true);
+      firstQueued = firstQueued || queued;
+      results.push({ ...cls, status: "queued" });
+    }
     return {
       success:  true,
-      queued:   false,
-      offline:  false,
-      content:  data.content ? normaliseContentItem(data.content) : null,
-      data:     data.data    ? normaliseContentItem(data.data)    : null,
+      queued:   true,
+      offline:  true,
+      message:  "Upload queued — will upload automatically when online.",
+      content:  firstQueued,
+      data:     firstQueued,
+      results,
     };
-  } catch (err) {
-    const status  = err.response?.status;
-    const message = err.response?.data?.error
-      || err.response?.data?.message
-      || err.message
-      || "Upload failed";
-
-    // Queue on network failure
-    if (!err.response) {
-      console.warn(`[uploadContent] json upload failed — queuing "${title}"`);
-      const queued = await queueUpload({
-        title, description, subjectId, subjectName,
-        classId, className,
-        classIds:   Array.isArray(classIds) ? classIds : [classId],
-        classNames: Array.isArray(classNames) ? classNames : [className],
-        contentType: type, teacherId, url, file: null,
-      });
-      return {
-        success: true,
-        queued:  true,
-        offline: true,
-        message: "Upload queued — will upload automatically when online.",
-        content: queued,
-        data:    queued,
-      };
-    }
-
-    console.error(`[uploadContent] json ${status ?? "NETWORK"} — ${message}`);
-    throw new Error(message);
   }
+
+  // ── ONLINE — one upload per class ──────────────────────────────────────────
+  for (let i = 0; i < classes.length; i++) {
+    const cls = classes[i];
+    try {
+      const data = await sendContentForClass({
+        file, title, description, subjectId, classId: cls.classId, type, url,
+        onProgress: (pct) => onProgress?.(Math.round(((i * 100) + pct) / classes.length)),
+      });
+      firstContent = firstContent || (data.content ? normaliseContentItem(data.content) : null);
+      firstData    = firstData    || (data.data    ? normaliseContentItem(data.data)    : null);
+      results.push({ ...cls, status: "uploaded" });
+      onProgress?.(Math.round(((i + 1) * 100) / classes.length));
+    } catch (err) {
+      if (isNetworkFailure(err)) {
+        // The connection went: this class and every one after it are queued
+        // (a link-only upload queues without a file, as before).
+        console.warn(`[uploadContent] network lost — queuing "${title}" for ${classes.length - i} class(es)`);
+        for (const rest of classes.slice(i)) {
+          const queued = await queueFor(rest, !!file?.uri);
+          firstQueued = firstQueued || queued;
+          results.push({ ...rest, status: "queued" });
+        }
+        break;
+      }
+      // A refusal for this class (not assigned, bad file…): reported, and the
+      // other classes still go.
+      const message = failureMessage(err);
+      console.error(`[uploadContent] ${err.response?.status} for class ${cls.classId} — ${message}`);
+      results.push({ ...cls, status: "failed", error: message });
+    }
+  }
+
+  const uploaded = results.filter((r) => r.status === "uploaded").length;
+  const queued   = results.filter((r) => r.status === "queued").length;
+
+  if (!uploaded && !queued) {
+    const err = new Error(results[0]?.error || "Upload failed");
+    err.results = results;
+    throw err;
+  }
+
+  return {
+    success:  true,
+    queued:   queued > 0,
+    offline:  queued > 0,
+    ...(queued > 0 ? { message: "Network lost — upload queued and will retry when online." } : {}),
+    content:  firstContent || firstQueued,
+    data:     firstData    || firstQueued,
+    results,
+  };
 };
 
 // ─────────────────────────────────────────────────────────────────────────────

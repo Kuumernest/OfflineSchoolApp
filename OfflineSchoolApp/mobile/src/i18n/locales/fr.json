@@ -9409,6 +9409,12 @@
     "exportResultsTitle": "Exporter les résultats (CSV)",
     "exportResultsSub": "Les résultats de chaque élève, en fichier tableur à partager",
     "exportResultsBusy": "Préparation du fichier…",
-    "exportResultsFailed": "Impossible d’exporter les résultats"
+    "exportResultsFailed": "Impossible d’exporter les résultats",
+    "uploadClassUploaded": "Envoyé",
+    "uploadClassQueued": "En attente, l’envoi se fera dès que le téléphone sera en ligne",
+    "uploadClassFailed": "Non envoyé : %{reason}",
+    "uploadPartialTitle": "Toutes les classes ne l’ont pas reçu",
+    "uploadPartialBody": "Envoyé à %{done} classe(s) sur %{total}. Les autres ont été refusées ; la raison est indiquée sous chaque classe.",
+    "uploadRetryFailed": "Réessayer pour les classes en échec"
   }
 }

@@ -9409,6 +9409,12 @@
     "exportResultsTitle": "Export results (CSV)",
     "exportResultsSub": "Every student's result, as a spreadsheet file to share",
     "exportResultsBusy": "Preparing the file…",
-    "exportResultsFailed": "Could not export the results"
+    "exportResultsFailed": "Could not export the results",
+    "uploadClassUploaded": "Uploaded",
+    "uploadClassQueued": "Queued, it will upload when the phone is online",
+    "uploadClassFailed": "Not uploaded: %{reason}",
+    "uploadPartialTitle": "Not every class got it",
+    "uploadPartialBody": "Uploaded to %{done} of %{total} classes. The others were refused; the reason is shown under each class.",
+    "uploadRetryFailed": "Try again for the classes that failed"
   }
 }
