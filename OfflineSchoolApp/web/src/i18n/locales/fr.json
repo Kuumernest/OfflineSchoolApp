@@ -6229,5 +6229,20 @@
     "message": "Décrivez le problème",
     "messageOptional": "Précisions (facultatif)",
     "send": "Envoyer la réclamation"
+  },
+  "receiptW": {
+    "title": "Reçu",
+    "provisionalTitle": "Reçu provisoire",
+    "provisionalHint": "Ce paiement n'a pas encore atteint le serveur de l'école. Le reçu porte la mention PROVISOIRE ; le reçu officiel sera disponible après la synchronisation de cet ordinateur.",
+    "provisionalRef": "Réf. provisoire {{ref}}",
+    "print": "Imprimer ou enregistrer en PDF",
+    "pdfHint": "Pour garder un PDF, choisissez « Enregistrer au format PDF » comme imprimante dans la fenêtre d'impression.",
+    "share": "Partager",
+    "download": "Télécharger",
+    "close": "Fermer",
+    "loadFailed": "Le reçu n'a pas pu être chargé.",
+    "printFailed": "La fenêtre d'impression n'a pas pu s'ouvrir. Réessayez.",
+    "file": "recu",
+    "provisionalFile": "recu-provisoire"
   }
 }

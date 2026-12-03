@@ -6229,5 +6229,20 @@
     "message": "Describe the problem",
     "messageOptional": "Details (optional)",
     "send": "Send query"
+  },
+  "receiptW": {
+    "title": "Receipt",
+    "provisionalTitle": "Provisional receipt",
+    "provisionalHint": "This payment has not reached the school's server yet. The receipt is marked PROVISIONAL; the official receipt is available once this computer syncs.",
+    "provisionalRef": "Provisional ref. {{ref}}",
+    "print": "Print or save as PDF",
+    "pdfHint": "To keep a PDF, choose \"Save as PDF\" as the printer in the print dialog.",
+    "share": "Share",
+    "download": "Download",
+    "close": "Close",
+    "loadFailed": "The receipt could not be loaded.",
+    "printFailed": "The print dialog could not be opened. Try again.",
+    "file": "receipt",
+    "provisionalFile": "provisional-receipt"
   }
 }

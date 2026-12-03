@@ -353,3 +353,15 @@ export async function fetchUnconfirmedPaymentIds(): Promise<string[]> {
     .filter((e) => e.collection === "feePayment" && String(e.method).toUpperCase() === "POST" && e.doc_id)
     .map((e) => String(e.doc_id));
 }
+
+/**
+ * The reference a provisional receipt carries, from the payment id: P-1A2B3C4D.
+ * The phone shows it on an unconfirmed row (mobile/app/admin/fees/
+ * [studentId].js:411-415) and the provisional paper prints it. A copy of
+ * shared/receipts.js:166 provisionalReference — that module is CommonJS, which
+ * the console cannot import — with the same rule.
+ */
+export const provisionalReference = (id: unknown): string | null => {
+  const hex = String(id ?? "").replace(/[^0-9a-fA-F]/g, "").slice(0, 8).toUpperCase();
+  return hex.length === 8 ? `P-${hex}` : null;
+};
