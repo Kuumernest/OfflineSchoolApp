@@ -8137,6 +8137,12 @@
       "one": "%{count} teaching period still empty",
       "other": "%{count} teaching periods still empty"
     },
-    "gapsMore": "+%{count} more"
+    "gapsMore": "+%{count} more",
+    "printTitle": "Print this timetable",
+    "printBody": "Send it to a printer, or share it as a PDF.",
+    "sharePdf": "Share PDF",
+    "pdfSaved": "PDF saved",
+    "savedTo": "Saved to %{uri}",
+    "printFailed": "The timetable could not be prepared for printing."
   }
 }

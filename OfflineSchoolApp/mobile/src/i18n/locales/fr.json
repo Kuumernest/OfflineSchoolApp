@@ -8137,6 +8137,12 @@
       "one": "%{count} créneau de cours encore vide",
       "other": "%{count} créneaux de cours encore vides"
     },
-    "gapsMore": "+%{count} de plus"
+    "gapsMore": "+%{count} de plus",
+    "printTitle": "Imprimer cet emploi du temps",
+    "printBody": "Envoyez-le à une imprimante ou partagez-le en PDF.",
+    "sharePdf": "Partager le PDF",
+    "pdfSaved": "PDF enregistré",
+    "savedTo": "Enregistré dans %{uri}",
+    "printFailed": "Impossible de préparer l'emploi du temps pour l'impression."
   }
 }
