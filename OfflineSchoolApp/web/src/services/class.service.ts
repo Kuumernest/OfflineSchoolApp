@@ -260,12 +260,19 @@ export async function deleteClass(
   };
 }
 
-export async function toggleClassActive(
-  classId: EntityId,
+/**
+ * Turn a class on or off. Sent as the state it should end in, through
+ * PUT /admin/classes/:id, which takes isActive (admin.routes.js) and which the
+ * desktop answers offline (writes/structure.js). This called
+ * PATCH /admin/classes/:id/toggle-active, a route the server has never had.
+ * The phone sends the same request (mobile class.service.js), so a class
+ * turned off there can be turned back on here.
+ */
+export async function setClassActive(
+  classId:  EntityId,
+  isActive: boolean,
 ): Promise<Class> {
-  const { data } = await api.patch(
-    `/admin/classes/${classId}/toggle-active`
-  );
+  const { data } = await api.put(`/admin/classes/${classId}`, { isActive });
   return normaliseClass(unwrapSingle<RawClass>(data, "class"));
 }
 

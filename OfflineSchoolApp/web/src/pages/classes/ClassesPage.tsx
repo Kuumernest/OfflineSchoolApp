@@ -1,8 +1,8 @@
 import { useState, useMemo, useRef }                     from "react";
 import { useSearchParams }                               from "react-router-dom";
 import { useQuery, useMutation, useQueryClient }         from "@tanstack/react-query";
-import { School, Plus, Pencil, Trash2, BookOpen }        from "lucide-react";
-import { useForm }                                       from "react-hook-form";
+import { School, Plus, Pencil, Trash2, BookOpen, Power, RotateCcw } from "lucide-react";
+import { useForm, useWatch }                             from "react-hook-form";
 import { zodResolver }                                   from "@hookform/resolvers/zod";
 import { z }                                             from "zod";
 import { useUser }                                       from "@/store/auth.store";
@@ -11,6 +11,7 @@ import {
   createClass,
   updateClass,
   deleteClass,
+  setClassActive,
   fetchSubjects,
   createSubject,
   updateSubjectDetailed,
@@ -38,6 +39,7 @@ import { FormField, Input, SelectField }                 from "@/components/ui/F
 import { useToast }                                    from "@/components/ui/Toast";
 import { coefficientCascadeNotice }                    from "@/pages/subjects/coefficientCascade";
 import { useTranslation } from "react-i18next";
+import { getErrorMessage } from "@/lib/axios";
 
 // ─────────────────────────────────────────────────────────
 // SCHEMAS
@@ -184,9 +186,13 @@ export default function ClassesPage() {
   // QUERIES
   // ─────────────────────────────────────────────────────
 
+  // Inactive classes too, so one turned off (here or on a phone) can be
+  // seen and turned back on. Its own key under QK.classes: other screens
+  // cache the active-only list there, and invalidating QK.classes still
+  // refreshes this one.
   const classesQuery = useQuery({
-    queryKey:  QK.classes(schoolId),
-    queryFn:   () => fetchClasses(schoolId),
+    queryKey:  [...QK.classes(schoolId), "withInactive"],
+    queryFn:   () => fetchClasses(schoolId, true),
     enabled:   !!schoolId,
     staleTime: 30_000,
   });
@@ -213,9 +219,10 @@ export default function ClassesPage() {
 
   const q = search.toLowerCase();
 
-  const filteredClasses = classes.filter((c) =>
-    c.name.toLowerCase().includes(q)
-  );
+  // Active classes first; inactive ones after them, marked on the card.
+  const filteredClasses = classes
+    .filter((c) => c.name.toLowerCase().includes(q))
+    .sort((a, b) => Number(b.isActive) - Number(a.isActive));
 
   const filteredSubjects = subjects.filter((s) =>
     s.name.toLowerCase().includes(q) ||
@@ -327,6 +334,23 @@ export default function ClassesPage() {
     },
   });
 
+  // ── Activate / deactivate ──────────────────────────────
+  // The server refuses to enrol or move a pupil into an inactive class, so a
+  // class turned off on a phone had no way back on this console.
+  const activeMutation = useMutation({
+    mutationFn: ({ cls, isActive }: { cls: Class; isActive: boolean }) =>
+      setClassActive(cls._id, isActive),
+    onSuccess: (_data, { cls, isActive }) => {
+      qc.invalidateQueries({ queryKey: QK.classes(schoolId) });
+      toast({
+        title: t(isActive ? "classes.reactivated" : "classes.deactivated", { name: cls.name }),
+        kind:  "success",
+      });
+    },
+    onError: (err) =>
+      toast({ title: t("classes.errToggle"), message: getErrorMessage(err), kind: "error" }),
+  });
+
   // ── Delete ─────────────────────────────────────────────
   const deleteMutation = useMutation({
     // deleteClass resolves a DeleteClassResult while deleteSubject resolves
@@ -353,8 +377,15 @@ export default function ClassesPage() {
 
   const classOptions: SelectOption[] = classes.map((c) => ({
     value: c._id,
-    label: c.name,
+    label: c.isActive ? c.name : `${c.name} (${t("classes.inactive")})`,
   }));
+
+  // A new subject goes on an active class; a subject already on an inactive
+  // one keeps its class on offer while it is edited.
+  const subjectClassId = useWatch({ control: subjectForm.control, name: "classId" });
+  const subjectClassOptions: SelectOption[] = classes
+    .filter((c) => c.isActive || c._id === subjectClassId)
+    .map((c) => ({ value: c._id, label: c.name }));
 
   const teacherOptions: SelectOption[] = [
     { value: "", label: t("subjects.noTeacher") },
@@ -530,6 +561,8 @@ export default function ClassesPage() {
                   onDelete={(c) =>
                     setDeleteConfirm({ type: "class", id: c._id, name: c.name })
                   }
+                  onToggleActive={(c) => activeMutation.mutate({ cls: c, isActive: !c.isActive })}
+                  toggling={activeMutation.isPending && activeMutation.variables?.cls._id === cls._id}
                   onViewSubjects={(c) => {
                     setFilterClassId(c._id);
                     setTab("subjects");
@@ -708,7 +741,7 @@ export default function ClassesPage() {
           >
             <SelectField
               {...subjectForm.register("classId")}
-              options={classOptions}
+              options={subjectClassOptions}
               placeholder={t("classes.selectClass")}
             />
           </FormField>
@@ -805,6 +838,8 @@ interface ClassCardProps {
   onEdit:         (cls: Class) => void;
   onDelete:       (cls: Class) => void;
   onViewSubjects: (cls: Class) => void;
+  onToggleActive: (cls: Class) => void;
+  toggling:       boolean;
 }
 
 function ClassCard({
@@ -813,6 +848,8 @@ function ClassCard({
   onEdit,
   onDelete,
   onViewSubjects,
+  onToggleActive,
+  toggling,
 }: ClassCardProps) {
   const { t } = useTranslation();
   const accent = levelAccent(cls.level);
@@ -822,6 +859,7 @@ function ClassCard({
       className={cn(
         tint.card,
         "p-5 flex flex-col gap-3 hover:shadow-lift transition-shadow",
+        !cls.isActive && "opacity-70",
       )}
     >
       <div className="flex items-start justify-between">
@@ -837,6 +875,9 @@ function ClassCard({
               {cls.name}
             </h3>
             <div className="flex gap-2 mt-1 flex-wrap">
+              {!cls.isActive && (
+                <Badge variant="danger">{t("classes.inactive")}</Badge>
+              )}
               {cls.level && (
                 <Badge accent={accent}>{t("common.level")} {cls.level}</Badge>
               )}
@@ -848,6 +889,20 @@ function ClassCard({
         </div>
 
         <div className="flex gap-1 ml-2 flex-shrink-0">
+          <button
+            onClick={() => onToggleActive(cls)}
+            disabled={toggling}
+            className={cn(
+              "p-1.5 rounded-lg text-ink-muted transition disabled:opacity-50",
+              cls.isActive
+                ? "hover:text-amber-600 hover:bg-amber-50"
+                : "hover:text-green-600 hover:bg-green-50",
+            )}
+            title={t(cls.isActive ? "classes.deactivate" : "classes.reactivate")}
+            aria-label={t(cls.isActive ? "classes.deactivateFor" : "classes.reactivateFor", { name: cls.name })}
+          >
+            {cls.isActive ? <Power className="h-4 w-4" /> : <RotateCcw className="h-4 w-4" />}
+          </button>
           <button
             onClick={() => onEdit(cls)}
             className="

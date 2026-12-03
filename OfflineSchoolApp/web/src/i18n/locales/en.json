@@ -774,7 +774,15 @@
     "noLongerOnStaff": "{{name}} (no longer on staff)",
     "currentFormMaster": "Current form master",
     "deleteConfirmBody": "Are you sure you want to delete “{{name}}”?",
-    "viewSubjectsFor": "View subjects for {{name}}"
+    "viewSubjectsFor": "View subjects for {{name}}",
+    "inactive": "Inactive",
+    "deactivate": "Deactivate",
+    "reactivate": "Reactivate",
+    "deactivateFor": "Deactivate {{name}}",
+    "reactivateFor": "Reactivate {{name}}",
+    "deactivated": "{{name}} deactivated. No new pupils can be enrolled in it.",
+    "reactivated": "{{name}} reactivated.",
+    "errToggle": "Could not change the class"
   },
   "attendance": {
     "title": "Attendance",

@@ -774,7 +774,15 @@
     "noLongerOnStaff": "{{name}} (ne fait plus partie du personnel)",
     "currentFormMaster": "Professeur principal actuel",
     "deleteConfirmBody": "Voulez-vous vraiment supprimer « {{name}} » ?",
-    "viewSubjectsFor": "Voir les matières de {{name}}"
+    "viewSubjectsFor": "Voir les matières de {{name}}",
+    "inactive": "Inactive",
+    "deactivate": "Désactiver",
+    "reactivate": "Réactiver",
+    "deactivateFor": "Désactiver {{name}}",
+    "reactivateFor": "Réactiver {{name}}",
+    "deactivated": "{{name}} désactivée. Aucun nouvel élève ne peut y être inscrit.",
+    "reactivated": "{{name}} réactivée.",
+    "errToggle": "Impossible de modifier la classe"
   },
   "attendance": {
     "title": "Assiduité",
