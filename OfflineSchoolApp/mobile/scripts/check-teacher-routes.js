@@ -114,9 +114,14 @@ console.log("--- the teacher's homework, in particular ---");
 for (const route of ["/teacher/homework", "/teacher/homework/create", "/teacher/homework/[id]"]) {
   if (resolves(route)) ok(`${route} is a screen`); else bad(`${route} is not a screen`);
 }
+// The dashboard's tiles became the grouped menu (src/config/navigation.js,
+// drawn by NavMenu on the dashboard): homework is listed there, and its
+// "assign" screen opens from the homework list.
 const dashboard = fs.readFileSync(path.join(APP, "teacher", "dashboard.js"), "utf8");
-if (/route:\s*["']\/teacher\/homework["']/.test(dashboard) && /route:\s*["']\/teacher\/homework\/create["']/.test(dashboard)) {
-  ok("the dashboard still links the module and the quick action");
+const navConfig = fs.readFileSync(path.join(APP, "..", "src", "config", "navigation.js"), "utf8");
+const hwList    = fs.readFileSync(path.join(APP, "teacher", "homework", "index.js"), "utf8");
+if (/<NavMenu surface="teacher"/.test(dashboard) && /teacher:\s*["']\/teacher\/homework["']/.test(navConfig) && /["']\/teacher\/homework\/create["']/.test(hwList)) {
+  ok("the dashboard menu still links the module, and the list links the create screen");
 } else {
   bad("the dashboard no longer links homework the way it did");
 }
