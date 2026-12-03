@@ -3559,7 +3559,13 @@
     "generateAll": {
       "one": "Generate {{count}} report",
       "other": "Generate all {{count}} reports"
-    }
+    },
+    "stepExam": "Exam",
+    "tapExam": "Tap to choose an exam",
+    "pickExam": "Choose the exam whose report cards you want.",
+    "pickerExam": "Choose an exam",
+    "noExams": "No completed or published exams yet.",
+    "pickStudentToPrint": "Choose a student to print one card. To print the whole class, use Generate."
   },
   "applyForm": {
     "title": "Apply",

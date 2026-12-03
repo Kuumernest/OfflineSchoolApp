@@ -3559,7 +3559,13 @@
     "generateAll": {
       "one": "Générer {{count}} bulletin",
       "other": "Générer les {{count}} bulletins"
-    }
+    },
+    "stepExam": "Examen",
+    "tapExam": "Touchez pour choisir un examen",
+    "pickExam": "Choisissez l’examen dont vous voulez les bulletins.",
+    "pickerExam": "Choisir un examen",
+    "noExams": "Aucun examen terminé ou publié pour l’instant.",
+    "pickStudentToPrint": "Choisissez un élève pour imprimer un bulletin. Pour toute la classe, utilisez Générer."
   },
   "applyForm": {
     "title": "Candidater",
