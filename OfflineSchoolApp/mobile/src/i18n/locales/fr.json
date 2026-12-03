@@ -8467,5 +8467,155 @@
     "errPenaltyAmount": "La pénalité doit être un nombre entier.",
     "errPenaltyPercent": "Une pénalité en pourcentage ne peut pas dépasser 100.",
     "errPenaltyGrace": "Le délai de grâce doit être un nombre entier de jours entre 0 et 365."
+  },
+  "financeMore": {
+    "payroll": {
+      "blurb": "Générez un mois, vérifiez-le, puis confirmez. Personne n'est payé avant confirmation.",
+      "readOnlyNote": "Vous pouvez consulter la paie. La préparer et la payer nécessite l'autorisation de paie.",
+      "generate": "Générer le mois",
+      "month": "Mois",
+      "prevMonth": "Mois précédent",
+      "nextMonth": "Mois suivant",
+      "draftNotice": "Ce sont des bulletins provisoires. Personne n'a encore été payé.",
+      "generated": "Bulletins provisoires générés.",
+      "review": "Vérifier",
+      "back": "Toutes les paies",
+      "staffLabel": "Personnel",
+      "base": "Salaire de base",
+      "allowances": "Indemnités",
+      "deductions": "Retenues",
+      "gross": "Brut",
+      "net": "Net",
+      "payslipNo": "Bulletin n° %{no}",
+      "pendingNumber": "Numéro attribué à la confirmation",
+      "noLines": "Aucune ligne pour l'instant.",
+      "detailFailed": "Les bulletins nécessitent une connexion. Tirez vers le bas pour réessayer.",
+      "confirmRun": "Confirmer et payer",
+      "confirmTitle": "Confirmer cette paie ?",
+      "confirmBody": "Chaque bulletin provisoire devient un paiement et reçoit un numéro. Une annulation reste possible mais laisse les deux écritures au registre.",
+      "confirmTotals": "Cette paie versera :",
+      "confirmExcluded": {
+        "one": "%{count} ligne exclue ne sera pas payée.",
+        "other": "%{count} lignes exclues ne seront pas payées."
+      },
+      "method": "Mode de paiement",
+      "confirmedToast": "Paie confirmée.",
+      "reverseRun": "Annuler la paie",
+      "reverseTitle": "Annuler cette paie ?",
+      "reverseBody": "Un bulletin miroir est ajouté pour chaque ligne. Les originaux restent inchangés.",
+      "reverseReason": "Motif de l'annulation",
+      "reversedToast": "Paie annulée.",
+      "reversedNotice": "Annulée le %{date}. Motif : %{reason}",
+      "adjustmentBadge": "Ajustement %{n}",
+      "adjustmentNotice": "Cet ajustement ne contient que les différences par rapport au mois confirmé. Utilisez des montants négatifs pour réduire ce qui a été payé.",
+      "addAdjustment": "Ajouter un ajustement",
+      "adjustmentTitle": "Ouvrir un ajustement ?",
+      "adjustmentBody": "Crée une paie complémentaire pour ce mois qui ne contient que les différences — par exemple un enseignant sous-payé — sans annuler les bulletins déjà émis.",
+      "adjustmentCreated": "Ajustement ouvert. Ajoutez les lignes à corriger.",
+      "editLine": "Modifier",
+      "editLineTitle": "Modifier la ligne du bulletin",
+      "editLineHint": "Cette modification ne concerne que ce bulletin. La fiche salariale de l'employé n'est pas modifiée.",
+      "deltaHint": "Saisissez uniquement la différence — un montant négatif réduit ce qui a été payé.",
+      "editedBadge": "Modifiée",
+      "excludedBadge": "Exclue",
+      "exclude": "Exclure",
+      "include": "Réintégrer",
+      "hoursWorked": "Heures travaillées",
+      "periodsTaught": "Séances assurées",
+      "periodsHint": "Chaque séance est payée comme une heure × %{rate}",
+      "hoursHint": "× %{rate}/h",
+      "hoursLine": "%{hours} h × %{rate}/h",
+      "periodsLine": {
+        "one": "%{count} séance × %{rate}",
+        "other": "%{count} séances × %{rate}"
+      },
+      "note": "Note",
+      "notePlaceholder": "Pourquoi cette modification ?",
+      "addLine": "Ajouter une ligne",
+      "addLineTitle": "Ajouter une ligne de bulletin",
+      "addAllowance": "Ajouter une indemnité",
+      "addDeduction": "Ajouter une retenue",
+      "lineLabel": "Libellé",
+      "amount": "Montant",
+      "staffMember": "Membre du personnel",
+      "noStaffLeft": "Tout le personnel a déjà une ligne sur cette paie.",
+      "staffFailed": "La liste du personnel n'a pas pu être chargée.",
+      "lineSaved": "Ligne enregistrée.",
+      "regenerate": "Régénérer le brouillon",
+      "regenerateTitle": "Régénérer ce brouillon ?",
+      "regenerateBody": "Les lignes non modifiées sont recalculées à partir des salaires actuels. Les lignes modifiées sont conservées telles quelles, ainsi que les exclusions.",
+      "regeneratedToast": "Brouillon régénéré : %{recomputed} recalculées, %{kept} conservées, %{added} ajoutées, %{removed} retirées.",
+      "discard": "Supprimer le brouillon",
+      "discardTitle": "Supprimer ce brouillon ?",
+      "discardBody": "Le brouillon et toutes ses lignes sont supprimés. Personne n'a été payé, et le mois peut être généré à nouveau.",
+      "discardedToast": "Brouillon supprimé."
+    },
+    "review": {
+      "send": "Envoyer au personnel pour vérification",
+      "sendAgain": "Renvoyer pour vérification",
+      "sendTitle": "Envoyer cette paie au personnel pour vérification ?",
+      "sendBody": "Chaque personne de cette paie verra uniquement sa propre ligne dans Ma paie et pourra faire des réclamations jusqu'à la fin de la période de vérification. Vous pouvez continuer à modifier les lignes ; le personnel voit toujours les montants à jour. La paie ne peut être approuvée ni payée avant la fin de la vérification et la réponse à chaque réclamation.",
+      "sentToast": {
+        "one": "Envoyée à %{count} membre du personnel pour %{days} jours.",
+        "other": "Envoyée à %{count} membres du personnel pour %{days} jours."
+      },
+      "closeEarly": "Clôturer la vérification",
+      "closeTitle": "Clôturer la vérification maintenant ?",
+      "closeBody": "Le personnel ne pourra plus faire de réclamation sur cette paie, qui pourra alors être approuvée ou payée.",
+      "closedToast": "Vérification clôturée.",
+      "holdOpen": "En vérification par le personnel jusqu'au %{date}",
+      "holdQueries": {
+        "one": "%{count} réclamation du personnel est sans réponse",
+        "other": "%{count} réclamations du personnel sont sans réponse"
+      },
+      "openNotice": "En vérification par le personnel jusqu'au %{date}.",
+      "closedNotice": "Vérification par le personnel clôturée le %{date}.",
+      "openQueries": {
+        "one": "%{count} réclamation ouverte",
+        "other": "%{count} réclamations ouvertes"
+      },
+      "allAnswered": "Toutes les réclamations ont reçu une réponse.",
+      "noQueries": "Aucune réclamation.",
+      "inReviewBadge": "En vérification"
+    },
+    "query": {
+      "kind": {
+        "marked_absent": "Marqué absent alors qu'il a enseigné",
+        "replacement": "A remplacé un collègue",
+        "other": "Autre"
+      },
+      "periodCount": {
+        "one": "%{count} séance",
+        "other": "%{count} séances"
+      },
+      "replacedWho": "pour %{name}",
+      "status": {
+        "open": "Ouverte",
+        "accepted": "Acceptée",
+        "rejected": "Rejetée",
+        "withdrawn": "Retirée"
+      },
+      "periodsAdded": {
+        "one": "+%{count} séance ajoutée",
+        "other": "+%{count} séances ajoutées"
+      },
+      "response": "Réponse",
+      "accept": "Accepter",
+      "reject": "Rejeter",
+      "acceptTitle": "Accepter cette réclamation ?",
+      "rejectTitle": "Rejeter cette réclamation ?",
+      "acceptAddsHint": "Les séances ci-dessous sont ajoutées à la ligne de l'enseignant à son taux horaire (une séance est payée comme une heure). Vous pourrez encore modifier la ligne ensuite.",
+      "acceptNoPayHint": "Accepter enregistre seulement votre réponse. Modifiez la ligne si le montant doit changer.",
+      "periodsToAdd": "Séances à ajouter (0 à 20)",
+      "rejectReason": "Motif du rejet ? Le membre du personnel le verra.",
+      "responseOptional": "Réponse (facultative)",
+      "answeredToast": "Réponse enregistrée.",
+      "openBadge": "Réclamation"
+    },
+    "shared": {
+      "searchStaff": "Rechercher dans le personnel…",
+      "noStaff": "Aucun membre du personnel ne correspond.",
+      "code": "Code"
+    }
   }
 }

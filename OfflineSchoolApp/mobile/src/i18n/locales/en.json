@@ -8467,5 +8467,155 @@
     "errPenaltyAmount": "The late fee must be a whole number.",
     "errPenaltyPercent": "A percentage late fee cannot exceed 100.",
     "errPenaltyGrace": "The grace period must be a whole number of days from 0 to 365."
+  },
+  "financeMore": {
+    "payroll": {
+      "blurb": "Generate a month, check it, then confirm. Nobody is paid until you confirm.",
+      "readOnlyNote": "You can see the payroll. Preparing and paying it needs the payroll permission.",
+      "generate": "Generate month",
+      "month": "Month",
+      "prevMonth": "Previous month",
+      "nextMonth": "Next month",
+      "draftNotice": "These are drafts. Nobody has been paid yet.",
+      "generated": "Draft payslips generated.",
+      "review": "Review",
+      "back": "All runs",
+      "staffLabel": "Staff",
+      "base": "Base pay",
+      "allowances": "Allowances",
+      "deductions": "Deductions",
+      "gross": "Gross",
+      "net": "Net",
+      "payslipNo": "Payslip no. %{no}",
+      "pendingNumber": "Number assigned on confirmation",
+      "noLines": "No lines yet.",
+      "detailFailed": "Payslips need a connection. Pull down to try again.",
+      "confirmRun": "Confirm and pay",
+      "confirmTitle": "Confirm this payroll?",
+      "confirmBody": "Every draft payslip becomes a payment and is given a payslip number. Reversing afterwards is possible but leaves both entries on the record.",
+      "confirmTotals": "This run will pay:",
+      "confirmExcluded": {
+        "one": "%{count} line excluded and will not be paid.",
+        "other": "%{count} lines excluded and will not be paid."
+      },
+      "method": "Payment method",
+      "confirmedToast": "Payroll confirmed.",
+      "reverseRun": "Reverse run",
+      "reverseTitle": "Reverse this payroll run?",
+      "reverseBody": "A mirror payslip is added for every row. The originals stay exactly as issued.",
+      "reverseReason": "Why is this being reversed?",
+      "reversedToast": "Payroll reversed.",
+      "reversedNotice": "Reversed on %{date}. Reason: %{reason}",
+      "adjustmentBadge": "Adjustment %{n}",
+      "adjustmentNotice": "This adjustment holds only differences against the confirmed month. Use negative amounts to reduce what was paid.",
+      "addAdjustment": "Add adjustment",
+      "adjustmentTitle": "Open an adjustment?",
+      "adjustmentBody": "Creates a supplementary run for this month that holds only the differences — for example an underpaid teacher — without reversing the payslips already issued.",
+      "adjustmentCreated": "Adjustment opened. Add the lines that need correcting.",
+      "editLine": "Edit",
+      "editLineTitle": "Edit payslip line",
+      "editLineHint": "This change applies to this payslip only. The staff member's salary record is not changed.",
+      "deltaHint": "Enter the difference only — a negative amount reduces what was paid.",
+      "editedBadge": "Edited",
+      "excludedBadge": "Excluded",
+      "exclude": "Exclude",
+      "include": "Include",
+      "hoursWorked": "Hours worked",
+      "periodsTaught": "Periods taught",
+      "periodsHint": "Each period is paid as one hour × %{rate}",
+      "hoursHint": "× %{rate}/h",
+      "hoursLine": "%{hours} h × %{rate}/h",
+      "periodsLine": {
+        "one": "%{count} period × %{rate}",
+        "other": "%{count} periods × %{rate}"
+      },
+      "note": "Note",
+      "notePlaceholder": "Why was this changed?",
+      "addLine": "Add line",
+      "addLineTitle": "Add a payslip line",
+      "addAllowance": "Add allowance",
+      "addDeduction": "Add deduction",
+      "lineLabel": "Label",
+      "amount": "Amount",
+      "staffMember": "Staff member",
+      "noStaffLeft": "Everybody on the staff list already has a line on this run.",
+      "staffFailed": "The staff list could not be loaded.",
+      "lineSaved": "Line saved.",
+      "regenerate": "Regenerate draft",
+      "regenerateTitle": "Regenerate this draft?",
+      "regenerateBody": "Lines you have not edited are rebuilt from the current salary records. Edited lines are kept as they are, and exclusions stay.",
+      "regeneratedToast": "Draft regenerated: %{recomputed} recomputed, %{kept} kept, %{added} added, %{removed} removed.",
+      "discard": "Discard draft",
+      "discardTitle": "Discard this draft?",
+      "discardBody": "The draft and all its lines are deleted. Nobody has been paid from it, and the month can be generated again.",
+      "discardedToast": "Draft discarded."
+    },
+    "review": {
+      "send": "Send to staff for review",
+      "sendAgain": "Send for review again",
+      "sendTitle": "Send this payroll to staff for review?",
+      "sendBody": "Each person on this run will see only their own line under My pay and can raise queries until the review period ends. You can keep editing lines; they always see the current figures. The run cannot be approved or paid until the review is over and every query is answered.",
+      "sentToast": {
+        "one": "Sent to %{count} staff member for %{days} days.",
+        "other": "Sent to %{count} staff members for %{days} days."
+      },
+      "closeEarly": "Close review early",
+      "closeTitle": "Close the review now?",
+      "closeBody": "Staff will no longer be able to raise queries on this run, and it can then be approved or paid.",
+      "closedToast": "Review closed.",
+      "holdOpen": "With staff for review until %{date}",
+      "holdQueries": {
+        "one": "%{count} staff query is still unanswered",
+        "other": "%{count} staff queries are still unanswered"
+      },
+      "openNotice": "With staff for review until %{date}.",
+      "closedNotice": "Staff review closed on %{date}.",
+      "openQueries": {
+        "one": "%{count} open query",
+        "other": "%{count} open queries"
+      },
+      "allAnswered": "Every query has been answered.",
+      "noQueries": "No queries raised.",
+      "inReviewBadge": "In review"
+    },
+    "query": {
+      "kind": {
+        "marked_absent": "Marked absent but taught",
+        "replacement": "Replaced a colleague",
+        "other": "Other"
+      },
+      "periodCount": {
+        "one": "%{count} period",
+        "other": "%{count} periods"
+      },
+      "replacedWho": "for %{name}",
+      "status": {
+        "open": "Open",
+        "accepted": "Accepted",
+        "rejected": "Rejected",
+        "withdrawn": "Withdrawn"
+      },
+      "periodsAdded": {
+        "one": "+%{count} period added",
+        "other": "+%{count} periods added"
+      },
+      "response": "Answer",
+      "accept": "Accept",
+      "reject": "Reject",
+      "acceptTitle": "Accept this query?",
+      "rejectTitle": "Reject this query?",
+      "acceptAddsHint": "The periods below are added to this teacher's line at their hourly rate (one period is paid as one hour). You can still edit the line afterwards.",
+      "acceptNoPayHint": "Accepting records your answer only. Edit the line if the pay needs to change.",
+      "periodsToAdd": "Periods to add (0 to 20)",
+      "rejectReason": "Why is it rejected? The staff member will see this.",
+      "responseOptional": "Answer (optional)",
+      "answeredToast": "Query answered.",
+      "openBadge": "Query"
+    },
+    "shared": {
+      "searchStaff": "Search staff…",
+      "noStaff": "No staff member matches.",
+      "code": "Code"
+    }
   }
 }
