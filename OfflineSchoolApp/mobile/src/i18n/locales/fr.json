@@ -8129,5 +8129,8 @@
     "reason": "Motif du changement de seuils",
     "reasonHint": "Enregistré dans le journal d'audit avec les anciens et nouveaux seuils.",
     "noClasses": "Aucune classe pour l'instant."
+  },
+  "ttMore": {
+    "unknownTeacher": "Enseignant inconnu"
   }
 }

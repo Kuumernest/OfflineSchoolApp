@@ -8129,5 +8129,8 @@
     "reason": "Reason for changing the bars",
     "reasonHint": "Recorded in the audit trail with the old and new bars.",
     "noClasses": "No classes yet."
+  },
+  "ttMore": {
+    "unknownTeacher": "Unknown teacher"
   }
 }
