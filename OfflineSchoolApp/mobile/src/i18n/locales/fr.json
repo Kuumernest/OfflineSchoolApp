@@ -2335,7 +2335,9 @@
     "openDashboard": "Ouvrir le tableau de bord des résultats",
     "resultsSummary": "Résumé des résultats",
     "noResults": "Aucun résultat",
-    "noResultsSub": "Saisissez les notes puis appuyez sur « Traiter les résultats »"
+    "noResultsSub": "Saisissez les notes puis appuyez sur « Traiter les résultats »",
+    "publishNotReady": "Saisissez toutes les notes et calculez les résultats d’abord",
+    "processLocked": "Dépubliez d’abord pour recalculer"
   },
   "examEdit": {
     "title": "Modifier l'évaluation",

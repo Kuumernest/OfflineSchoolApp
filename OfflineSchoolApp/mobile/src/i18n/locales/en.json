@@ -2335,7 +2335,9 @@
     "openDashboard": "Open advanced results dashboard",
     "resultsSummary": "Results summary",
     "noResults": "No results yet",
-    "noResultsSub": "Enter marks then tap \"Process results\""
+    "noResultsSub": "Enter marks then tap \"Process results\"",
+    "publishNotReady": "Enter all marks and process results first",
+    "processLocked": "Unpublish first to recalculate"
   },
   "examEdit": {
     "title": "Edit exam",
