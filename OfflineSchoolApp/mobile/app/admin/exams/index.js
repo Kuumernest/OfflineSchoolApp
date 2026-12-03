@@ -18,6 +18,7 @@ import { nextStatuses } from "../../../src/utils/examStatus";
 import { COLORS, ACCENT, SEMANTIC } from "../../../src/theme/colors";
 import { HeaderIcon, IconSquare, Badge, EmptyState } from "../../../src/components/Tinted";
 import DateField from "../../../src/components/DateField";
+import { hasPermission } from "../../../src/utils/authHelpers";
 import { ClassService } from "../../../src/services/class.service";
 import { SubjectService } from "../../../src/services/subject.service";
 import {
@@ -277,6 +278,11 @@ const SORT_LABEL_KEYS = {
   startDate_asc:  "examMore.sortDateAsc",
   startDate_desc: "examMore.sortDateDesc",
 };
+
+// Who held exams.manage before the permission list existed: the backend's
+// ADMIN_ROLES (backend/src/config/roles.js, permissions.js "exams.manage").
+// PATCH /exams/:id/status is behind exams.manage (exam.routes.js adminOnly).
+const EXAM_MANAGER_ROLES = ["super_admin", "school_admin"];
 
 const TERM_LABEL_KEYS = { 1: "examMore.term1", 2: "examMore.term2", 3: "examMore.term3" };
 
@@ -552,6 +558,61 @@ export default function ExamsDashboardScreen() {
     [exams]
   );
 
+  const canManage = hasPermission("exams.manage", EXAM_MANAGER_ROLES);
+  const [archiving, setArchiving] = useState(false);
+
+  /**
+   * Web's "Archive completed exams" (web/src/pages/exams/index.tsx
+   * handleArchiveCompleted): the completed exams of the list as web loads it
+   * — status, term and class, the filters it sends to GET /exams — after a
+   * confirmation, each moved with PATCH /exams/:id/status
+   * { status: "archived", schoolId }. A failure skips that exam and the rest
+   * carry on, as on web. Offline, each change queues like any status change
+   * on this screen (ExamService.updateExamStatus).
+   */
+  const handleArchiveCompleted = useCallback(() => {
+    if (archiving) return;
+    const scope = filterExams(exams, {
+      status:  activeTab,
+      filters: { ...EMPTY_FILTERS, term: filters.term, classId: filters.classId },
+    });
+    const completed = scope.filter((e) => e.status === "completed");
+    if (!completed.length) {
+      Alert.alert(t("examMore.archiveTitle"), t("examMore.noCompletedToArchive"));
+      return;
+    }
+    Alert.alert(
+      t("examMore.archiveTitle"),
+      t("examMore.archiveConfirm", { count: completed.length }),
+      [
+        { text: t("common.cancel"), style: "cancel" },
+        {
+          text:    t("examMore.archiveAction"),
+          style:   "destructive",
+          onPress: async () => {
+            setArchiving(true);
+            let count  = 0;
+            let queued = 0;
+            for (const e of completed) {
+              try {
+                const res = await ExamService.updateExamStatus(String(e._id || e.id), "archived", schoolId);
+                count++;
+                if (res?.queued) queued++;
+              } catch { /* continue — web does the same */ }
+            }
+            setArchiving(false);
+            Alert.alert(
+              t("examMore.archiveTitle"),
+              t("examMore.archivedCount", { count }) +
+                (queued > 0 ? `\n\n${t("examMore.archivedQueued", { count: queued })}` : "")
+            );
+            loadData(true);
+          },
+        },
+      ]
+    );
+  }, [archiving, exams, activeTab, filters.term, filters.classId, schoolId, t, loadData]);
+
   const panelCount = countPanelFilters(filters);
   const anyFilter  = panelCount > 0 || !!filters.search || activeTab !== "all" || sortBy !== DEFAULT_SORT;
 
@@ -803,6 +864,15 @@ export default function ExamsDashboardScreen() {
               onPress: () => router.push("/admin/exams/annual-results"),
               badge:   null,
             },
+            ...(canManage ? [{
+              id:      "archiveCompleted",
+              label:   t("examMore.qaArchiveCompleted"),
+              sub:     archiving ? t("examMore.archiving") : t("examMore.qaArchiveCompletedSub"),
+              icon:    "archive-outline",
+              accent:  "slate",
+              onPress: handleArchiveCompleted,
+              badge:   null,
+            }] : []),
             {
               id:      "submissions",
               label:   t("examsDash.qaSubmissions"),

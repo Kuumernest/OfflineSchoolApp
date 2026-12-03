@@ -8084,6 +8084,24 @@
     "type": "Type",
     "clearDates": "Effacer les dates",
     "showResults": "Voir les évaluations",
-    "adjustFilters": "Essayez d'ajuster ou d'effacer vos filtres"
+    "adjustFilters": "Essayez d'ajuster ou d'effacer vos filtres",
+    "qaArchiveCompleted": "Archiver les évaluations terminées",
+    "qaArchiveCompletedSub": "Passer toutes les évaluations terminées de cette liste en Archivée",
+    "archiving": "Archivage…",
+    "archiveTitle": "Archiver les évaluations terminées",
+    "archiveAction": "Archiver",
+    "noCompletedToArchive": "Aucune évaluation terminée à archiver",
+    "archiveConfirm": {
+      "one": "Archiver %{count} évaluation terminée ?",
+      "other": "Archiver %{count} évaluations terminées ?"
+    },
+    "archivedCount": {
+      "one": "%{count} évaluation archivée",
+      "other": "%{count} évaluations archivées"
+    },
+    "archivedQueued": {
+      "one": "%{count} modification est enregistrée sur cet appareil et sera envoyée dès le retour de la connexion.",
+      "other": "%{count} modifications sont enregistrées sur cet appareil et seront envoyées dès le retour de la connexion."
+    }
   }
 }

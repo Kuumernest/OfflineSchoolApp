@@ -8084,6 +8084,24 @@
     "type": "Type",
     "clearDates": "Clear dates",
     "showResults": "Show exams",
-    "adjustFilters": "Try adjusting or clearing your filters"
+    "adjustFilters": "Try adjusting or clearing your filters",
+    "qaArchiveCompleted": "Archive completed exams",
+    "qaArchiveCompletedSub": "Move every completed exam in this list to Archived",
+    "archiving": "Archiving…",
+    "archiveTitle": "Archive completed exams",
+    "archiveAction": "Archive",
+    "noCompletedToArchive": "No completed exams to archive",
+    "archiveConfirm": {
+      "one": "Archive %{count} completed exam?",
+      "other": "Archive %{count} completed exams?"
+    },
+    "archivedCount": {
+      "one": "Archived %{count} exam",
+      "other": "Archived %{count} exams"
+    },
+    "archivedQueued": {
+      "one": "%{count} change is saved on this device and will upload when you are back online.",
+      "other": "%{count} changes are saved on this device and will upload when you are back online."
+    }
   }
 }
