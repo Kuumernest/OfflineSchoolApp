@@ -27,6 +27,8 @@ import { toDisplayUri }    from "../../../src/utils/logoUri";
 import { useTranslation }  from "../../../src/i18n/useTranslation";
 import LanguageSwitcher from "../../../src/components/LanguageSwitcher";
 import { useAuthStore }    from "../../../src/store/auth.store";
+import { hasPermission }   from "../../../src/utils/authHelpers";
+import AcademicStructureSection from "../../../src/components/settings/AcademicStructureSection";
 import DateField           from "../../../src/components/DateField";
 import {
   fetchProfile,
@@ -61,10 +63,18 @@ const SECTIONS = [
   { id: "school",    labelKey: "adminSettings.secSchool",    icon: "business-outline",      accent: "indigo" },
   { id: "profile",   labelKey: "adminSettings.secProfile",   icon: "person-circle-outline", accent: roleAccent("school_admin") },
   { id: "grading",   labelKey: "adminSettings.secGrading",   icon: "school-outline",        accent: "amber"  },
-  { id: "admins",    labelKey: "adminSettings.secAdmins",    icon: "shield-outline",        accent: roleAccent("admin") },
+  // Web's order (SettingsPage.tsx:122-141). Each section the phone could not
+  // show before is listed only for an account holding the permission its
+  // endpoint reads with (backend/src/config/permissions.js keys).
+  { id: "academicStructure", labelKey: "settingsMore.tabs.secAcademicStructure", icon: "calendar-outline", accent: "teal", perm: "settings.view" },
+  { id: "admins",   labelKey: "adminSettings.secAdmins",    icon: "shield-outline",        accent: roleAccent("admin") },
   { id: "idcards",   labelKey: "adminSettings.secIdCards",   icon: "card-outline",          accent: "blue"   },
   { id: "analytics", labelKey: "adminSettings.secAnalytics", icon: "bar-chart-outline",     accent: "slate"  },
 ];
+
+/** The roles every settings permission defaults to (backend config/permissions.js ADMIN_ROLES). */
+const ADMIN_ROLES = ["super_admin", "school_admin"];
+const visibleSections = () => SECTIONS.filter((s) => !s.perm || hasPermission(s.perm, ADMIN_ROLES));
 
 const ROLE_LABEL_KEYS = {
   super_admin:  "adminSettings.roleSuperAdmin",
@@ -1680,7 +1690,7 @@ export default function AdminSettings() {
         style={styles.tabsScroll}
         contentContainerStyle={styles.tabsContent}
       >
-        {SECTIONS.map((s) => (
+        {visibleSections().map((s) => (
           <SectionTab
             key={s.id}
             section={s}
@@ -1707,6 +1717,9 @@ export default function AdminSettings() {
         )}
         {activeSection === "grading" && (
           <GradingSection schoolId={schoolId} />
+        )}
+        {activeSection === "academicStructure" && (
+          <AcademicStructureSection schoolId={schoolId} />
         )}
         {activeSection === "admins" && (
           <AdminsSection

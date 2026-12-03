@@ -484,3 +484,59 @@ export const saveIdCardSettings = async ({
 
   return config;
 };
+
+// ═════════════════════════════════════════════════════════════════════════════
+// SECTION 9 — ACADEMIC STRUCTURE (online only, as on web)
+// ═════════════════════════════════════════════════════════════════════════════
+
+/** Refuses before the request when the phone already knows it is offline. */
+const requireNet = async () => {
+  const net = await NetInfo.fetch();
+  if (!net.isConnected) {
+    throw appError("svcErr.onlineSaveSettings", "Saving these settings requires an internet connection");
+  }
+};
+
+/**
+ * The school's current academic year, "YYYY/YYYY", or null when it cannot be
+ * read. web hooks/useSchoolYear.ts:31 reads currentAcademicYear from the same
+ * endpoint (backend admin.routes.js GET /school-info, currentAcademicYearOf)
+ * and swaps "-" for "/".
+ */
+export const fetchSchoolCurrentYear = async (schoolId) => {
+  try {
+    const res = await api.get("/admin/school-info", { params: { schoolId } });
+    const s   = res.data?.school || res.data;
+    return typeof s?.currentAcademicYear === "string"
+      ? s.currentAcademicYear.replace("-", "/")
+      : null;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * GET /api/academic-structure/:schoolId/:year (backend
+ * academicStructure.routes.js:76, settings.view or exams.view). Web:
+ * AcademicStructureSection.tsx:199.
+ */
+export const fetchAcademicStructure = async (schoolId, academicYear) => {
+  const res = await api.get(`/academic-structure/${schoolId}/${encodeURIComponent(academicYear)}`);
+  return res.data?.structure ?? null;
+};
+
+/**
+ * PUT /api/academic-structure/:schoolId/:year (academicStructure.routes.js:120,
+ * settings.manage). The four fields web sends (AcademicStructureSection.tsx:219);
+ * the server validates the shape (shared/periodStructure.js validateTerms) and
+ * refuses to move a period that has exams (409 PERIODS_IN_USE).
+ */
+export const saveAcademicStructure = async (schoolId, academicYear, {
+  terms, promotionExams, passMark, maxAbsences,
+}) => {
+  await requireNet();
+  const res = await api.put(`/academic-structure/${schoolId}/${encodeURIComponent(academicYear)}`, {
+    terms, promotionExams, passMark, maxAbsences,
+  });
+  return res.data?.structure ?? null;
+};

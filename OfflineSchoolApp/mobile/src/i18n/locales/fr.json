@@ -8708,5 +8708,67 @@
         "reversed": "Annulée"
       }
     }
+  },
+  "settingsMore": {
+    "tabs": {
+      "secAcademicStructure": "Structure scolaire",
+      "secCalculationRules": "Règles de calcul",
+      "secReportLayout": "Rubriques du bulletin",
+      "secPermissions": "Droits",
+      "secApprovals": "Validations"
+    },
+    "common": {
+      "save": "Enregistrer",
+      "saving": "Enregistrement…",
+      "cancel": "Annuler",
+      "confirm": "Confirmer",
+      "remove": "Retirer",
+      "done": "Terminé",
+      "copy": "Copier",
+      "copied": "Copié",
+      "email": "Adresse e-mail",
+      "fullName": "Nom complet",
+      "role": "Rôle",
+      "loadFailed": "Impossible de charger les paramètres",
+      "saveFailed": "Enregistrement impossible",
+      "somethingWrong": "Une erreur est survenue",
+      "failed": "Échec"
+    },
+    "structure": {
+      "title": "Structure scolaire",
+      "description": "Configurez la disposition des trimestres et séquences pour votre année scolaire. Chaque trimestre comprend 2 séquences avec des poids et types d'évaluation configurables.",
+      "academicYear": "Année scolaire",
+      "term": "Trimestre",
+      "termName": "Nom du trimestre",
+      "weightPct": "Poids",
+      "sequences": "Séquences",
+      "assessmentType": "Type d'évaluation",
+      "promoYes": "Passage",
+      "promoNo": "Passage",
+      "globalSettings": "Paramètres globaux",
+      "passMark": "Note de passage",
+      "maxAbsences": "Absences max.",
+      "noLimit": "Pas de limite",
+      "weightsMustSum": "La somme des poids est de %{sum}% — elle devrait être de 100%.",
+      "saved": "Structure scolaire enregistrée",
+      "loadFailed": "Impossible de charger la structure scolaire.",
+      "type_test": "Interrogation",
+      "type_practical": "Travaux pratiques",
+      "type_promotion_exam": "Examen de passage",
+      "termComputed": "Moyennes du trimestre calculées",
+      "termPublished": "Résultats du trimestre publiés",
+      "annualComputed": "Moyennes annuelles calculées",
+      "annualPublished": "Résultats annuels publiés",
+      "addTerm": "Ajouter un trimestre",
+      "removeTerm": "Supprimer ce trimestre",
+      "addSequence": "Ajouter une séquence",
+      "removeSequence": "Supprimer cette séquence",
+      "newTermName": "Trimestre %{n}",
+      "newSequenceName": "Séquence %{n}",
+      "shapeHint": "Une année compte de 1 à %{terms} périodes (par exemple des semestres) et au plus %{sequences} séquences au total ; chaque période en a au moins une. Une période ou une séquence qui a déjà des examens ne peut être ni supprimée ni déplacée.",
+      "promoNotUsed": "N'est pas utilisé pour décider du passage. Le passage utilise la moyenne annuelle et le seuil de la classe.",
+      "seqShort": "Séq. %{n}"
+    },
+    "noPermission": "Votre compte ne peut pas modifier ces paramètres."
   }
 }

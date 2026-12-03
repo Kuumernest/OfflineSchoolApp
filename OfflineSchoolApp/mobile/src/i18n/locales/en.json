@@ -8708,5 +8708,67 @@
         "reversed": "Reversed"
       }
     }
+  },
+  "settingsMore": {
+    "tabs": {
+      "secAcademicStructure": "Academic structure",
+      "secCalculationRules": "Calculation rules",
+      "secReportLayout": "Report card sections",
+      "secPermissions": "Permissions",
+      "secApprovals": "Approvals"
+    },
+    "common": {
+      "save": "Save",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "confirm": "Confirm",
+      "remove": "Remove",
+      "done": "Done",
+      "copy": "Copy",
+      "copied": "Copied",
+      "email": "Email address",
+      "fullName": "Full name",
+      "role": "Role",
+      "loadFailed": "Could not load settings",
+      "saveFailed": "Could not save",
+      "somethingWrong": "Something went wrong",
+      "failed": "Failed"
+    },
+    "structure": {
+      "title": "Academic Structure",
+      "description": "Configure the term and sequence layout for your academic year. Each term has 2 sequences with configurable weights and assessment types.",
+      "academicYear": "Academic year",
+      "term": "Term",
+      "termName": "Term name",
+      "weightPct": "Weight",
+      "sequences": "Sequences",
+      "assessmentType": "Assessment type",
+      "promoYes": "Promo",
+      "promoNo": "Promo",
+      "globalSettings": "Global Settings",
+      "passMark": "Pass mark",
+      "maxAbsences": "Max absences",
+      "noLimit": "No limit",
+      "weightsMustSum": "Term weights sum to %{sum}% — they should total 100%.",
+      "saved": "Academic structure saved",
+      "loadFailed": "Could not load academic structure.",
+      "type_test": "Test",
+      "type_practical": "Practical",
+      "type_promotion_exam": "Promotion Exam",
+      "termComputed": "Term results computed",
+      "termPublished": "Term results published",
+      "annualComputed": "Annual results computed",
+      "annualPublished": "Annual results published",
+      "addTerm": "Add a term",
+      "removeTerm": "Remove this term",
+      "addSequence": "Add a sequence",
+      "removeSequence": "Remove this sequence",
+      "newTermName": "Term %{n}",
+      "newSequenceName": "Sequence %{n}",
+      "shapeHint": "A year has 1 to %{terms} terms (for example semesters) and up to %{sequences} sequences in all; every term needs at least one. A term or sequence that already has exams cannot be removed or moved.",
+      "promoNotUsed": "Not used to decide promotion. Promotion uses the annual average and the class bar.",
+      "seqShort": "Seq %{n}"
+    },
+    "noPermission": "Your account cannot change these settings."
   }
 }
