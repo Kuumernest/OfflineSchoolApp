@@ -9363,6 +9363,10 @@
       "waiting": "Waiting to upload",
       "synced": "Recorded",
       "voided": "Voided"
-    }
+    },
+    "noAccessTitle": "No access to the gate",
+    "noAccess": "Recording passages at the gate needs the \"Scan at the gate\" permission. Ask your school administrator.",
+    "teacherModTitle": "Gate",
+    "teacherModDesc": "Scan pupils in and out on gate duty"
   }
 }

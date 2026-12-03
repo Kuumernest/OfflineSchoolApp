@@ -35,6 +35,7 @@ import { COLORS, SEMANTIC, ACCENT } from "../../src/theme/colors";
 import { HeaderIcon, IconSquare, EmptyState } from "../../src/components/Tinted";
 import MyPayroll                from "../../src/services/myPayroll.service";
 import { formatDateTime }      from "../../src/i18n/format";
+import { canScanGate }         from "../../src/utils/gatePermissions";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // STATIC DATA
@@ -69,6 +70,10 @@ const buildModules = (t) => [
   { id: "timetable",     title: t("teacherHome.modTimetableTitle"),     icon: "time-outline",          kind: "timetable", route: "/teacher/timetable",     description: t("teacherHome.modTimetableDesc")                             },
   { id: "announcements", title: t("teacherHome.modAnnouncementsTitle"), icon: "megaphone-outline",     kind: "announcements", route: "/teacher/announcements", description: t("teacherHome.modAnnouncementsDesc"), badge: "announcements" },
   { id: "payroll",       title: t("myPay.modTitle"),                    icon: "cash-outline",          kind: "finance",  route: "/teacher/payroll",       description: t("myPay.modDesc")                                            },
+  // The teacher on gate duty: gate.scan, a teacher's by default and a school
+  // may withdraw it (backend/src/config/permissions.js:259) — shown only to
+  // a holder, as the admin dashboard's gate tile.
+  { id: "gate",          title: t("gateMore.teacherModTitle"),          icon: "qr-code-outline",       kind: "attendance", route: "/teacher/gate",        description: t("gateMore.teacherModDesc"), gate: true                    },
 ];
 
 const ALERT_STYLES = {
@@ -401,7 +406,11 @@ export default function TeacherDashboard() {
 
   const quickActions = useMemo(() => buildQuickActions(t), [t]);
   const annTone = SEMANTIC[urgentUnack > 0 ? "error" : "info"];
-  const modules      = useMemo(() => buildModules(t),      [t]);
+  const canGate      = useAuthStore(() => canScanGate());
+  const modules      = useMemo(
+    () => buildModules(t).filter((m) => !m.gate || canGate),
+    [t, canGate]
+  );
 
   // ── Navigation ────────────────────────────────────────────────────────────
   const handleNav = useCallback((route) => {

@@ -9363,6 +9363,10 @@
       "waiting": "En attente d'envoi",
       "synced": "Enregistré",
       "voided": "Annulé"
-    }
+    },
+    "noAccessTitle": "Pas d'accès au portail",
+    "noAccess": "L'enregistrement des passages au portail nécessite l'autorisation « Scanner au portail ». Adressez-vous à l'administrateur de l'école.",
+    "teacherModTitle": "Portail",
+    "teacherModDesc": "Scanner les entrées et sorties des élèves pendant la surveillance du portail"
   }
 }

@@ -45,7 +45,7 @@ import { errorText } from "../../../src/utils/appError";
 import { COLORS, ACCENT, SEMANTIC } from "../../../src/theme/colors";
 import { HeaderIcon, IconSquare } from "../../../src/components/Tinted";
 import GateAuthorizationPanel from "../../../src/components/gate/GateAuthorizationPanel";
-import { canAuthorizeGate } from "../../../src/utils/gatePermissions";
+import { canAuthorizeGate, canScanGate } from "../../../src/utils/gatePermissions";
 
 const C = {
   primary:   ACCENT.green.solid,
@@ -114,7 +114,36 @@ const mergeHistory = (serverRows, localEvents) => {
 /** How long the result banner stays before the scanner is armed again. */
 const RESULT_MS = 1800;
 
+/**
+ * The gate.scan half, checked here as web does (GatePage.tsx:65-78): the route
+ * is reachable from the admin section and from the teacher section
+ * (app/teacher/gate/index.js), and a school can take the gate away from a
+ * role, so the role alone does not decide it. The server enforces it too
+ * (gate.routes.js:34, router.use(requirePermission) on gate.scan).
+ */
 export default function GateScannerScreen() {
+  const canScan = useAuthStore(() => canScanGate());
+  // A list stored before an administrator granted the gate: re-read it.
+  useEffect(() => { if (!canScan) useAuthStore.getState().revalidateUser(); }, [canScan]);
+  return canScan ? <GateScreen /> : <NoGateAccess />;
+}
+
+function NoGateAccess() {
+  const router = useRouter();
+  const { t }  = useTranslation();
+  return (
+    <View style={styles.centre}>
+      <IconSquare icon="shield-outline" accent="amber" size={56} radius={16} />
+      <Text style={styles.permTitle}>{t("gateMore.noAccessTitle")}</Text>
+      <Text style={styles.permBody}>{t("gateMore.noAccess")}</Text>
+      <TouchableOpacity onPress={() => router.back()} style={{ marginTop: 14 }}>
+        <Text style={styles.link}>{t("common.back")}</Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
+
+function GateScreen() {
   const router   = useRouter();
   const { t }    = useTranslation();
   const schoolId = useAuthStore((s) => s.user?.schoolId ?? "");
