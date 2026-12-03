@@ -2207,7 +2207,19 @@
     "caSplitHint": "Le CC et l'épreuve doivent totaliser 100 %. La note de séquence est le CC x sa pondération plus l'épreuve x la sienne.",
     "caWeightSum": "Le CC et l'épreuve doivent totaliser 100 % (actuellement {{total}} %)",
     "caWeightNegative": "Les pondérations ne peuvent pas être négatives",
-    "caWeightInvalid": "Les pondérations doivent être des nombres"
+    "caWeightInvalid": "Les pondérations doivent être des nombres",
+    "typeCollegeGeneral": "Collège – enseignement général",
+    "typeCollegeTechnical": "Collège – enseignement technique",
+    "typeLyceeGeneral": "Lycée – enseignement général",
+    "typeLyceeTechnical": "Lycée – enseignement technique",
+    "region": "Région",
+    "regionPh": "Imprimée sur les bulletins, ex. Sud-Ouest",
+    "division": "Département",
+    "divisionPh": "Imprimé sur les bulletins, ex. Fako",
+    "nextTermResumption": "Rentrée du prochain trimestre",
+    "nextTermResumptionHint": "Imprimée au bas de chaque bulletin.",
+    "cardLanguage": "Langue des bulletins",
+    "cardLanguageHint": "Tous les bulletins de l’établissement sont imprimés dans cette langue, quel que soit l’utilisateur qui les consulte ou les réédite."
   },
   "examDetail": {
     "statusDraft": "Brouillon",

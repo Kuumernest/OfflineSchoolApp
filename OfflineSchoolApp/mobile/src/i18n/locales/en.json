@@ -2207,7 +2207,19 @@
     "caSplitHint": "CA and Test must add up to 100%. The sequence mark is CA x its weight plus Test x its weight.",
     "caWeightSum": "CA and Test must add up to 100% (currently {{total}}%)",
     "caWeightNegative": "Weights cannot be negative",
-    "caWeightInvalid": "Weights must be numbers"
+    "caWeightInvalid": "Weights must be numbers",
+    "typeCollegeGeneral": "Collège – general",
+    "typeCollegeTechnical": "Collège – technical",
+    "typeLyceeGeneral": "Lycée – general",
+    "typeLyceeTechnical": "Lycée – technical",
+    "region": "Region",
+    "regionPh": "Printed on report cards, e.g. South West",
+    "division": "Division",
+    "divisionPh": "Printed on report cards, e.g. Fako",
+    "nextTermResumption": "Next term resumes",
+    "nextTermResumptionHint": "Printed at the foot of every report card.",
+    "cardLanguage": "Report card language",
+    "cardLanguageHint": "Every report card of the school prints in this language, whoever views or reissues it."
   },
   "examDetail": {
     "statusDraft": "Draft",

@@ -299,7 +299,10 @@ export const fetchSchoolSettings = async (schoolId) => {
         await updateLocalSchoolCache(schoolId, school);
       }
 
-      return school;
+      // Marked so the screen knows every field came from the server. The
+      // offline copy keeps only a few, and saving the rest back as blanks
+      // would wipe them (region, division, report-card language…).
+      return school ? { ...school, _fromServer: true } : school;
     } catch (err) {
       console.warn("[settings] fetchSchoolSettings API failed, using cache:", err.message);
     }

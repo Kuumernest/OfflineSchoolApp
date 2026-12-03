@@ -76,14 +76,31 @@ const ROLE_LABEL_KEYS = {
 /** A role pill: the role's accent badge (never grey). */
 const roleBadge = (role) => accentBadge(roleAccent(role));
 
+// Cameroon's school types, as web offers them: Collège and Lycée, each
+// general or technical.
 const SCHOOL_TYPES = [
-  { value: "primary",    labelKey: "adminSettings.typePrimary"    },
+  { value: "primary",           labelKey: "adminSettings.typePrimary"          },
+  { value: "college_general",   labelKey: "adminSettings.typeCollegeGeneral"   },
+  { value: "college_technical", labelKey: "adminSettings.typeCollegeTechnical" },
+  { value: "lycee_general",     labelKey: "adminSettings.typeLyceeGeneral"     },
+  { value: "lycee_technical",   labelKey: "adminSettings.typeLyceeTechnical"   },
+  { value: "combined",          labelKey: "adminSettings.typeCombined"         },
+  { value: "other",             labelKey: "adminSettings.typeOther"            },
+];
+
+// Types a school may have saved before; not offered, but shown (selected)
+// when it is the school's current value, as on web.
+const LEGACY_SCHOOL_TYPES = [
   { value: "jhs",        labelKey: "adminSettings.typeJhs"        },
   { value: "shs",        labelKey: "adminSettings.typeShs"        },
-  { value: "combined",   labelKey: "adminSettings.typeCombined"   },
   { value: "vocational", labelKey: "adminSettings.typeVocational" },
   { value: "university", labelKey: "adminSettings.typeUniversity" },
-  { value: "other",      labelKey: "adminSettings.typeOther"      },
+];
+
+const REPORT_LANGUAGES = [
+  // Each language named in itself, as on web.
+  { value: "en", label: "English"  },
+  { value: "fr", label: "Français" },
 ];
 
 const TERM_SYSTEMS = [
@@ -195,6 +212,13 @@ const SchoolSection = ({ schoolId }) => {
   ]);
   const [schoolStartTime, setSchoolStartTime] = useState("07:30");
   const [schoolEndTime,   setSchoolEndTime]   = useState("15:30");
+  const [region,             setRegion]             = useState("");
+  const [division,           setDivision]           = useState("");
+  const [nextTermResumption, setNextTermResumption] = useState("");
+  const [defaultLanguage,    setDefaultLanguage]    = useState("en");
+  // True only when the form was filled from the server, not the offline copy
+  // (which lacks the four fields above): only then are they sent back.
+  const [fullyLoaded,        setFullyLoaded]        = useState(false);
 
   const [logoStatus, setLogoStatus] = useState("loading");
   const [logoUri,    setLogoUri]    = useState(null);
@@ -241,6 +265,11 @@ const SchoolSection = ({ schoolId }) => {
     );
     setSchoolStartTime(d.schoolStartTime || "07:30");
     setSchoolEndTime(d.schoolEndTime     || "15:30");
+    setRegion(d.region                   || "");
+    setDivision(d.division               || "");
+    setNextTermResumption(d.nextTermResumption || "");
+    setDefaultLanguage(d.defaultLanguage === "fr" ? "fr" : "en");
+    setFullyLoaded(d._fromServer === true);
 
     const rawLogo    = d.logo || d.logoUrl || d.logo_url || null;
     const normalised = normaliseLogo(rawLogo);
@@ -332,6 +361,15 @@ const SchoolSection = ({ schoolId }) => {
         schoolDays,
         schoolStartTime:    schoolStartTime.trim(),
         schoolEndTime:      schoolEndTime.trim(),
+        // Saved as web saves them (admin.routes.js PUT /school-info). Only
+        // when read from the server: from the offline copy they are blank
+        // and would erase what the school set.
+        ...(fullyLoaded ? {
+          region:             region.trim(),
+          division:           division.trim(),
+          nextTermResumption: nextTermResumption.trim(),
+          defaultLanguage,
+        } : {}),
         ...(cleanedBase64 ? { logoBase64: cleanedBase64 } : {}),
         ...(logoStatus === "empty" ? { removeLogo: true } : {}),
       });
@@ -462,7 +500,10 @@ const SchoolSection = ({ schoolId }) => {
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={sc.chipRow}
           >
-            {SCHOOL_TYPES.map((opt) => (
+            {[
+              ...SCHOOL_TYPES,
+              ...LEGACY_SCHOOL_TYPES.filter((o) => o.value === schoolType),
+            ].map((opt) => (
               <TouchableOpacity
                 key={opt.value}
                 style={[sc.chip, schoolType === opt.value && sc.chipActive]}
@@ -598,6 +639,31 @@ const SchoolSection = ({ schoolId }) => {
             </SettingRow>
           </View>
         </View>
+        {/* The regional and divisional delegations printed down the margins of
+            every report card. Blank falls back to the region and city above.
+            Shown only when read from the server (see fullyLoaded). */}
+        {fullyLoaded && (<>
+        <SettingRow label={t("adminSettings.region")}>
+          <TextInput
+            style={styles.input}
+            value={region}
+            onChangeText={setRegion}
+            placeholder={t("adminSettings.regionPh")}
+            autoCapitalize="words"
+            maxLength={120}
+          />
+        </SettingRow>
+        <SettingRow label={t("adminSettings.division")}>
+          <TextInput
+            style={styles.input}
+            value={division}
+            onChangeText={setDivision}
+            placeholder={t("adminSettings.divisionPh")}
+            autoCapitalize="words"
+            maxLength={120}
+          />
+        </SettingRow>
+        </>)}
       </Card>
 
       {/* ── Academic Calendar ── */}
@@ -640,6 +706,39 @@ const SchoolSection = ({ schoolId }) => {
             />
           </View>
         </View>
+        {fullyLoaded && (
+          <>
+            <DateField
+              label={t("adminSettings.nextTermResumption")}
+              value={nextTermResumption}
+              onChange={setNextTermResumption}
+              hint={t("adminSettings.nextTermResumptionHint")}
+            />
+            <SettingRow
+              label={t("adminSettings.cardLanguage")}
+              hint={t("adminSettings.cardLanguageHint")}
+            >
+              <View style={styles.segmented}>
+                {REPORT_LANGUAGES.map((opt) => (
+                  <TouchableOpacity
+                    key={opt.value}
+                    style={[styles.segment, defaultLanguage === opt.value && styles.segmentActive]}
+                    onPress={() => setDefaultLanguage(opt.value)}
+                  >
+                    <Text
+                      style={[
+                        styles.segmentText,
+                        defaultLanguage === opt.value && styles.segmentTextActive,
+                      ]}
+                    >
+                      {opt.label}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </SettingRow>
+          </>
+        )}
         <SettingRow label={t("adminSettings.schoolDays")}>
           <View style={sc.dayRow}>
             {DAYS_OF_WEEK.map((day) => {
