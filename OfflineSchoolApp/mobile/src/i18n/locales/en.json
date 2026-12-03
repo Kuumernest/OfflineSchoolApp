@@ -8769,6 +8769,23 @@
       "promoNotUsed": "Not used to decide promotion. Promotion uses the annual average and the class bar.",
       "seqShort": "Seq %{n}"
     },
+    "rules": {
+      "title": "How results are calculated",
+      "intro": "The same for every school. Nothing here is a setting: a school sets its promotion bars, on Promotion → Progression.",
+      "year": "Academic year",
+      "statement": {
+        "sequence": "Sequence average: each subject's mark out of 20 (CA blended in by the school's CA/paper split when CA is on; the paper alone when CA is off), weighted by the subject's coefficient.",
+        "absent": "A subject marked absent or exempt, or with no paper mark, is left out — mark and coefficient. A 0 entered by a teacher is a real 0 and counts. A pupil with no paper mark in any subject has no sequence result.",
+        "grading": "Term and annual results carry the school's own grade bands, the same bands the report card prints under them.",
+        "promotion": "Promotion: the published annual average, out of 20, against the class's bar for the year. At or above the bar: promoted. Below: repeats. Final-year class: graduates. No published annual result, or a term of the year not published: needs a decision. Promotion exams do not count.",
+        "published": "A published result is never recomputed. To correct one, unpublish it first; the change is then computed the same way."
+      },
+      "defaultBarSchool": "A class without its own bar is judged against the school's bar: %{bar}/20.",
+      "defaultBarPassMark": "A class without its own bar is judged against the pass mark: %{bar}/20.",
+      "editBars": "Set the bars on Promotion → Progression.",
+      "counts": "This year: %{published} published results (kept exactly as issued) and %{unpublished} unpublished (computed this way the next time they are processed).",
+      "unavailable": "The year's rules could not be read."
+    },
     "noPermission": "Your account cannot change these settings."
   }
 }

@@ -29,6 +29,7 @@ import LanguageSwitcher from "../../../src/components/LanguageSwitcher";
 import { useAuthStore }    from "../../../src/store/auth.store";
 import { hasPermission }   from "../../../src/utils/authHelpers";
 import AcademicStructureSection from "../../../src/components/settings/AcademicStructureSection";
+import CalculationRulesSection  from "../../../src/components/settings/CalculationRulesSection";
 import DateField           from "../../../src/components/DateField";
 import {
   fetchProfile,
@@ -67,6 +68,7 @@ const SECTIONS = [
   // show before is listed only for an account holding the permission its
   // endpoint reads with (backend/src/config/permissions.js keys).
   { id: "academicStructure", labelKey: "settingsMore.tabs.secAcademicStructure", icon: "calendar-outline", accent: "teal", perm: "settings.view" },
+  { id: "calculationRules",  labelKey: "settingsMore.tabs.secCalculationRules",  icon: "calculator-outline", accent: "slate", perm: "settings.view" },
   { id: "admins",   labelKey: "adminSettings.secAdmins",    icon: "shield-outline",        accent: roleAccent("admin") },
   { id: "idcards",   labelKey: "adminSettings.secIdCards",   icon: "card-outline",          accent: "blue"   },
   { id: "analytics", labelKey: "adminSettings.secAnalytics", icon: "bar-chart-outline",     accent: "slate"  },
@@ -1720,6 +1722,9 @@ export default function AdminSettings() {
         )}
         {activeSection === "academicStructure" && (
           <AcademicStructureSection schoolId={schoolId} />
+        )}
+        {activeSection === "calculationRules" && (
+          <CalculationRulesSection schoolId={schoolId} />
         )}
         {activeSection === "admins" && (
           <AdminsSection

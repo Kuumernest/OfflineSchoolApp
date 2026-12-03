@@ -8769,6 +8769,23 @@
       "promoNotUsed": "N'est pas utilisé pour décider du passage. Le passage utilise la moyenne annuelle et le seuil de la classe.",
       "seqShort": "Séq. %{n}"
     },
+    "rules": {
+      "title": "Comment les résultats sont calculés",
+      "intro": "Identique pour toutes les écoles. Rien ici n'est un réglage : une école fixe ses seuils de passage, dans Promotion → Progression.",
+      "year": "Année scolaire",
+      "statement": {
+        "sequence": "Moyenne de séquence : la note de chaque matière sur 20 (CC intégré selon la répartition CC/épreuve de l'école quand le CC est activé ; l'épreuve seule sinon), pondérée par le coefficient de la matière.",
+        "absent": "Une matière notée absente ou dispensée, ou sans note d'épreuve, est retirée — note et coefficient. Un 0 saisi par l'enseignant est un vrai 0 et compte. Un élève sans aucune note d'épreuve n'a pas de résultat de séquence.",
+        "grading": "Les résultats trimestriels et annuels portent les mentions propres à l'école, les mêmes que le bulletin imprime en dessous.",
+        "promotion": "Passage : la moyenne annuelle publiée, sur 20, comparée au seuil de la classe pour l'année. Au seuil ou au-dessus : admis. En dessous : redouble. Classe terminale : diplômé. Pas de résultat annuel publié, ou un trimestre non publié : décision à prendre. Les examens de passage ne comptent pas.",
+        "published": "Un résultat publié n'est jamais recalculé. Pour le corriger, annulez d'abord sa publication ; la correction est alors calculée de la même façon."
+      },
+      "defaultBarSchool": "Une classe sans seuil propre est jugée au seuil de l'école : %{bar}/20.",
+      "defaultBarPassMark": "Une classe sans seuil propre est jugée à la moyenne de réussite : %{bar}/20.",
+      "editBars": "Fixer les seuils dans Promotion → Progression.",
+      "counts": "Cette année : %{published} résultats publiés (conservés tels qu'émis) et %{unpublished} non publiés (calculés ainsi au prochain traitement).",
+      "unavailable": "Impossible de lire les règles de l'année."
+    },
     "noPermission": "Votre compte ne peut pas modifier ces paramètres."
   }
 }

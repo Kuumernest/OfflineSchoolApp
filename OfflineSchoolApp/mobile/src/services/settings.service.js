@@ -540,3 +540,19 @@ export const saveAcademicStructure = async (schoolId, academicYear, {
   });
   return res.data?.structure ?? null;
 };
+
+// ═════════════════════════════════════════════════════════════════════════════
+// SECTION 10 — CALCULATION RULES (read only)
+// ═════════════════════════════════════════════════════════════════════════════
+
+/**
+ * GET /api/academic-structure/:schoolId/:year/rules (backend
+ * academicStructure.routes.js:287, settings.view): { rules, bars, platform,
+ * impact }. Web: services/academicRules.service.ts:65.
+ */
+export const fetchCalculationRules = async (schoolId, academicYear) => {
+  const res = await api.get(
+    `/academic-structure/${encodeURIComponent(schoolId)}/${encodeURIComponent(academicYear)}/rules`
+  );
+  return res.data ?? null;
+};
