@@ -7825,5 +7825,21 @@
     "modTitle": "My pay",
     "modDesc": "Payslips and payroll queries",
     "settingsSub": "Your payslips and payroll queries"
+  },
+  "feeReverse": {
+    "action": "Reverse",
+    "title": "Reverse this payment?",
+    "body": "Payment {{receipt}} of {{amount}} stays on record, and a matching negative entry cancels it. The pupil's balance goes back up by {{amount}}.",
+    "reasonLabel": "Reason",
+    "reasonPh": "e.g. Entered on the wrong pupil",
+    "reasonHint": "Required. It is kept with the reversal.",
+    "confirm": "Reverse payment",
+    "done": "Payment reversed",
+    "doneBody": "The balance has been updated.",
+    "failed": "Could not reverse the payment",
+    "alreadyReversed": "This payment has already been reversed.",
+    "isReversal": "This entry is itself a reversal and cannot be reversed.",
+    "badgeReversed": "Reversed",
+    "badgeReversal": "Reversal"
   }
 }

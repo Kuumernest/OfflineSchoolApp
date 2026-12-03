@@ -7825,5 +7825,21 @@
     "modTitle": "Ma paie",
     "modDesc": "Bulletins et réclamations de paie",
     "settingsSub": "Vos bulletins et réclamations de paie"
+  },
+  "feeReverse": {
+    "action": "Annuler",
+    "title": "Annuler ce paiement ?",
+    "body": "Le paiement {{receipt}} de {{amount}} reste enregistré, et une écriture négative du même montant l'annule. Le solde de l'élève augmente de {{amount}}.",
+    "reasonLabel": "Motif",
+    "reasonPh": "ex. Saisi sur le mauvais élève",
+    "reasonHint": "Obligatoire. Il est conservé avec l'annulation.",
+    "confirm": "Annuler le paiement",
+    "done": "Paiement annulé",
+    "doneBody": "Le solde a été mis à jour.",
+    "failed": "Impossible d'annuler le paiement",
+    "alreadyReversed": "Ce paiement a déjà été annulé.",
+    "isReversal": "Cette écriture est elle-même une annulation et ne peut pas être annulée.",
+    "badgeReversed": "Annulé",
+    "badgeReversal": "Annulation"
   }
 }

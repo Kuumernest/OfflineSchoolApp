@@ -354,6 +354,63 @@ export const pullStudentAccount = async ({ schoolId, studentId, academicYear }) 
   };
 };
 
+// ─────────────────────────────────────────────────────────────────────────────
+// REVERSING A PAYMENT — online only
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Reverse one payment: the server appends a row with the opposite sign and
+ * marks the original. Nothing is edited or deleted.
+ *
+ * Online only, deliberately. The server refuses a second reversal of the same
+ * payment (409 ALREADY_REVERSED), and a reversal queued on a phone could meet
+ * one made at the office desk in the meantime — the bursar should find that
+ * out now, not when the outbox stalls. The caller checks the connection first.
+ *
+ * `_id` is chosen here so a retry after a lost reply is answered as a replay
+ * (200) rather than a second reversal or a 409.
+ *
+ * On success both rows are written into the local mirror straight away, so
+ * the screen shows the reversal even if the refresh that follows fails.
+ *
+ * @returns {Promise<{ reversal: object, totals: object|null }>}
+ */
+export const reversePayment = async ({ schoolId, paymentId, reason, reversalId = generateUUID() }) => {
+  const why = String(reason ?? "").trim();
+  if (!paymentId) throw new Error("paymentId is required");
+  if (!why) throw appError("serverRefusal.REASON_REQUIRED", "A reason is required to reverse a payment");
+
+  const { data } = await api.post(`/fees/payments/${paymentId}/reverse`, {
+    _id: reversalId,
+    schoolId,
+    reason: why,
+  });
+  const reversal = data?.data ?? null;
+
+  if (reversal?._id) {
+    const db = await getDatabase();
+    await ensureSchema(db);
+    await db.runAsync(
+      `INSERT OR REPLACE INTO ${PAYMENTS}
+         (id, school_id, student_id, academic_year, term, amount, method,
+          reference, note, receipt_no, received_at, reverses_id,
+          reversed_by_id, _synced, _synced_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
+      [reversal._id, schoolId, reversal.studentId, reversal.academicYear,
+       reversal.term ?? null, reversal.amount, reversal.method ?? "cash",
+       reversal.reference ?? null, reversal.note ?? null,
+       reversal.receiptNo ?? null, reversal.receivedAt ?? nowIso(),
+       reversal.reversesId ?? String(paymentId), null, nowIso()]
+    ).catch(() => {});
+    await db.runAsync(
+      `UPDATE ${PAYMENTS} SET reversed_by_id = ? WHERE id = ?`,
+      [String(reversal._id), String(paymentId)]
+    ).catch(() => {});
+  }
+
+  return { reversal, totals: data?.totals ?? null };
+};
+
 export default {
   recordPayment,
   getStudentAccount,
@@ -361,4 +418,5 @@ export default {
   listPendingPayments,
   pullStudentAccount,
   pullOutstanding,
+  reversePayment,
 };

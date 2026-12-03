@@ -11,10 +11,10 @@
 // PROVISIONAL receipt (receipt.service.js), identified by a provisional
 // reference from the payment id; once confirmed, the server's official one.
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput,
-  ActivityIndicator, Alert, KeyboardAvoidingView, StatusBar,
+  ActivityIndicator, Alert, KeyboardAvoidingView, StatusBar, Modal,
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -27,6 +27,9 @@ import { useTranslation } from "../../../src/i18n/useTranslation";
 import { formatMoney, formatDateShort } from "../../../src/i18n/format";
 import { useAuthStore }   from "../../../src/store/auth.store";
 import { errorText } from "../../../src/utils/appError";
+import { hasPermission } from "../../../src/utils/authHelpers";
+import { generateUUID } from "../../../src/utils/idHelpers";
+import { requireOnline, needsInternetFailureText } from "../../../src/hooks/useNeedsInternet";
 import { COLORS, ACCENT, SEMANTIC } from "../../../src/theme/colors";
 import { HeaderIcon, IconSquare } from "../../../src/components/Tinted";
 
@@ -50,6 +53,15 @@ const C = {
 
 const METHODS = ["cash", "mobile_money", "bank", "cheque"];
 
+/** Who held fees.manage before the permission list existed (FINANCE_ROLES). */
+const FINANCE_ROLES = ["super_admin", "school_admin", "bursar"];
+
+/** Server refusals of a reversal, said in the person's language. */
+const REVERSE_CODE_KEYS = {
+  ALREADY_REVERSED: "feeReverse.alreadyReversed",
+  IS_REVERSAL:      "feeReverse.isReversal",
+};
+
 export default function StudentFeeScreen() {
   const router   = useRouter();
   const { t, locale } = useTranslation();
@@ -65,6 +77,16 @@ export default function StudentFeeScreen() {
   const [amount,    setAmount]    = useState("");
   const [method,    setMethod]    = useState("cash");
   const [reference, setReference] = useState("");
+
+  // Reversing a payment: the row being reversed, the reason typed, and the id
+  // the reversal will carry - fixed while the dialog is open, so pressing
+  // again after a lost reply is a replay on the server, not a second attempt.
+  const [reverseTarget, setReverseTarget] = useState(null);
+  const [reverseReason, setReverseReason] = useState("");
+  const [reversing,     setReversing]     = useState(false);
+  const reversalIdRef = useRef(null);
+  // Mirrors the server's fees.manage check on POST /fees/payments/:id/reverse.
+  const canReverse = hasPermission("fees.manage", FINANCE_ROLES);
 
   const academicYear = String(year || "");
 
@@ -145,6 +167,54 @@ export default function StudentFeeScreen() {
         { text: t("common.print"), onPress: () => sendReceipt(p._id, "print") },
       ],
     );
+  };
+
+  /** Open the reason dialog - online only, so say so first when offline. */
+  const askReverse = async (p) => {
+    if (!(await requireOnline(t, { title: t("feeReverse.title") }))) return;
+    reversalIdRef.current = generateUUID();
+    setReverseReason("");
+    setReverseTarget(p);
+  };
+
+  const closeReverse = () => {
+    if (reversing) return;
+    setReverseTarget(null);
+    setReverseReason("");
+  };
+
+  const confirmReverse = async () => {
+    const reason = reverseReason.trim();
+    if (!reverseTarget || !reason) return;
+    // The connection may have gone while the reason was being typed.
+    if (!(await requireOnline(t, { title: t("feeReverse.title") }))) return;
+    setReversing(true);
+    try {
+      await FeeService.reversePayment({
+        schoolId,
+        paymentId:  reverseTarget._id,
+        reason,
+        reversalId: reversalIdRef.current,
+      });
+      setReverseTarget(null);
+      setReverseReason("");
+      await load();
+      Alert.alert(t("feeReverse.done"), t("feeReverse.doneBody"));
+    } catch (err) {
+      const code = err?.response?.data?.code;
+      const key  = REVERSE_CODE_KEYS[code];
+      Alert.alert(
+        t("feeReverse.failed"),
+        key ? t(key) : needsInternetFailureText(t, err, "feeReverse.failed"),
+      );
+      // Someone else got there first: show the row as it now stands.
+      if (key) {
+        setReverseTarget(null);
+        await load();
+      }
+    } finally {
+      setReversing(false);
+    }
   };
 
   const submit = async () => {
@@ -327,7 +397,11 @@ export default function StudentFeeScreen() {
           {(account?.payments?.length ?? 0) === 0 ? (
             <Text style={styles.empty}>{t("fees.noPayments")}</Text>
           ) : (
-            account.payments.map((p) => (
+            account.payments.map((p) => {
+              const isReversal = Boolean(p.reversesId);
+              const isReversed = Boolean(p.reversedById);
+              const struck     = isReversal || isReversed;
+              return (
               <View key={p._id} style={[styles.line, styles.paymentLine]}>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={styles.lineLabel} numberOfLines={1}>
@@ -342,6 +416,29 @@ export default function StudentFeeScreen() {
                   <Text style={styles.lineMeta}>
                     {formatDateShort(p.receivedAt)} · {t(`method.${p.method}`)}
                   </Text>
+                  {struck && (
+                    <View style={styles.badgeRow}>
+                      <View style={styles.badgeDanger}>
+                        <Text style={styles.badgeDangerText}>
+                          {isReversal ? t("feeReverse.badgeReversal") : t("feeReverse.badgeReversed")}
+                        </Text>
+                      </View>
+                    </View>
+                  )}
+                  {/* Only a row the server has: an unsynced one has nothing to reverse yet. */}
+                  {canReverse && !struck && p.isSynced && (
+                    <TouchableOpacity
+                      onPress={() => askReverse(p)}
+                      disabled={reversing}
+                      hitSlop={6}
+                      accessibilityRole="button"
+                      accessibilityLabel={t("feeReverse.action")}
+                      style={styles.reverseBtn}
+                    >
+                      <Ionicons name="arrow-undo-outline" size={13} color={C.danger} />
+                      <Text style={styles.reverseText}>{t("feeReverse.action")}</Text>
+                    </TouchableOpacity>
+                  )}
                 </View>
                 {!p.isSynced && (
                   <Ionicons
@@ -351,6 +448,8 @@ export default function StudentFeeScreen() {
                     style={{ marginRight: 6 }}
                   />
                 )}
+                {/* As on web: no receipt for a reversed payment or a reversal. */}
+                {!struck && (
                 <TouchableOpacity
                   onPress={() => offerReceipt(p)}
                   disabled={printing !== null}
@@ -363,19 +462,76 @@ export default function StudentFeeScreen() {
                     ? <ActivityIndicator size="small" color={C.primary} />
                     : <Ionicons name="print-outline" size={16} color={C.primary} />}
                 </TouchableOpacity>
+                )}
                 <Text
                   style={[
                     styles.lineAmount,
                     { color: p.amount < 0 ? C.danger : C.success },
+                    isReversed && styles.lineAmountStruck,
                   ]}
                 >
                   {formatMoney(p.amount)}
                 </Text>
               </View>
-            ))
+              );
+            })
           )}
         </View>
       </ScrollView>
+
+      {/* Reverse a payment: the server needs a reason, so ask for one. */}
+      <Modal
+        visible={reverseTarget !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={closeReverse}
+      >
+        <KeyboardAvoidingView style={styles.modalBackdrop} behavior="padding">
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>{t("feeReverse.title")}</Text>
+            <Text style={styles.modalBody}>
+              {t("feeReverse.body", {
+                amount:  formatMoney(reverseTarget?.amount ?? 0),
+                receipt: reverseTarget?.receiptNo || "—",
+              })}
+            </Text>
+
+            <Text style={styles.label}>{t("feeReverse.reasonLabel")}</Text>
+            <TextInput
+              style={[styles.input, styles.reasonInput]}
+              value={reverseReason}
+              onChangeText={setReverseReason}
+              placeholder={t("feeReverse.reasonPh")}
+              placeholderTextColor={C.inkFaint}
+              multiline
+              editable={!reversing}
+              autoFocus
+            />
+            <Text style={styles.hint}>{t("feeReverse.reasonHint")}</Text>
+
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={styles.modalCancel}
+                onPress={closeReverse}
+                disabled={reversing}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.modalCancelText}>{t("common.cancel")}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalDanger, (!reverseReason.trim() || reversing) && styles.submitOff]}
+                onPress={confirmReverse}
+                disabled={!reverseReason.trim() || reversing}
+                activeOpacity={0.85}
+              >
+                {reversing
+                  ? <ActivityIndicator color={COLORS.onPrimary} />
+                  : <Text style={styles.submitText}>{t("feeReverse.confirm")}</Text>}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
     </KeyboardAvoidingView>
   );
 }
@@ -452,4 +608,39 @@ const styles = StyleSheet.create({
   lineMeta:   { marginTop: 2, fontSize: 11, color: COLORS.textSecondary },
   lineAmount: { fontSize: 13, fontWeight: "600", color: C.ink, fontVariant: ["tabular-nums"] },
   empty:      { fontSize: 12, color: COLORS.textSecondary, paddingVertical: 8 },
+  lineAmountStruck: { color: C.inkFaint, textDecorationLine: "line-through" },
+
+  badgeRow: { flexDirection: "row", marginTop: 4 },
+  badgeDanger: {
+    paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999,
+    backgroundColor: C.dangerBg, borderWidth: 1, borderColor: SEMANTIC.error.box,
+  },
+  badgeDangerText: { fontSize: 10, fontWeight: "700", color: C.danger },
+  reverseBtn: {
+    flexDirection: "row", alignItems: "center", gap: 4,
+    alignSelf: "flex-start", marginTop: 4, paddingVertical: 2,
+  },
+  reverseText: { fontSize: 11, fontWeight: "600", color: C.danger },
+
+  modalBackdrop: {
+    flex: 1, justifyContent: "center", padding: 20,
+    backgroundColor: "rgba(17, 24, 39, 0.45)",
+  },
+  modalCard: {
+    backgroundColor: C.surface, borderRadius: 14, padding: 18,
+    borderWidth: 1, borderColor: C.line,
+  },
+  modalTitle: { fontSize: 16, fontWeight: "700", color: C.ink },
+  modalBody:  { marginTop: 6, fontSize: 13, color: C.inkMuted, lineHeight: 18 },
+  reasonInput: { height: 80, paddingTop: 10, textAlignVertical: "top" },
+  modalActions: { flexDirection: "row", gap: 10, marginTop: 16 },
+  modalCancel: {
+    flex: 1, height: 44, borderRadius: 10, borderWidth: 1, borderColor: C.line,
+    alignItems: "center", justifyContent: "center", backgroundColor: C.surface,
+  },
+  modalCancelText: { fontSize: 14, fontWeight: "600", color: C.inkBody },
+  modalDanger: {
+    flex: 1, height: 44, borderRadius: 10, backgroundColor: C.danger,
+    alignItems: "center", justifyContent: "center",
+  },
 });
