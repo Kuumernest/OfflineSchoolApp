@@ -8049,5 +8049,19 @@
       "other": "My classes – {{count}} classes"
     },
     "savedForDay": "Register dated {{date}}."
+  },
+  "examMore": {
+    "saveDraft": "Save draft",
+    "submit": "Submit",
+    "draftSavedTitle": "Draft saved",
+    "draftSavedOfflineTitle": "Draft saved offline",
+    "draftSavedBody": {
+      "one": "%{count} mark saved as a draft. The subject is not submitted yet — blank cells were left as they were.",
+      "other": "%{count} marks saved as a draft. The subject is not submitted yet — blank cells were left as they were."
+    },
+    "draftSavedOfflineBody": {
+      "one": "%{count} mark saved on this device as a draft. It will upload when you are back online; the subject is not submitted yet.",
+      "other": "%{count} marks saved on this device as a draft. They will upload when you are back online; the subject is not submitted yet."
+    }
   }
 }

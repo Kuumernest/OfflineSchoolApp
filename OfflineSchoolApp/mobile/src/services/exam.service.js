@@ -576,24 +576,55 @@ const saveBulkScores = async ({
   // write with 423 REASON_REQUIRED without it, and only an administrator may
   // give one at all.
   changeReason = null,
+  // A draft: the sheet so far, blanks allowed, NOT submitted for approval —
+  // web sends the same flag (web/src/pages/exams/[id]/index.tsx handleSave,
+  // `draft`). The server drops blank rows of a draft rather than refusing
+  // them, and only a non-draft save flips the subject to "submitted"
+  // (backend/src/routes/exam.routes.js POST /:examId/scores/bulk, `draft`).
+  draft = false,
 }) => {
   if (!examId)    throw new Error("examId is required");
   if (!classId)   throw new Error("classId is required");
   if (!subjectId) throw new Error("subjectId is required");
 
+  // The server's own isBlank (exam.routes.js bulk scores): a draft's blank
+  // rows are left alone there, so they are left alone here too — written to
+  // neither the device copy nor the request. Otherwise the phone would show a
+  // cleared cell the server never cleared.
+  const isBlank = (s) => s && !s.isAbsent && !s.isExempt &&
+    (s.score === null || s.score === undefined || s.score === "");
+  const isDraft = draft === true;
+  const rows = isDraft ? (scores || []).filter((s) => !isBlank(s)) : scores;
+
+  // The same sheet's queued entries. A submit and a draft keep separate keys:
+  // a draft queued while a submit is still waiting must not replace it (the
+  // coalescing enqueue replaces the payload), or the subject would never be
+  // submitted — it queues behind it instead, as web's draft after a submit
+  // leaves the subject submitted. A submit carries the whole sheet, so any
+  // draft still waiting is superseded and dropped before it is sent, where it
+  // would otherwise land after the submit with older marks. Dropped only once
+  // the submit was accepted or queued: a refused submit leaves the draft's
+  // entry carrying its marks.
+  const sheetKey = `exam-scores:${examId}:${classId}:${subjectId}`;
+  const draftKey = `${sheetKey}:draft`;
+  const dropQueuedDraft = () => (isDraft ? null : Promise.resolve()
+    .then(() => MutationQueue.cancelUnsent(draftKey))
+    .catch(() => {}));
+
   // Captured before the local write, so a refusal can be undone. See the note
   // on snapshotScores: an offline failure is queued and will go; a refusal is
   // never going anywhere and must not be left on the device looking saved.
   const before = await ExamCache.snapshotScores(
-    examId, subjectId, scores.map((s) => s.studentId)
+    examId, subjectId, rows.map((s) => s.studentId)
   );
 
   const localIds = await ExamCache.saveScoresLocal({
-    examId, classId, subjectId, examSubjectId, schoolId, scores, enteredBy,
+    examId, classId, subjectId, examSubjectId, schoolId, scores: rows, enteredBy,
   });
 
   const body = {
-    classId, subjectId, examSubjectId, scores, schoolId,
+    classId, subjectId, examSubjectId, scores: rows, schoolId,
+    ...(isDraft ? { draft: true } : {}),
     ...(changeReason ? { changeReason } : {}),
   };
 
@@ -611,7 +642,8 @@ const saveBulkScores = async ({
       ).catch(() => {});
     }
 
-    return { ...res.data, success: true, queued: false, saved: localIds.length };
+    await dropQueuedDraft();
+    return { ...res.data, success: true, queued: false, saved: localIds.length, draft: isDraft };
   } catch (err) {
     if (!isOfflineError(err)) {
       // The server refused. Undo the optimistic write rather than leave the
@@ -621,8 +653,9 @@ const saveBulkScores = async ({
       throw err;
     }
 
+    await dropQueuedDraft();
     await MutationQueue.enqueue({
-      entityKey: `exam-scores:${examId}:${classId}:${subjectId}`,
+      entityKey: isDraft ? draftKey : sheetKey,
       method: "POST",
       endpoint: `/exams/${examId}/scores/bulk`,
       payload: { ...body, __local: { table: "exam_scores", ids: localIds } },
@@ -631,7 +664,7 @@ const saveBulkScores = async ({
     console.log(
       `[ExamService] ${localIds.length} score(s) saved offline — queued for upload`
     );
-    return { success: true, queued: true, saved: localIds.length };
+    return { success: true, queued: true, saved: localIds.length, draft: isDraft };
   }
 };
 

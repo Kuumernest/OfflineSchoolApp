@@ -944,8 +944,12 @@ const ScoreEntry = ({
 
   const markAllPresent = useCallback(() => markAll(students), [markAll, students]);
 
-  const handleSave = useCallback(async () => {
+  // `draft`: "Save draft" — keeps blanks and does not submit, as web's
+  // (web/src/pages/exams/[id]/index.tsx handleSave(changeReason, draft)).
+  // The header's Submit passes nothing and behaves exactly as before.
+  const handleSave = useCallback(async (draft = false) => {
     if (saving) return;
+    const isDraft = draft === true;
     if (students.length === 0) {
       Alert.alert(t("marksEntry.noStudentsTitle"), t("marksEntry.noStudentsToSave"));
       return;
@@ -990,7 +994,11 @@ Check: ${names}${invalid.length > 3 ? " …" : ""}` : "")
       return;
     }
 
-    const unentered = records.filter((r) => !r.isAbsent && r.score === null);
+    // Submitting wants every present pupil marked; a draft may be unfinished
+    // — that is what a draft is (web: `draft ? [] : records.filter(...)`).
+    const unentered = isDraft
+      ? []
+      : records.filter((r) => !r.isAbsent && r.score === null);
 
     const doSave = async (changeReason) => {
       try {
@@ -998,9 +1006,21 @@ Check: ${names}${invalid.length > 3 ? " …" : ""}` : "")
         const saveRes = await ExamService.saveBulkScores({
           examId, classId, subjectId, examSubjectId,
           scores: records, schoolId,
+          ...(isDraft ? { draft: true } : {}),
           ...(changeReason ? { changeReason } : {}),
         });
         setDirty(false);
+        setReasonPrompt(null);
+        setReasonText("");
+        if (isDraft) {
+          // Web stays on the sheet after a draft; so does this.
+          Alert.alert(
+            saveRes?.queued ? t("examMore.draftSavedOfflineTitle") : t("examMore.draftSavedTitle"),
+            t(saveRes?.queued ? "examMore.draftSavedOfflineBody" : "examMore.draftSavedBody",
+              { count: Number(saveRes?.saved) || 0 }),
+          );
+          return;
+        }
         Alert.alert(
           saveRes?.queued ? t("marksEntry.savedOffline") : t("marksEntry.saved"),
           t("marksEntry.savedFor", { count: records.length }) +
@@ -1012,8 +1032,6 @@ Check: ${names}${invalid.length > 3 ? " …" : ""}` : "")
             { text: t("common.done"), style: "cancel", onPress: () => onSaved("exit") },
           ]
         );
-        setReasonPrompt(null);
-        setReasonText("");
       } catch (err) {
         // 423 is the server asking for something the person can give, not a
         // failure to report and stop at. The marks were rolled back in the
@@ -1470,6 +1488,12 @@ export default function MarkEntryScreen() {
   // and the back guard knows whether marks would be lost.
   const [entrySaving, setEntrySaving] = useState(false);
   const [entryDirty,  setEntryDirty]  = useState(false);
+  // Which header button started the save in flight, for its spinner.
+  const [savingDraft, setSavingDraft] = useState(false);
+  const saveSheet = useCallback((draft) => {
+    setSavingDraft(draft);
+    saveRef.current?.(draft);
+  }, []);
 
   // Resolve className when missing from params
   useEffect(() => {
@@ -1510,7 +1534,8 @@ export default function MarkEntryScreen() {
         t("marksEntry.unsavedBody"),
         [
           { text: t("marksEntry.keepEditing"), style: "cancel" },
-          { text: t("marksEntry.saveNow"),     onPress: () => saveRef.current?.() },
+          { text: t("examMore.saveDraft"),     onPress: () => saveSheet(true) },
+          { text: t("marksEntry.saveNow"),     onPress: () => saveSheet(false) },
           { text: t("common.discard"),      style: "destructive", onPress: leaveStep },
         ]
       );
@@ -1518,7 +1543,7 @@ export default function MarkEntryScreen() {
     }
 
     leaveStep();
-  }, [step, entrySaving, entryDirty, leaveStep, t]);
+  }, [step, entrySaving, entryDirty, leaveStep, t, saveSheet]);
 
   // Route the Android hardware / gesture back through the same guard.
   useEffect(() => {
@@ -1580,14 +1605,30 @@ export default function MarkEntryScreen() {
 
         {step === 2 && (
           <TouchableOpacity
-            style={[ms.saveBtn, entrySaving && ms.saveBtnDisabled]}
-            onPress={() => saveRef.current?.()}
+            style={[ms.draftBtn, entrySaving && ms.saveBtnDisabled]}
+            onPress={() => saveSheet(true)}
             activeOpacity={0.8}
             disabled={entrySaving}
+            accessibilityRole="button"
+            accessibilityLabel={t("examMore.saveDraft")}
           >
-            {entrySaving
+            {entrySaving && savingDraft
+              ? <ActivityIndicator size="small" color="#4F46E5" />
+              : <Text style={ms.draftBtnText} numberOfLines={1}>{t("examMore.saveDraft")}</Text>}
+          </TouchableOpacity>
+        )}
+        {step === 2 && (
+          <TouchableOpacity
+            style={[ms.saveBtn, entrySaving && ms.saveBtnDisabled]}
+            onPress={() => saveSheet(false)}
+            activeOpacity={0.8}
+            disabled={entrySaving}
+            accessibilityRole="button"
+            accessibilityLabel={t("examMore.submit")}
+          >
+            {entrySaving && !savingDraft
               ? <ActivityIndicator size="small" color="#FFF" />
-              : <Text style={ms.saveBtnText}>{t("common.save")}</Text>}
+              : <Text style={ms.saveBtnText} numberOfLines={1}>{t("examMore.submit")}</Text>}
           </TouchableOpacity>
         )}
       </View>
@@ -1733,6 +1774,18 @@ const ms = StyleSheet.create({
   },
   saveBtnDisabled: { opacity: 0.6 },
   saveBtnText: { color: "#FFF", fontWeight: "700", fontSize: 14 },
+  draftBtn: {
+    borderWidth:       1,
+    borderColor:       "#C7D2FE",
+    backgroundColor:   "#FFF",
+    borderRadius:      10,
+    paddingVertical:   9,
+    paddingHorizontal: 10,
+    marginRight:       8,
+    alignItems:        "center",
+    justifyContent:    "center",
+  },
+  draftBtnText: { color: "#4F46E5", fontWeight: "700", fontSize: 13 },
   breadcrumb: {
     flexDirection:     "row",
     alignItems:        "center",

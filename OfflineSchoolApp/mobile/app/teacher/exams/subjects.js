@@ -540,7 +540,11 @@ function ScoreEntry({
     return () => clearTimeout(timer);
   }, [scores, isDirty, examId, subjectId]);
 
-  const handleSave = useCallback(async () => {
+  // `draft`: "Save draft" — keeps blanks and does not submit, as web's
+  // (web/src/pages/exams/[id]/index.tsx handleSave(changeReason, draft)).
+  // The header's Submit passes nothing and behaves exactly as before.
+  const handleSave = useCallback(async (draft = false) => {
+    const isDraft = draft === true;
     if (!safeStudents.length) {
       Alert.alert(
         t("teacherExamSubjects.noStudentsAlertTitle"),
@@ -589,7 +593,9 @@ function ScoreEntry({
       return;
     }
 
-    const unentered = records.filter(
+    // Submitting wants every present pupil marked; a draft may be unfinished
+    // (web: `draft ? [] : records.filter(...)`).
+    const unentered = isDraft ? [] : records.filter(
       (r) => !r.isAbsent && !r.isExempt && r.score === null
     );
 
@@ -606,12 +612,22 @@ function ScoreEntry({
           examId, classId, subjectId, examSubjectId, schoolId,
           scores:    records,
           enteredBy: userId || null,
+          ...(isDraft ? { draft: true } : {}),
         });
         await AsyncStorage.removeItem(
           draftKey(examId, subjectId)
         ).catch(() => {});
         setIsDirty(false);
         refreshSheetSync();
+        if (isDraft) {
+          // Web stays on the sheet after a draft; so does this.
+          Alert.alert(
+            res?.queued ? t("examMore.draftSavedOfflineTitle") : t("examMore.draftSavedTitle"),
+            t(res?.queued ? "examMore.draftSavedOfflineBody" : "examMore.draftSavedBody",
+              { count: Number(res?.saved) || 0 }),
+          );
+          return;
+        }
         Alert.alert(
           res?.queued
             ? t("teacherExamSubjects.savedOfflineTitle")
@@ -1586,6 +1602,8 @@ export default function TeacherExamSubjectsScreen() {
 
   const [selectedSubject, setSelectedSubject] = useState(null);
   const [saving,          setSaving]          = useState(false);
+  // Which header button started the save in flight, for its spinner.
+  const [savingDraft,     setSavingDraft]     = useState(false);
 
   const saveRef  = useRef(null);
   const dirtyRef = useRef(false);
@@ -1690,15 +1708,34 @@ export default function TeacherExamSubjectsScreen() {
         </View>
         {step === 1 && (
           <TouchableOpacity
-            style={[ms.saveBtn, saving && ms.saveBtnDisabled]}
-            onPress={() => saveRef.current?.()}
+            style={[ms.draftBtn, saving && ms.saveBtnDisabled]}
+            onPress={() => { setSavingDraft(true); saveRef.current?.(true); }}
             activeOpacity={0.8}
             disabled={saving}
+            accessibilityRole="button"
+            accessibilityLabel={t("examMore.saveDraft")}
           >
-            {saving
+            {saving && savingDraft
+              ? <ActivityIndicator size="small" color={C.primary} />
+              : <Text style={ms.draftBtnText} numberOfLines={1}>
+                  {t("examMore.saveDraft")}
+                </Text>
+            }
+          </TouchableOpacity>
+        )}
+        {step === 1 && (
+          <TouchableOpacity
+            style={[ms.saveBtn, saving && ms.saveBtnDisabled]}
+            onPress={() => { setSavingDraft(false); saveRef.current?.(false); }}
+            activeOpacity={0.8}
+            disabled={saving}
+            accessibilityRole="button"
+            accessibilityLabel={t("examMore.submit")}
+          >
+            {saving && !savingDraft
               ? <ActivityIndicator size="small" color={THEME.onPrimary} />
-              : <Text style={ms.saveBtnText}>
-                  {t("teacherExamSubjects.save")}
+              : <Text style={ms.saveBtnText} numberOfLines={1}>
+                  {t("examMore.submit")}
                 </Text>
             }
           </TouchableOpacity>
@@ -1813,6 +1850,12 @@ const ms = StyleSheet.create({
   },
   saveBtnDisabled: { opacity: 0.6 },
   saveBtnText:     { color: THEME.onPrimary, fontWeight: "700", fontSize: 14 },
+  draftBtn: {
+    borderWidth: 1, borderColor: C.primary, backgroundColor: THEME.surface,
+    borderRadius: 10, paddingVertical: 9, paddingHorizontal: 10,
+    marginRight: 8, alignItems: "center",
+  },
+  draftBtnText:    { color: C.primary, fontWeight: "700", fontSize: 13 },
   breadcrumb: {
     flexDirection: "row", alignItems: "center", gap: 6,
     paddingHorizontal: 16, paddingVertical: 10,

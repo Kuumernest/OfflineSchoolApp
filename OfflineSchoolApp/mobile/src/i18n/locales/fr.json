@@ -8049,5 +8049,19 @@
       "other": "Mes classes – {{count}} classes"
     },
     "savedForDay": "Registre daté du {{date}}."
+  },
+  "examMore": {
+    "saveDraft": "Enregistrer le brouillon",
+    "submit": "Soumettre",
+    "draftSavedTitle": "Brouillon enregistré",
+    "draftSavedOfflineTitle": "Brouillon enregistré hors ligne",
+    "draftSavedBody": {
+      "one": "%{count} note enregistrée en brouillon. La matière n'est pas encore soumise — les cases vides ont été laissées telles quelles.",
+      "other": "%{count} notes enregistrées en brouillon. La matière n'est pas encore soumise — les cases vides ont été laissées telles quelles."
+    },
+    "draftSavedOfflineBody": {
+      "one": "%{count} note enregistrée en brouillon sur cet appareil. Elle sera envoyée dès le retour de la connexion ; la matière n'est pas encore soumise.",
+      "other": "%{count} notes enregistrées en brouillon sur cet appareil. Elles seront envoyées dès le retour de la connexion ; la matière n'est pas encore soumise."
+    }
   }
 }
