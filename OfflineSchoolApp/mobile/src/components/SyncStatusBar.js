@@ -33,7 +33,6 @@ import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSyncStatus } from "../hooks/useSyncStatus";
 import { useSyncProgress } from "../hooks/useSyncProgress";
-import { ProgressBar } from "./ProgressBar";
 import { useTranslation } from "../i18n/useTranslation";
 import { useAuthStore } from "../store/auth.store";
 import { OFFLINE_LIMIT_DAYS } from "../config/offlinePeriod";
@@ -47,11 +46,7 @@ const C = {
   signIn:   "#9A3412",
   staleNotice:  "#B45309",
   staleWarning: "#B91C1C",
-  syncing:  "#4338CA",
   text:     "#FFFFFF",
-  // The strip is a saturated colour, so the track behind the fill has to
-  // be a wash of white rather than the component default grey.
-  track:    "rgba(255,255,255,0.28)",
 };
 
 /**
@@ -149,11 +144,9 @@ export const SyncStatusBar = ({ style }) => {
     tappable = true;
   }
 
-  // A running sync outranks "N waiting to upload": it is the same work with
-  // something concrete to say about it. Blocked rows still win, because they
-  // need a person and progress does not.
-  const showProgress = progress.visible && !hasBlocked && !isOfflineSession && !needsSignIn;
-  if (showProgress && (!tone || tone === C.pending)) tone = C.syncing;
+  // No progress bar here: a running sync shows nothing on its own, and
+  // "N waiting to upload" keeps its small spinner. `progress` is read only to
+  // hold back the long-without-sync notice while a sync is clearing it.
 
   if (!tone) return null;
 
@@ -170,38 +163,19 @@ export const SyncStatusBar = ({ style }) => {
         ? { onPress, activeOpacity: 0.8, accessibilityRole: "button" }
         : {})}
     >
-      {showProgress ? (
-        // done/total against 100, not the step count: the percentage already
-        // folds the tally inside the current step into the whole, so it moves
-        // during a long drain rather than once per step.
-        <ProgressBar
-          style={styles.progress}
-          done={progress.percent}
-          total={100}
-          hideCount
-          label={progress.label || t("sync.syncing")}
-          detail={progress.detail}
-          color={C.text}
-          trackColor={C.track}
-          textColor={C.text}
-        />
-      ) : (
-        <>
-          {isConnected && waitingCount > 0 && !hasBlocked
-            ? <ActivityIndicator size="small" color={C.text} />
-            : <Ionicons name={icon} size={15} color={C.text} />}
+      {isConnected && waitingCount > 0 && !hasBlocked
+        ? <ActivityIndicator size="small" color={C.text} />
+        : <Ionicons name={icon} size={15} color={C.text} />}
 
-          <Text style={styles.text} numberOfLines={lines}>{label}</Text>
+      <Text style={styles.text} numberOfLines={lines}>{label}</Text>
 
-          {needsSignIn ? (
-            <View style={styles.cta}>
-              <Text style={styles.ctaText}>{t("sync.signInCta")}</Text>
-            </View>
-          ) : tappable ? (
-            <Ionicons name="chevron-forward" size={15} color={C.text} />
-          ) : null}
-        </>
-      )}
+      {needsSignIn ? (
+        <View style={styles.cta}>
+          <Text style={styles.ctaText}>{t("sync.signInCta")}</Text>
+        </View>
+      ) : tappable ? (
+        <Ionicons name="chevron-forward" size={15} color={C.text} />
+      ) : null}
     </Wrapper>
   );
 };
@@ -233,9 +207,6 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
   },
   ctaText: { color: C.signIn, fontSize: 12, fontWeight: "700" },
-  // flex: 1 so the bar takes the strip's width. The strip is a row, and an
-  // unflexed child would collapse to its content and leave the fill a stub.
-  progress: { flex: 1, paddingVertical: 2 },
 });
 
 export default SyncStatusBar;
