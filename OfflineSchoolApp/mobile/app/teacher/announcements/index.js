@@ -257,6 +257,30 @@ export default function AnnouncementsScreen() {
   const markRead    = useAnnouncementStore((s) => s.markRead);
   const acknowledge = useAnnouncementStore((s) => s.acknowledge);
   const remove      = useAnnouncementStore((s) => s.remove);
+  const markAllRead = useAnnouncementStore((s) => s.markAllRead);
+  const [markingAll, setMarkingAll] = useState(false);
+
+  // Web's "Mark all read" (index.tsx:206-220): online through
+  // POST /announcements/read-all, offline queued as one receipt per notice.
+  const handleMarkAllRead = useCallback(async () => {
+    if (markingAll) return;
+    setMarkingAll(true);
+    try {
+      const { marked, queued } = await markAllRead();
+      Alert.alert(
+        t("annMore.markedRead"),
+        queued
+          ? t("annMore.markedQueued", { count: marked })
+          : marked > 0
+          ? t("annMore.markedCount", { count: marked })
+          : t("annMore.nothingUnread")
+      );
+    } catch (err) {
+      Alert.alert(t("annTeacher.errorTitle"), errorText(t, err, "annMore.errMarkRead"));
+    } finally {
+      setMarkingAll(false);
+    }
+  }, [markingAll, markAllRead, t]);
 
   const [activeTab,  setActiveTab]  = useState("inbox");
   const [refreshing, setRefreshing] = useState(false);
@@ -355,6 +379,18 @@ export default function AnnouncementsScreen() {
             <Text style={styles.headerSub}>{unreadCount} unread</Text>
           )}
         </View>
+
+        <TouchableOpacity
+          style={styles.markAllBtn}
+          onPress={handleMarkAllRead}
+          disabled={markingAll}
+          activeOpacity={0.7}
+          accessibilityLabel={t("annMore.markAllRead")}
+        >
+          {markingAll
+            ? <ActivityIndicator size="small" color={ACCENT.sky.solid} />
+            : <Ionicons name="checkmark-done-outline" size={20} color={ACCENT.sky.deep} />}
+        </TouchableOpacity>
 
         <TouchableOpacity
           style={styles.composeBtn}
@@ -497,6 +533,12 @@ const styles = StyleSheet.create({
   headerIcon:   { marginRight: 0 },
   headerTitle:  { fontSize: 20, fontWeight: "700", color: COLORS.text },
   headerSub:    { fontSize: 12, color: COLORS.textSecondary, marginTop: 1 },
+  markAllBtn: {
+    width: 38, height: 38, borderRadius: 10,
+    backgroundColor: ACCENT.sky.wash,
+    alignItems: "center", justifyContent: "center",
+    marginRight: 8,
+  },
   composeBtn: {
     flexDirection:     "row",
     alignItems:        "center",

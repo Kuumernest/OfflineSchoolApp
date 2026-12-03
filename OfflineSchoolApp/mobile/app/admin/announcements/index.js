@@ -215,6 +215,29 @@ export default function AdminAnnouncementsScreen() {
     }
   }, [t]);
 
+  // Web's "Mark all read" (index.tsx:206-220, 306-315).
+  const [markingAll, setMarkingAll] = useState(false);
+  const handleMarkAllRead = useCallback(async () => {
+    if (markingAll) return;
+    setMarkingAll(true);
+    try {
+      const { marked, queued } = await AnnouncementService.markAllRead();
+      Alert.alert(
+        t("annMore.markedRead"),
+        queued
+          ? t("annMore.markedQueued", { count: marked })
+          : marked > 0
+          ? t("annMore.markedCount", { count: marked })
+          : t("annMore.nothingUnread")
+      );
+      await loadData(true);
+    } catch (err) {
+      Alert.alert(t("annAdmin.errorTitle"), errorText(t, err, "annMore.errMarkRead"));
+    } finally {
+      if (isMounted.current) setMarkingAll(false);
+    }
+  }, [markingAll, t, loadData]);
+
   const handleCardPress = useCallback((id) => {
     router.push(`/admin/announcements/${id}`);
   }, [router]);
@@ -255,6 +278,18 @@ export default function AdminAnnouncementsScreen() {
               : ""}
           </Text>
         </View>
+
+        <TouchableOpacity
+          onPress={handleMarkAllRead}
+          style={styles.markAllBtn}
+          activeOpacity={0.7}
+          disabled={markingAll}
+          accessibilityLabel={t("annMore.markAllRead")}
+        >
+          {markingAll
+            ? <ActivityIndicator size="small" color={ACCENT.sky.solid} />
+            : <Ionicons name="checkmark-done-outline" size={20} color={ACCENT.sky.deep} />}
+        </TouchableOpacity>
 
         <TouchableOpacity
           onPress={() => router.push("/admin/announcements/create")}
@@ -658,6 +693,15 @@ const styles = StyleSheet.create({
   headerCenter: { flex: 1 },
   headerTitle:  { fontSize: 20, fontWeight: "700", color: COLORS.text },
   headerSub:    { fontSize: 12, color: COLORS.textSecondary, marginTop: 2 },
+  markAllBtn: {
+    width:           40,
+    height:          40,
+    borderRadius:    12,
+    backgroundColor: ACCENT.sky.wash,
+    alignItems:      "center",
+    justifyContent:  "center",
+    marginRight:     8,
+  },
   createBtn: {
     width:           40,
     height:          40,

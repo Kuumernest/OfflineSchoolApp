@@ -10,6 +10,7 @@ import {
   getAnnouncementById,
   deleteAnnouncement,
   markAsRead,
+  markAllRead as markAllReadService,
   acknowledgeAnnouncement,
   getTeacherAnnouncementClasses,
   pullAnnouncements,
@@ -356,6 +357,19 @@ export const useAnnouncementStore = create((set, get) => ({
     markAsRead(id).catch((err) =>
       console.warn("[announcement.store] markAsRead background failed:", err.message)
     );
+  },
+
+  // ── Mark all read ──────────────────────────────────────────────────────────
+  // The service marks this phone's rows (and the server's when online); the
+  // inbox and its counts follow at once.
+  markAllRead: async () => {
+    const result = await markAllReadService();
+    set((state) => ({
+      inbox:       state.inbox.map((a) => (a.isRead ? a : { ...a, isRead: true })),
+      unreadCount: 0,
+      stats:       { ...state.stats, unread: 0 },
+    }));
+    return result;
   },
 
   // ── Acknowledge ────────────────────────────────────────────────────────────

@@ -9305,6 +9305,18 @@
       "scheduled": "Scheduled",
       "expired": "Expired",
       "inactive": "Inactive"
-    }
+    },
+    "markAllRead": "Mark all read",
+    "markedRead": "Marked as read",
+    "markedCount": {
+      "one": "%{count} announcement marked as read.",
+      "other": "%{count} announcements marked as read."
+    },
+    "markedQueued": {
+      "one": "%{count} announcement marked as read on this phone. It will be sent when the phone is online.",
+      "other": "%{count} announcements marked as read on this phone. They will be sent when the phone is online."
+    },
+    "nothingUnread": "Nothing was unread.",
+    "errMarkRead": "Could not mark the announcements as read."
   }
 }

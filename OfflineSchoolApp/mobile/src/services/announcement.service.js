@@ -1115,6 +1115,56 @@ export const markAsRead = async (id) => {
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
+// MARK ALL READ
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Every notice read, for this account — web's "Mark all read"
+ * (web/src/pages/announcements/index.tsx:206-220).
+ *
+ * Online: POST /announcements/read-all { schoolId } (announcement.routes.js
+ * "/read-all": every active notice of the caller's school gets this reader),
+ * and every local row is marked read with nothing left pending — the server
+ * now holds them all. Offline, or no answer: each unread row is marked read
+ * here and queued as its own receipt (_read_pending, sent by the backfill's
+ * "announcement-read" entry), exactly as opening it one by one would.
+ *
+ * @returns {Promise<{ marked: number, queued: boolean }>}
+ */
+export const markAllRead = async () => {
+  const db   = await getDatabase();
+  await ensureTable(db);
+  const user = getCurrentUser();
+  const now  = new Date().toISOString();
+  const live = "is_active = 1 AND (deleted_at IS NULL OR deleted_at = '')";
+
+  if (await canSync()) {
+    try {
+      // schoolId in the body, as web sends it (web announcement.service.ts
+      // markAllRead); the server resolves the school from the caller anyway.
+      const { data } = await api.post("/announcements/read-all", { schoolId: user?.schoolId });
+      await db.runAsync(
+        `UPDATE announcements SET is_read = 1, _read_pending = 0 WHERE ${live}`
+      );
+      return { marked: Number(data?.marked ?? 0), queued: false };
+    } catch (err) {
+      // A refusal is said; no answer falls through to the offline path.
+      if (err?.response) throw err;
+    }
+  }
+
+  const unread = await db.getFirstAsync(
+    `SELECT COUNT(*) AS n FROM announcements WHERE ${live} AND is_read = 0`
+  ).catch(() => null);
+  await db.runAsync(
+    `UPDATE announcements SET is_read = 1, _read_pending = 1, updated_at = ?
+     WHERE ${live} AND is_read = 0`,
+    [now]
+  );
+  return { marked: Number(unread?.n ?? 0), queued: true };
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
 // ACKNOWLEDGE
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -1536,6 +1586,7 @@ export default {
   updateAnnouncement,
   deleteAnnouncement,
   markAsRead,
+  markAllRead,
   acknowledgeAnnouncement,
   togglePin,
   getAnnouncementStats,
