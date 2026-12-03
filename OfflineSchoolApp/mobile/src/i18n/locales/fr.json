@@ -8734,6 +8734,15 @@
       "somethingWrong": "Une erreur est survenue",
       "failed": "Échec"
     },
+    "grading": {
+      "minOf20": "Min (/20)",
+      "maxOf20": "Max (/20)",
+      "remarkEn": "Appréciation (anglais)",
+      "remarkFr": "Appréciation (français)",
+      "gradeBands": "Barèmes de notation",
+      "bandInvalid": "Le min et le max de chaque barème doivent être des nombres de 0 à 20.",
+      "bandsHint": "Modifiez l'intervalle sur 20 de chaque barème et ses deux appréciations. Le bulletin imprime l'appréciation dans la langue du lecteur ; une appréciation française vide reprend l'anglaise."
+    },
     "structure": {
       "title": "Structure scolaire",
       "description": "Configurez la disposition des trimestres et séquences pour votre année scolaire. Chaque trimestre comprend 2 séquences avec des poids et types d'évaluation configurables.",

@@ -33,6 +33,7 @@ import CalculationRulesSection  from "../../../src/components/settings/Calculati
 import ReportLayoutSection      from "../../../src/components/settings/ReportLayoutSection";
 import PermissionsSection       from "../../../src/components/settings/PermissionsSection";
 import ApprovalsSection         from "../../../src/components/settings/ApprovalsSection";
+import { NumberInput }          from "../../../src/components/settings/SettingsUi";
 import DateField           from "../../../src/components/DateField";
 import {
   fetchProfile,
@@ -1241,8 +1242,49 @@ const idCardStyles = StyleSheet.create({
   saveTxt: { color: COLORS.onPrimary, fontSize: 15, fontWeight: "600" },
 });
 
+/** One grade band: min/max out of 20 and the English and French remarks. */
+const GradeBandRow = React.memo(({ band, showGpa, last, onPatch }) => {
+  const { t } = useTranslation();
+  return (
+    <View style={[styles.bandRow, last && styles.gradeRowLast]}>
+      <View style={styles.bandHead}>
+        <Text style={[styles.gradeGrade, styles.bandGrade]}>{band.grade ?? "—"}</Text>
+        {showGpa && (
+          <Text style={styles.gradeCell}>
+            {`${t("adminSettings.colPoints")}: ${band.gpaPoints ?? "—"}`}
+          </Text>
+        )}
+      </View>
+      <View style={styles.bandNums}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.settingLabel}>{t("settingsMore.grading.minOf20")}</Text>
+          <NumberInput value={band.minMark} onChangeNumber={(n) => onPatch({ minMark: n })} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.settingLabel}>{t("settingsMore.grading.maxOf20")}</Text>
+          <NumberInput value={band.maxMark} onChangeNumber={(n) => onPatch({ maxMark: n })} />
+        </View>
+      </View>
+      <Text style={styles.settingLabel}>{t("settingsMore.grading.remarkEn")}</Text>
+      <TextInput
+        style={[styles.input, { marginBottom: 8 }]}
+        value={band.remark ?? ""}
+        onChangeText={(v) => onPatch({ remark: v })}
+      />
+      <Text style={styles.settingLabel}>{t("settingsMore.grading.remarkFr")}</Text>
+      <TextInput
+        style={styles.input}
+        value={band.remarkFr ?? ""}
+        placeholder={band.remark ?? ""}
+        placeholderTextColor={COLORS.textMuted}
+        onChangeText={(v) => onPatch({ remarkFr: v })}
+      />
+    </View>
+  );
+});
+
 const GradingSection = ({ schoolId }) => {
-  const { t, language } = useTranslation();
+  const { t } = useTranslation();
   const [config,  setConfig]  = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving,  setSaving]  = useState(false);
@@ -1285,9 +1327,26 @@ const GradingSection = ({ schoolId }) => {
     return null;
   })();
 
+  // A band's min and max are marks out of 20: web's inputs are bounded 0–20
+  // (SettingsPage.tsx:1311-1340) and the server requires both as numbers
+  // (backend GradingConfig.js:18-19). Checked before the save is tried.
+  const bandsError = (config?.grades ?? []).some((g) =>
+    ![g.minMark, g.maxMark].every((m) => typeof m === "number" && Number.isFinite(m) && m >= 0 && m <= 20)
+  ) ? t("settingsMore.grading.bandInvalid") : null;
+
+  const patchBand = (i, patch) => setConfig((c) => {
+    const grades = [...(c.grades ?? [])];
+    grades[i] = { ...grades[i], ...patch };
+    return { ...c, grades };
+  });
+
   const handleSave = async () => {
     if (caSplitError) {
       Alert.alert(t("adminSettings.errTitle"), caSplitError);
+      return;
+    }
+    if (bandsError) {
+      Alert.alert(t("adminSettings.errTitle"), bandsError);
       return;
     }
     try {
@@ -1306,9 +1365,9 @@ const GradingSection = ({ schoolId }) => {
   }
   if (!config) return null;
 
-  // Highest to lowest, so the table reads the way a scale is written.
-  const bands = [...(config.grades ?? [])]
-    .sort((a, b) => (b.minMark ?? 0) - (a.minMark ?? 0));
+  // In the stored order, as web lists them (SettingsPage.tsx:1306): sorting
+  // by min would make a row jump while its min is being typed.
+  const bands = config.grades ?? [];
 
   // The top of the scale, taken from the bands themselves. A school marking
   // out of 20 and one marking out of 100 both get described correctly.
@@ -1401,70 +1460,31 @@ const GradingSection = ({ schoolId }) => {
         )}
       </Card>
 
-      {/* ── The grade scale ─────────────────────────────────────────────
+      {/* ── The grade bands, editable as on web (SettingsPage.tsx:1290-1385) ──
 
-          This tab used to show two rows: a pass mark and a GPA switch. The
-          eight bands that ARE the grading system — the thing every report
-          card is rendered against — were fetched, held in state, sent back
-          on every save, and never drawn. The screen read as empty because
-          nearly all of it was missing.
-
-          Read-only on purpose. Editing a band means keeping eight ranges
-          contiguous and non-overlapping, and a form that lets an admin
-          leave a gap between 11.5 and 12 silently mis-grades a whole term.
-          Showing the scale answers the question an admin opens this tab
-          with; changing it is a separate piece of work with its own
-          validation. The bands still round-trip untouched on save.
-
-          The remark follows the language, because these carry both. */}
+          Each band's min and max (out of 20) and both remarks: a report
+          card prints the remark in the reader's language, so a school that
+          rewrites its wording has to be able to rewrite both. The grade
+          letter and the GPA points are shown, not edited — web does not
+          edit them either. Stored order, as web lists them. */}
       <Card style={{ marginTop: 16 }}>
-        <CardTitle icon="stats-chart" accent="amber">{t("adminSettings.gradeScale")}</CardTitle>
-        <Text style={styles.gradeHint}>{t("adminSettings.gradeScaleHint")}</Text>
+        <CardTitle icon="stats-chart" accent="amber">{t("settingsMore.grading.gradeBands")}</CardTitle>
+        <Text style={styles.gradeHint}>{t("settingsMore.grading.bandsHint")}</Text>
 
         {bands.length === 0 ? (
           <Text style={styles.gradeHint}>{t("adminSettings.noBands")}</Text>
         ) : (
-          <>
-            <View style={[styles.gradeRow, styles.gradeHead]}>
-              <Text style={[styles.gradeCell, styles.gradeCellGrade, styles.gradeHeadText]}>
-                {t("adminSettings.colGrade")}
-              </Text>
-              <Text style={[styles.gradeCell, styles.gradeCellRange, styles.gradeHeadText]}>
-                {t("adminSettings.colRange")}
-              </Text>
-              <Text style={[styles.gradeCell, styles.gradeCellRemark, styles.gradeHeadText]}>
-                {t("adminSettings.colRemark")}
-              </Text>
-              {config.useGpa && (
-                <Text style={[styles.gradeCell, styles.gradeCellPoints, styles.gradeHeadText]}>
-                  {t("adminSettings.colPoints")}
-                </Text>
-              )}
-            </View>
-
-            {bands.map((b, i) => (
-              <View
-                key={`${b.grade ?? "band"}-${i}`}
-                style={[styles.gradeRow, i === bands.length - 1 && styles.gradeRowLast]}
-              >
-                <Text style={[styles.gradeCell, styles.gradeCellGrade, styles.gradeGrade]}>
-                  {b.grade ?? "—"}
-                </Text>
-                <Text style={[styles.gradeCell, styles.gradeCellRange]}>
-                  {b.minMark ?? 0}–{b.maxMark ?? scaleMax}
-                </Text>
-                <Text style={[styles.gradeCell, styles.gradeCellRemark]} numberOfLines={2}>
-                  {(language === "fr" ? b.remarkFr : b.remark) || b.remark || "—"}
-                </Text>
-                {config.useGpa && (
-                  <Text style={[styles.gradeCell, styles.gradeCellPoints]}>
-                    {b.gpaPoints ?? "—"}
-                  </Text>
-                )}
-              </View>
-            ))}
-          </>
+          bands.map((b, i) => (
+            <GradeBandRow
+              key={`band-${i}`}
+              band={b}
+              showGpa={!!config.useGpa}
+              last={i === bands.length - 1}
+              onPatch={(patch) => patchBand(i, patch)}
+            />
+          ))
         )}
+        {!!bandsError && <Text style={styles.caError}>{bandsError}</Text>}
       </Card>
       <TouchableOpacity
         style={[styles.btn, styles.btnPrimary, { marginTop: 16 }, saving && styles.btnDisabled]}
@@ -1809,6 +1829,10 @@ const styles = StyleSheet.create({
   gradeCellRemark:  { flex: 1 },
   gradeCellPoints:  { width: 40, textAlign: "right", fontVariant: ["tabular-nums"] },
   gradeGrade:       { color: ACCENT.amber.deep },
+  bandRow:          { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: COLORS.border },
+  bandHead:         { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 8 },
+  bandGrade:        { fontSize: 16, fontWeight: "700" },
+  bandNums:         { flexDirection: "row", gap: 10, marginBottom: 8 },
   tabsContent:     { paddingHorizontal: 12, gap: 4, alignItems: "center" },
   tab:             { flexDirection: "row", alignItems: "center", paddingVertical: 8, paddingHorizontal: 14, borderRadius: 20, gap: 6 },
   tabActive:       { backgroundColor: ACCENT.slate.wash },

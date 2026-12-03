@@ -8734,6 +8734,15 @@
       "somethingWrong": "Something went wrong",
       "failed": "Failed"
     },
+    "grading": {
+      "minOf20": "Min (/20)",
+      "maxOf20": "Max (/20)",
+      "remarkEn": "Remark (English)",
+      "remarkFr": "Remark (French)",
+      "gradeBands": "Grade bands",
+      "bandInvalid": "Each band's min and max must be numbers from 0 to 20.",
+      "bandsHint": "Edit each band's range out of 20 and both remarks. A report card prints the remark in the reader's language; an empty French remark uses the English one."
+    },
     "structure": {
       "title": "Academic Structure",
       "description": "Configure the term and sequence layout for your academic year. Each term has 2 sequences with configurable weights and assessment types.",
