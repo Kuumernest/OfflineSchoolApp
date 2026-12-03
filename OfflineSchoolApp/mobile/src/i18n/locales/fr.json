@@ -2485,7 +2485,11 @@
     "btnEnterMarks": "Saisir les notes",
     "btnViewExam": "Voir l'évaluation",
     "btnDone": "Terminé",
-    "errCreateFailed": "Échec de la création de l'évaluation"
+    "errCreateFailed": "Échec de la création de l'évaluation",
+    "labelSequence": "Séquence",
+    "sequenceN": "Séquence %{n}",
+    "errSequenceRequired": "Choisissez la séquence à laquelle cet examen appartient",
+    "sequenceHint": "La séquence détermine le bulletin auquel cet examen contribue."
   },
   "appsReview": {
     "title": "Candidatures",

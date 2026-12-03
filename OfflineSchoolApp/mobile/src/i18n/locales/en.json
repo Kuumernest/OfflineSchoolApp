@@ -2485,7 +2485,11 @@
     "btnEnterMarks": "Enter Marks Now",
     "btnViewExam": "View Exam",
     "btnDone": "Done",
-    "errCreateFailed": "Failed to create exam"
+    "errCreateFailed": "Failed to create exam",
+    "labelSequence": "Sequence",
+    "sequenceN": "Sequence %{n}",
+    "errSequenceRequired": "Choose the sequence this exam belongs to",
+    "sequenceHint": "The sequence decides which report card this exam feeds."
   },
   "appsReview": {
     "title": "Applications",
