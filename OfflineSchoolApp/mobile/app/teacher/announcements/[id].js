@@ -337,6 +337,7 @@ export default function AnnouncementDetailScreen() {
               item.audience === "teachers" ? t("annTeacher.audTeachers")         :
               item.audience === "students" ? t("annTeacher.audStudents")         :
               item.audience === "class"    ? t("annTeacher.audClasses") :
+              item.audience === "parents"  ? t("annMore.audParents")    :
                                              item.audience || "—"
             }
             accent="sky"

@@ -28,6 +28,7 @@ const FILTERS = [
   { key: "from_teachers",labelKey: "annAdmin.filterFromTeachers",  icon: "people-outline"    },
   { key: "teachers",     labelKey: "annAdmin.filterToTeachers",    icon: "person-outline"    },
   { key: "students",     labelKey: "annAdmin.filterToStudents",    icon: "school-outline"    },
+  { key: "parents",      labelKey: "annMore.filterToParents",      icon: "home-outline"      },
   { key: "class",        labelKey: "annAdmin.filterByClass",       icon: "layers-outline"    },
   { key: "urgent",       labelKey: "annAdmin.filterUrgent",         icon: "warning-outline"   },
   { key: "unread",       labelKey: "annAdmin.filterUnread",         icon: "mail-unread-outline"},
@@ -51,6 +52,7 @@ const AUDIENCE_LABELS = {
   all:      { labelKey: "annAdmin.audAll",  icon: "globe-outline",  accent: "sky" },
   teachers: { labelKey: "annAdmin.audTeachersShort",  icon: "people-outline", accent: roleAccent("teacher") },
   students: { labelKey: "annAdmin.audStudentsShort",  icon: "school-outline", accent: roleAccent("student") },
+  parents:  { labelKey: "annMore.audParentsShort",    icon: "home-outline",   accent: roleAccent("parent") },
   class:    { labelKey: "annAdmin.audClassShort",     icon: "layers-outline", accent: "sky" },
 };
 
@@ -127,6 +129,7 @@ export default function AdminAnnouncementsScreen() {
         return { unreadOnly: true };
       case "teachers":
       case "students":
+      case "parents":
       case "class":
         return { audience: filterKey };
       default:

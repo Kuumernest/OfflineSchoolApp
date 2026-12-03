@@ -46,6 +46,7 @@ const AUDIENCE_CONFIG = {
   all:      { labelKey: "annTeacher.audAll",      accent: "sky",    color: ACCENT.sky.deep,    bg: ACCENT.sky.wash    },
   teachers: { labelKey: "annTeacher.audTeachers", accent: "violet", color: ACCENT.violet.deep, bg: ACCENT.violet.wash },
   students: { labelKey: "annTeacher.audStudents", accent: "blue",   color: ACCENT.blue.deep,   bg: ACCENT.blue.wash   },
+  parents:  { labelKey: "annMore.audParentsShort", accent: "sky",   color: ACCENT.sky.deep,    bg: ACCENT.sky.wash    },
   class:    { labelKey: "annTeacher.audClass",    accent: "indigo", color: ACCENT.indigo.deep, bg: ACCENT.indigo.wash },
 };
 

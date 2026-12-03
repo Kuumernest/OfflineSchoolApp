@@ -68,6 +68,16 @@ const AUDIENCES = [
     icon:     "school-outline",
     accent:   roleAccent("student"),
   },
+  // Every guardian in the school — web's audience set (types/announcement
+  // .types.ts:7, 97-99). POST expands it to audiences:["parents"]
+  // (Announcement.expandLegacyAudience), read by the guardian portal.
+  {
+    key:      "parents",
+    labelKey: "annMore.audParents",
+    descKey:  "annMore.audParentsDesc",
+    icon:     "home-outline",
+    accent:   roleAccent("parent"),
+  },
   {
     key:      "class",
     labelKey: "annAdmin.audClass",

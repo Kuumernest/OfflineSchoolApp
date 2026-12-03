@@ -9317,6 +9317,10 @@
       "other": "%{count} announcements marked as read on this phone. They will be sent when the phone is online."
     },
     "nothingUnread": "Nothing was unread.",
-    "errMarkRead": "Could not mark the announcements as read."
+    "errMarkRead": "Could not mark the announcements as read.",
+    "audParents": "Parents",
+    "audParentsShort": "Parents",
+    "audParentsDesc": "Every parent and guardian, on the parent portal",
+    "filterToParents": "To parents"
   }
 }

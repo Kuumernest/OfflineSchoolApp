@@ -9317,6 +9317,10 @@
       "other": "%{count} annonces marquées comme lues sur ce téléphone. L'information sera envoyée dès que le téléphone sera en ligne."
     },
     "nothingUnread": "Aucune annonce non lue.",
-    "errMarkRead": "Impossible de marquer les annonces comme lues."
+    "errMarkRead": "Impossible de marquer les annonces comme lues.",
+    "audParents": "Parents",
+    "audParentsShort": "Parents",
+    "audParentsDesc": "Tous les parents et tuteurs, sur le portail parents",
+    "filterToParents": "Aux parents"
   }
 }

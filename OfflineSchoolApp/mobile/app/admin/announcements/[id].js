@@ -46,6 +46,7 @@ const AUDIENCE_LABEL_KEYS = {
   all:      "annAdmin.audAll",
   teachers: "annAdmin.audTeachers",
   students: "annAdmin.audStudents",
+  parents:  "annMore.audParents",
   class:    "annAdmin.audClasses",
 };
 
