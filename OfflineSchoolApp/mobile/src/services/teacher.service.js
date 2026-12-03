@@ -1095,7 +1095,16 @@ export const TeacherService = {
     }
   },
 
-  async create(name, email) {
+  /**
+   * @param {(outcome: { synced: boolean, emailSent?: boolean,
+   *   tempPassword?: string|null, message?: string|null }) => void} [onOutcome]
+   *   Told what the server said: whether the welcome email went, and the
+   *   temporary password when it did not (admin.routes.js POST /teachers
+   *   returns it only then). The screen needs both — without them it told the
+   *   admin the email was sent and never showed the password.
+   */
+  async create(name, email, onOutcome) {
+    const report = (o) => { try { onOutcome?.(o); } catch { /* the caller's */ } };
     const cleanName  = name?.trim();
     const cleanEmail = email?.trim().toLowerCase();
 
@@ -1143,10 +1152,10 @@ export const TeacherService = {
 
     console.log(`[teachers] Saved locally: ${cleanName} [${localId}]`);
 
-    if (!isAuthenticated()) return localId;
+    if (!isAuthenticated()) { report({ synced: false }); return localId; }
 
     const net = await NetInfo.fetch();
-    if (!net.isConnected) return localId;
+    if (!net.isConnected) { report({ synced: false }); return localId; }
 
     // From here the create may reach the server even if no answer comes
     // back, so a delete must not treat this teacher as never sent
@@ -1181,6 +1190,13 @@ export const TeacherService = {
         response.data?.teacher?.staffNo || response.data?.data?.staffNo || ""
       ).trim() || null;
 
+      report({
+        synced:       true,
+        emailSent:    response.data?.emailSent === true,
+        tempPassword: response.data?.tempPassword ?? null,
+        message:      response.data?.message ?? null,
+      });
+
       if (serverId !== localId) {
         const finalId = await reconcileTeacherId(db, localId, serverId);
         if (staffNo) {
@@ -1198,6 +1214,8 @@ export const TeacherService = {
     } catch (err) {
       if (err?.response?.status === 409) {
         const data     = err.response.data;
+        // Already on the server: no new account, so no email and no password.
+        report({ synced: true, emailSent: false, tempPassword: null, message: data?.message ?? null });
         const serverId = String(
           data?.teacher?._id || data?.teacher?.id ||
           data?._id          || data?.id          || localId
@@ -1222,6 +1240,7 @@ export const TeacherService = {
         ).catch(() => {});
       }
       console.warn(`[teachers] Server push failed: ${err.message}`);
+      report({ synced: false });
       return localId;
     }
   },

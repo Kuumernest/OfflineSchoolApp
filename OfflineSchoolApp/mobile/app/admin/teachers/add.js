@@ -89,17 +89,23 @@ export default function AddTeacherScreen() {
       // - server sync via API.admin.teachers.list
       // - ID reconciliation (local → server)
       // - 409 conflict detection
-      const teacherId = await TeacherService.create(submittedName, submittedEmail);
+      let outcome = { synced: false };
+      const teacherId = await TeacherService.create(
+        submittedName, submittedEmail, (o) => { outcome = o; }
+      );
 
+      // What the server said, as web shows it: emailSent false comes with the
+      // temporary password to share by hand. Not sent yet (offline, or no
+      // answer): the account does not exist on the server yet, so there is
+      // no password to show and no email has gone.
       setSuccess({
         teacherId,
         teacherName:  submittedName,
         teacherEmail: submittedEmail,
-        // emailSent and tempPassword are server-side concerns the service
-        // does not expose — default emailSent to true for a clean UX
-        emailSent:    true,
-        tempPassword: null,
-        message:      null,
+        synced:       outcome.synced === true,
+        emailSent:    outcome.emailSent === true,
+        tempPassword: outcome.tempPassword ?? null,
+        message:      outcome.message ?? null,
       });
     } catch (err) {
       const message = errorText(t, err, "teachersAdd.errGeneric");
@@ -175,23 +181,30 @@ export default function AddTeacherScreen() {
 
             {/* Icon */}
             <IconSquare
-              icon={success.emailSent
-                ? "checkmark-circle-outline"
-                : "alert-circle-outline"}
+              icon={!success.synced
+                ? "cloud-upload-outline"
+                : success.emailSent
+                  ? "checkmark-circle-outline"
+                  : "alert-circle-outline"}
               accent={success.emailSent ? "green" : "amber"}
               size={72}
               radius={20}
             />
 
             <Text style={styles.successTitle}>
-              {success.emailSent ? t("teachersAdd.addedBang") : t("teachersAdd.createdTitle")}
+              {!success.synced
+                ? t("teachersAdd.savedOfflineTitle")
+                : success.emailSent ? t("teachersAdd.addedBang") : t("teachersAdd.createdTitle")}
             </Text>
 
             <Text style={styles.successMessage}>
-              {success.emailSent
-                ? success.message ||
-                  t("teachersAdd.addedEmailed", { name: success.teacherName, email: success.teacherEmail })
-                : t("teachersAdd.addedEmailFailed")
+              {!success.synced
+                ? t("teachersAdd.savedOfflineBody", { name: success.teacherName, email: success.teacherEmail })
+                : success.emailSent
+                  ? t("teachersAdd.addedEmailed", { name: success.teacherName, email: success.teacherEmail })
+                  : success.tempPassword
+                    ? t("teachersAdd.addedEmailFailed")
+                    : success.message || t("teachersAdd.addedEmailFailed")
               }
             </Text>
 

@@ -804,7 +804,9 @@
     "errEmailTaken": "Cette adresse e-mail est déjà enregistrée. Vérifiez si l’enseignant a déjà un compte ou utilisez une autre adresse.",
     "errNameMax": "Le nom ne peut pas dépasser {{max}} caractères.",
     "addedEmailed": "Le compte de {{name}} a été créé. Un e-mail de bienvenue avec les instructions de connexion a été envoyé à {{email}}.",
-    "addedEmailFailed": "Enseignant créé, mais l'e-mail de bienvenue a échoué. Transmettez les identifiants ci-dessous manuellement."
+    "addedEmailFailed": "Enseignant créé, mais l'e-mail de bienvenue a échoué. Transmettez les identifiants ci-dessous manuellement.",
+    "savedOfflineTitle": "Enregistré sur ce téléphone",
+    "savedOfflineBody": "%{name} sera créé sur le serveur dès que ce téléphone sera de nouveau en ligne, et l’e-mail de bienvenue avec les identifiants sera alors envoyé à %{email}. S’il n’arrive pas, réinitialisez son mot de passe depuis la console web."
   },
   "teachersEdit": {
     "title": "Modifier l'enseignant",

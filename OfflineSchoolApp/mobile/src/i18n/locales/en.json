@@ -804,7 +804,9 @@
     "errEmailTaken": "This email is already registered. Check if the teacher already has an account or use a different email.",
     "errNameMax": "Name cannot exceed {{max}} characters.",
     "addedEmailed": "“{{name}}” has been added. A welcome email with login instructions has been sent to {{email}}.",
-    "addedEmailFailed": "Teacher created, but the welcome email failed. Share the credentials below manually."
+    "addedEmailFailed": "Teacher created, but the welcome email failed. Share the credentials below manually.",
+    "savedOfflineTitle": "Saved on this phone",
+    "savedOfflineBody": "%{name} will be created on the server when this phone is back online, and the welcome email with login details will be sent to %{email} then. If it does not arrive, reset their password from the web console."
   },
   "teachersEdit": {
     "title": "Edit teacher",
