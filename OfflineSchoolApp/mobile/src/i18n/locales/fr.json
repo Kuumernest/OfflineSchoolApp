@@ -9213,6 +9213,25 @@
     "overviewFeesBreakdown": "Facturé %{charged} · payé %{paid}",
     "overviewGuardian": "Tuteur",
     "overviewNoGuardian": "Aucun contact de tuteur enregistré.",
-    "overviewUnavailable": "Le résumé n'a pas pu être chargé."
+    "overviewUnavailable": "Le résumé n'a pas pu être chargé.",
+    "verifTitle": "Documents vérifiables",
+    "verifHint": "Codes de vérification imprimés sur les relevés et bulletins de cet élève. Quiconque détient le document peut le contrôler sur la page publique de vérification ; retirer un code fait répondre cette page « retiré par l'établissement ».",
+    "verifNone": "Aucun code émis pour l'instant — un code est créé à la première impression d'un relevé ou d'un bulletin.",
+    "verifTranscript": "Relevé de notes",
+    "verifReportCard": "Bulletin",
+    "verifLastPrinted": "Dernière impression %{date}",
+    "verifPrints": {
+      "one": "%{count} impression",
+      "other": "%{count} impressions"
+    },
+    "verifActive": "Valide",
+    "verifRevoked": "Retiré",
+    "verifRevoke": "Retirer",
+    "verifRestore": "Rétablir",
+    "verifReasonPh": "Motif (facultatif — visible par la personne qui vérifie)",
+    "verifConfirm": "Confirmer le retrait",
+    "verifRevokedOk": "Code retiré",
+    "verifRestoredOk": "Code rétabli",
+    "verifFailed": "Impossible de mettre à jour le code"
   }
 }

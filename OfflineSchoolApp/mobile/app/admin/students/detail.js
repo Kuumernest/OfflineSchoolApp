@@ -23,6 +23,7 @@ import { HeaderIcon, IconSquare } from "../../../src/components/Tinted";
 import StudentPhoto       from "../../../src/components/StudentPhoto";
 import StudentPhotoCard   from "../../../src/components/students/StudentPhotoCard";
 import StudentOverviewCard from "../../../src/components/students/StudentOverviewCard";
+import StudentVerificationsCard from "../../../src/components/students/StudentVerificationsCard";
 import { hasPermission }  from "../../../src/utils/authHelpers";
 import { ADMIN_ROLES }    from "../../../src/services/studentDocuments.service";
 
@@ -726,6 +727,14 @@ export default function StudentDetailScreen() {
             name={student.name}
             photoUrl={photoUrl}
             onChanged={(url) => setStudent((s) => ({ ...s, photo_url: url }))}
+          />
+        )}
+
+        {/* Verifiable documents — revoke / restore (StudentDetailPage.tsx:1332) */}
+        {canDocuments && (
+          <StudentVerificationsCard
+            studentId={student.id || student._id || studentId}
+            schoolId={schoolId}
           />
         )}
 

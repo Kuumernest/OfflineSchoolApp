@@ -9213,6 +9213,25 @@
     "overviewFeesBreakdown": "Billed %{charged} · paid %{paid}",
     "overviewGuardian": "Guardian",
     "overviewNoGuardian": "No guardian contact recorded.",
-    "overviewUnavailable": "The summary could not be loaded."
+    "overviewUnavailable": "The summary could not be loaded.",
+    "verifTitle": "Verifiable documents",
+    "verifHint": "Verification codes printed on this student's transcripts and report cards. Anyone holding the paper can check it at the public verify page; revoking a code makes that page answer \"withdrawn by the school\".",
+    "verifNone": "No codes issued yet — one is created the first time a transcript or report card is printed.",
+    "verifTranscript": "Transcript",
+    "verifReportCard": "Report card",
+    "verifLastPrinted": "Last printed %{date}",
+    "verifPrints": {
+      "one": "%{count} print",
+      "other": "%{count} prints"
+    },
+    "verifActive": "Active",
+    "verifRevoked": "Revoked",
+    "verifRevoke": "Revoke",
+    "verifRestore": "Restore",
+    "verifReasonPh": "Reason (optional — shown to whoever checks the code)",
+    "verifConfirm": "Confirm revoke",
+    "verifRevokedOk": "Code revoked",
+    "verifRestoredOk": "Code restored",
+    "verifFailed": "Could not update the code"
   }
 }
