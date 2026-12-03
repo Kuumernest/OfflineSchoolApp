@@ -599,6 +599,9 @@ const SPECS = [
       isPinned:      row.is_pinned === 1,
       publishAt:     row.publish_at,
       expiresAt:     row.expires_at,
+      // Only sent when set: PUT treats a present subjectId as a change, and
+      // rows from before these columns existed have none to send.
+      ...(row.subject_id ? { subjectId: row.subject_id, subjectName: row.subject_name || null } : {}),
     }),
   },
 

@@ -65,6 +65,9 @@ const ensureTable = async (db) => {
   const migrations = [
     `ALTER TABLE announcements ADD COLUMN _read_pending INTEGER DEFAULT 0`,
     `ALTER TABLE announcements ADD COLUMN _ack_pending  INTEGER DEFAULT 0`,
+    // A teacher's subject notice keeps its subject until it is uploaded.
+    `ALTER TABLE announcements ADD COLUMN subject_id    TEXT`,
+    `ALTER TABLE announcements ADD COLUMN subject_name  TEXT`,
   ];
   for (const sql of migrations) {
     try { await db.execAsync(sql); } catch { /* already exists — safe to ignore */ }
@@ -678,6 +681,8 @@ export const createAnnouncement = async ({
   isPinned      = false,
   publishAt     = null,
   expiresAt     = null,
+  subjectId     = null,
+  subjectName   = null,
 }) => {
   if (!title?.trim()) throw appError("svcErr.titleRequired", "Title is required");
   if (!body?.trim())  throw appError("svcErr.bodyRequired", "Body is required");
@@ -704,7 +709,11 @@ export const createAnnouncement = async ({
         "You are not assigned to any classes. Contact your administrator."
       );
     }
-    finalAudience = "students";
+    // "class", not "students": the server keeps targetClasses only for
+    // "class" (announcement.routes.js POST), and "class" reaches the pupils
+    // of those classes AND their parents. "students" dropped the class list
+    // and sent the notice to every pupil in the school and no parent.
+    finalAudience = "class";
     if (!finalTargetClasses.length) {
       finalTargetClasses = teacherClassIds;
     } else {
@@ -728,9 +737,10 @@ export const createAnnouncement = async ({
     `INSERT INTO announcements
        (id, title, body, author_id, author_name, author_role, school_id,
         audience, target_classes, priority, is_pinned, is_read, is_acknowledged,
-        publish_at, expires_at, _synced, _operation, _read_pending, _ack_pending,
+        publish_at, expires_at, subject_id, subject_name,
+        _synced, _operation, _read_pending, _ack_pending,
         created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, 0, 'create', 0, 0, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, 0, 'create', 0, 0, ?, ?)`,
     [
       id,
       title.trim(),
@@ -745,6 +755,8 @@ export const createAnnouncement = async ({
       isPinned ? 1 : 0,
       publishAt,
       expiresAt,
+      subjectId   || null,
+      subjectName || null,
       now,
       now,
     ]
@@ -764,6 +776,8 @@ export const createAnnouncement = async ({
         isPinned,
         publishAt,
         expiresAt,
+        subjectId:     subjectId   || null,
+        subjectName:   subjectName || null,
       });
 
       if (
@@ -831,7 +845,7 @@ export const updateAnnouncement = async (id, updates) => {
     if (row && row.author_id !== userId) {
       throw appError("svcErr.onlyEditOwnAnnouncement", "You can only edit your own announcements");
     }
-    if (updates.audience && updates.audience !== "students") {
+    if (updates.audience && !["students", "class"].includes(updates.audience)) {
       throw appError("svcErr.teachersSendStudentsOnly", "Teachers can only send to students");
     }
     if (updates.targetClasses?.length) {

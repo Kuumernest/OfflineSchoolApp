@@ -342,7 +342,9 @@ export default function CreateAnnouncementScreen() {
       await createNew({
         title:         title.trim(),
         body:          body.trim(),
-        audience:      "students",
+        // The service sends a teacher's notice as "class" — see
+        // createAnnouncement. Kept explicit here so the screen says the same.
+        audience:      "class",
         targetClasses: finalClassIds,
         priority,
         isPinned:      false,
