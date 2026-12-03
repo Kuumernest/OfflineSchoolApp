@@ -1127,11 +1127,15 @@ export const registerReconcilers = () => {
    * already stored rather than a duplicate-key error, so a retry settles the
    * same way a first send does.
    */
-  registerReconciler("expense", async ({ args }) => {
+  registerReconciler("expense", async ({ response, args }) => {
     const db = await getDatabase();
+    // The server decides whether the expense needs approval
+    // (finance.routes.js: "pending" over the school's threshold), so its
+    // answer carries the status the ledger must show and count by.
+    const status = response?.data?.data?.status ?? null;
     await db.runAsync(
-      `UPDATE expenses SET _synced = 1, _synced_at = ? WHERE id = ?`,
-      [new Date().toISOString(), args.localId]
+      `UPDATE expenses SET _synced = 1, _synced_at = ?, status = COALESCE(?, status) WHERE id = ?`,
+      [new Date().toISOString(), status, args.localId]
     ).catch(() => {});
   });
 

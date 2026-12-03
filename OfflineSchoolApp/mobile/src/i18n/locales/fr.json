@@ -1182,7 +1182,9 @@
     "cancelTitle": "Annuler cette dépense ?",
     "cancelBody": "Elle n'est pas encore parvenue au serveur : elle peut donc être supprimée plutôt qu'annulée.",
     "cancelAction": "Supprimer",
-    "cancelTooLate": "Elle est parvenue au serveur entre-temps : annulez-la à la place."
+    "cancelTooLate": "Elle est parvenue au serveur entre-temps : annulez-la à la place.",
+    "awaitingApproval": "En attente d’approbation",
+    "rejected": "Rejetée"
   },
   "salaries": {
     "title": "Salaires",

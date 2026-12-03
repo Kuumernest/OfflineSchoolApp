@@ -1182,7 +1182,9 @@
     "cancelTitle": "Cancel this expense?",
     "cancelBody": "It has not reached the server yet, so it can be removed outright rather than voided.",
     "cancelAction": "Remove",
-    "cancelTooLate": "It reached the server first — void it instead."
+    "cancelTooLate": "It reached the server first — void it instead.",
+    "awaitingApproval": "Awaiting approval",
+    "rejected": "Rejected"
   },
   "salaries": {
     "title": "Salaries",
