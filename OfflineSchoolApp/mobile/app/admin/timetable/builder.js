@@ -30,7 +30,7 @@ import { useTranslation } from "../../../src/i18n/useTranslation";
 
 import SlotEditorModal from "./components/SlotEditorModal";
 import {
-  teacherWorkload, WORKLOAD_SHOWN, WORKLOAD_HEAVY,
+  teacherWorkload, WORKLOAD_SHOWN, WORKLOAD_HEAVY, findGaps, GAPS_SHOWN,
 } from "../../../src/utils/timetableInsights";
 import { errorText } from "../../../src/utils/appError";
 import {
@@ -509,6 +509,14 @@ export default function AdminTimetableBuilder() {
     [allSlots, teacherMap, t]
   );
 
+  // This class's empty teaching periods — the web's rule (timetable.service.ts:
+  // 338-350): every school day × every period, breaks skipped. `periods` here
+  // already holds the active non-break periods.
+  const gaps = useMemo(
+    () => findGaps((day, periodId) => slotMap.has(`${day}|${periodId}`), DAYS.map((d) => d.key), periods),
+    [slotMap, periods]
+  );
+
   const openCreateModal = useCallback((dayOfWeek, period) => {
     setModalMode("create");
     setSelectedSlot(null);
@@ -895,6 +903,40 @@ export default function AdminTimetableBuilder() {
           </View>
         )}
 
+        {/* ── Unfilled periods (web/src/pages/timetable/index.tsx:527-561) ── */}
+        {!!selectedClassId && periods.length > 0 && (
+          <View style={styles.panel}>
+            <View style={styles.panelHead}>
+              <IconSquare icon="calendar-clear-outline" accent="teal" size={32} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.panelTitle}>{t("timetable.unfilled")}</Text>
+                <Text style={styles.panelSub}>
+                  {gaps.length === 0 ? t("ttMore.noGaps") : t("ttMore.gapsCount", { count: gaps.length })}
+                </Text>
+              </View>
+            </View>
+            {gaps.length > 0 && (
+              <View style={styles.gapChips}>
+                {gaps.slice(0, GAPS_SHOWN).map(({ day, period }) => (
+                  <TouchableOpacity
+                    key={`${day}-${period.id}`}
+                    style={styles.gapChip}
+                    onPress={() => openCreateModal(day, period)}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.gapChipText}>
+                      {t(DAYS.find((d) => d.key === day).labelKey)} · {period.name}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+                {gaps.length > GAPS_SHOWN && (
+                  <Text style={styles.panelSub}>{t("ttMore.gapsMore", { count: gaps.length - GAPS_SHOWN })}</Text>
+                )}
+              </View>
+            )}
+          </View>
+        )}
+
         {/* ── Teacher load (web/src/pages/timetable/index.tsx:563-588) ── */}
         {!!selectedClassId && periods.length > 0 && (
           <View style={styles.panel}>
@@ -1083,6 +1125,13 @@ const styles = StyleSheet.create({
   panelHead:  { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 2 },
   panelTitle: { fontSize: 14, fontWeight: "700", color: COLORS.text },
   panelSub:   { fontSize: 12, color: COLORS.textSecondary, marginTop: 1 },
+
+  gapChips: { flexDirection: "row", flexWrap: "wrap", gap: 6, alignItems: "center" },
+  gapChip: {
+    paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6,
+    backgroundColor: ACCENT.teal.wash, borderWidth: 1, borderColor: ACCENT.teal.base,
+  },
+  gapChipText: { fontSize: 12, color: ACCENT.teal.deep, fontWeight: "600" },
 
   loadRow:  { flexDirection: "row", alignItems: "center", gap: 10 },
   loadName: { flex: 1, fontSize: 13, color: COLORS.text },

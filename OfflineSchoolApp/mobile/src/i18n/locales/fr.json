@@ -8131,6 +8131,12 @@
     "noClasses": "Aucune classe pour l'instant."
   },
   "ttMore": {
-    "unknownTeacher": "Enseignant inconnu"
+    "unknownTeacher": "Enseignant inconnu",
+    "noGaps": "Chaque créneau de cours de la semaine a un cours.",
+    "gapsCount": {
+      "one": "%{count} créneau de cours encore vide",
+      "other": "%{count} créneaux de cours encore vides"
+    },
+    "gapsMore": "+%{count} de plus"
   }
 }

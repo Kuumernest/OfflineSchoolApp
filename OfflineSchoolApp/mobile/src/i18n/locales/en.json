@@ -8131,6 +8131,12 @@
     "noClasses": "No classes yet."
   },
   "ttMore": {
-    "unknownTeacher": "Unknown teacher"
+    "unknownTeacher": "Unknown teacher",
+    "noGaps": "Every teaching period this week has a lesson.",
+    "gapsCount": {
+      "one": "%{count} teaching period still empty",
+      "other": "%{count} teaching periods still empty"
+    },
+    "gapsMore": "+%{count} more"
   }
 }
