@@ -9232,6 +9232,25 @@
     "verifConfirm": "Confirmer le retrait",
     "verifRevokedOk": "Code retiré",
     "verifRestoredOk": "Code rétabli",
-    "verifFailed": "Impossible de mettre à jour le code"
+    "verifFailed": "Impossible de mettre à jour le code",
+    "state": "Région",
+    "nationalId": "Pièce d'identité",
+    "guardianEmail": "E-mail du parent",
+    "guardianRelation": "Lien de parenté",
+    "bloodGroup": "Groupe sanguin",
+    "medicalConditions": "Informations médicales",
+    "welfare": "Santé et notes",
+    "reasonHint": "Facultatif. Enregistré avec la modification.",
+    "lockedElsewhere": "Modifiez la classe depuis la fiche de l'élève, et le statut depuis les Admissions.",
+    "history": "Historique des corrections",
+    "historyEmpty": "Cette fiche n'a jamais été corrigée.",
+    "historyWas": "était",
+    "historyEmptyValue": "(vide)",
+    "historyBy": "par %{name}",
+    "dobFuture": "La date de naissance ne peut pas être dans le futur.",
+    "phoneInvalid": "Un numéro camerounais a 9 chiffres commençant par 6 ou 2 (ex. 677 12 34 56).",
+    "phoneHint": "Enregistré sous la forme +237 et 9 chiffres.",
+    "emailInvalid": "Cette adresse e-mail n'est pas valide.",
+    "ageUnusual": "%{age} ans est hors de la tranche habituelle %{min}–%{max} pour %{className}. Vérifiez la date — elle sera tout de même enregistrée."
   }
 }

@@ -22,6 +22,9 @@ import * as Clipboard from "expo-clipboard";
 import { ClassService } from "../../../src/services/class.service";
 import { useAuthStore } from "../../../src/store/auth.store";
 import DateField        from "../../../src/components/DateField";
+import {
+  dobError, normalisePhone, ageWarning, fetchStudentAgeRanges,
+} from "../../../src/utils/studentValidation";
 import { useTranslation } from "../../../src/i18n/useTranslation";
 import {
   enrollStudentLocally,
@@ -36,6 +39,9 @@ import { HeaderIcon, IconSquare } from "../../../src/components/Tinted";
 // CONSTANTS
 // ─────────────────────────────────────────────────────────
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** The web form's example number (AddStudentPage.tsx:371): +237, nine digits. */
+const PHONE_EXAMPLE = "677 12 34 56";
 
 const EMPTY_FORM = {
   firstName:     "",
@@ -273,6 +279,18 @@ export default function AddStudentScreen() {
   const [copied,         setCopied]         = useState(false);
   const [isOnline,       setIsOnline]       = useState(true);
   const [dbReady,        setDbReady]        = useState(false);
+  // The school's own age range per class level (web: useStudentAgeRanges);
+  // null — the decided defaults — when offline or not set.
+  const [ageRanges,      setAgeRanges]      = useState(null);
+  useEffect(() => {
+    let alive = true;
+    if (schoolId) fetchStudentAgeRanges(schoolId).then((r) => { if (alive) setAgeRanges(r); });
+    return () => { alive = false; };
+  }, [schoolId]);
+  // A word when the age is unusual for the chosen class — a warning only;
+  // the server still saves it (AddStudentPage.tsx:128-129).
+  const chosenClass = classes.find((c) => c.id === form.classId);
+  const ageHint     = ageWarning(form.dateOfBirth, chosenClass?.name, ageRanges);
 
   // The shared database is already open by the time any screen mounts (the
   // root layout awaits it), so there is nothing to initialise here — the
@@ -407,11 +425,18 @@ export default function AddStudentScreen() {
     if (form.email.trim() && !EMAIL_RE.test(form.email.trim()))
       next.email = t("studentAdd.emailInvalid");
 
-    if (form.phone.trim() && form.phone.trim().length < 7)
-      next.phone = t("studentAdd.phoneTooShort");
+    // B3, as the web form (AddStudentPage.tsx:122-129) and the server
+    // (shared/studentValidation.js): a Cameroon number is +237 and nine
+    // digits starting 6 or 2; a foreign number keeps its own +code. No
+    // uniqueness — siblings share a guardian's phone.
+    if (normalisePhone(form.phone).error)
+      next.phone = t("studentMore.phoneInvalid");
 
-    if (form.guardianPhone.trim() && form.guardianPhone.trim().length < 7)
-      next.guardianPhone = t("studentAdd.guardianPhoneTooShort");
+    if (normalisePhone(form.guardianPhone).error)
+      next.guardianPhone = t("studentMore.phoneInvalid");
+
+    if (dobError(form.dateOfBirth))
+      next.dateOfBirth = t("studentMore.dobFuture");
 
     setErrors(next);
     if (Object.keys(next).length > 0) {
@@ -450,12 +475,15 @@ export default function AddStudentScreen() {
         firstName:     form.firstName.trim(),
         lastName:      form.lastName.trim(),
         email:         form.email.trim()         || null,
-        phone:         form.phone.trim()         || null,
+        // Stored as the server stores it (AddStudentPage.tsx:149).
+        phone:         form.phone.trim() ? (normalisePhone(form.phone).value ?? form.phone.trim()) : null,
         gender:        form.gender               || null,
         dateOfBirth:   form.dateOfBirth          || null,
         address:       form.address.trim()       || null,
         guardianName:  form.guardianName.trim()  || null,
-        guardianPhone: form.guardianPhone.trim() || null,
+        guardianPhone: form.guardianPhone.trim()
+          ? (normalisePhone(form.guardianPhone).value ?? form.guardianPhone.trim())
+          : null,
       });
 
       setSuccess({
@@ -826,7 +854,10 @@ export default function AddStudentScreen() {
               value={form.dateOfBirth}
               onChange={(ymd) => handleChange("dateOfBirth", ymd)}
               maximumDate={new Date()}
-              hint={t("studentAdd.dateOfBirthHint")}
+              error={errors.dateOfBirth}
+              hint={ageHint
+                ? t("studentMore.ageUnusual", { age: ageHint.age, min: ageHint.min, max: ageHint.max, className: chosenClass?.name ?? "" })
+                : t("studentAdd.dateOfBirthHint")}
             />
           </View>
 
@@ -851,9 +882,10 @@ export default function AddStudentScreen() {
               label={t("studentAdd.phone")}
               value={form.phone}
               onChangeText={(v) => handleChange("phone", v)}
-              placeholder="+234 800 000 0000"
+              placeholder={PHONE_EXAMPLE}
               error={errors.phone}
               keyboardType="phone-pad"
+              hint={t("studentMore.phoneHint")}
             />
             <FormField
               label={t("studentAdd.address")}
@@ -881,9 +913,10 @@ export default function AddStudentScreen() {
               label={t("studentAdd.guardianPhone")}
               value={form.guardianPhone}
               onChangeText={(v) => handleChange("guardianPhone", v)}
-              placeholder="+234 800 000 0000"
+              placeholder={PHONE_EXAMPLE}
               error={errors.guardianPhone}
               keyboardType="phone-pad"
+              hint={t("studentMore.phoneHint")}
             />
           </View>
 

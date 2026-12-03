@@ -135,6 +135,16 @@ const check = (label, actual, expected) => {
   check("the correction form, offline, reads the phone's copy and the original version",
     [form.firstName, form.guardianEmail, form.updatedAt], ["Abena", "parent@family.test", T0]);
 
+  // The six fields the pull does not carry (web edit form, all eighteen of
+  // students.routes.js EDITABLE_FIELDS): kept in their own columns, offline.
+  const WELFARE = { state: "Centre", nationalId: "CM-0042", guardianRelation: "Mother", bloodGroup: "O+", medicalConditions: "Asthma", notes: "Sits at the front" };
+  await run(() => StudentService.updateStudent("p8", WELFARE, { baseUpdatedAt: T0 }));
+  check("the other editable fields are on the phone at once",
+    Object.keys(WELFARE).map((k) => pupil("p8")[k]), Object.values(WELFARE));
+  const form8 = await run(() => StudentService.getStudentForEdit("p8"));
+  check("  and the correction form reads them back offline",
+    Object.keys(WELFARE).map((k) => form8[k]), Object.values(WELFARE));
+
   // ═══════════════════════════════════════════════════════════════════════
   console.log("\n--- 2. suspend, move, delete, offline ---");
   await run(() => StudentService.suspend("p2", { baseUpdatedAt: T0 }));
@@ -192,6 +202,8 @@ const check = (label, actual, expected) => {
   check("one PATCH for p1, both corrections, made against the original version",
     edits.map((r) => [r.data.firstName, r.data.lastName, r.data.guardianEmail, r.data.baseUpdatedAt]),
     [["Abena", "Mensah", "parent@family.test", T0]]);
+  check("one PATCH for p8 with the six other fields",
+    wire(/^PATCH \/students\/p8$/).map((r) => Object.keys(WELFARE).map((k) => r.data[k])), [Object.values(WELFARE)]);
   check("one suspend for p2, with its base version",
     wire(/\/students\/p2/).map((r) => [r.method, r.url, r.data.baseUpdatedAt]), [["PATCH", "/students/p2/suspend", T0]]);
   check("one move for p4, to the new class",

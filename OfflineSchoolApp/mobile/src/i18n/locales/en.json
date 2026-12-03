@@ -9232,6 +9232,25 @@
     "verifConfirm": "Confirm revoke",
     "verifRevokedOk": "Code revoked",
     "verifRestoredOk": "Code restored",
-    "verifFailed": "Could not update the code"
+    "verifFailed": "Could not update the code",
+    "state": "Region",
+    "nationalId": "National ID",
+    "guardianEmail": "Guardian's email",
+    "guardianRelation": "Relationship",
+    "bloodGroup": "Blood group",
+    "medicalConditions": "Medical notes",
+    "welfare": "Welfare",
+    "reasonHint": "Optional. Recorded with the change.",
+    "lockedElsewhere": "Change the class from the student's page, and the status from Admissions.",
+    "history": "Correction history",
+    "historyEmpty": "This record has not been corrected.",
+    "historyWas": "was",
+    "historyEmptyValue": "(empty)",
+    "historyBy": "by %{name}",
+    "dobFuture": "The date of birth cannot be in the future.",
+    "phoneInvalid": "A Cameroon number has 9 digits starting with 6 or 2 (e.g. 677 12 34 56).",
+    "phoneHint": "Saved as +237 and 9 digits.",
+    "emailInvalid": "This is not a valid email address.",
+    "ageUnusual": "Age %{age} is outside the usual %{min}–%{max} for %{className}. Check the date — it will still be saved."
   }
 }
