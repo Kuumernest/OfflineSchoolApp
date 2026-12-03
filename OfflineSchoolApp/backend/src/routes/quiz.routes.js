@@ -1,7 +1,8 @@
 "use strict";
 
-const express = require("express");
-const router  = express.Router();
+const express  = require("express");
+const router   = express.Router();
+const mongoose = require("mongoose");
 
 const TeacherAssignment = require("../db/models/TeacherAssignment");
 const Student           = require("../db/models/Student");
@@ -464,6 +465,41 @@ router.delete("/questions/:id", authoring, asyncHandler(async (req, res) => {
 // QUIZZES
 // ─────────────────────────────────────────────────────────────
 
+/**
+ * The quiz's availability window, read from a create or update body.
+ *
+ * available_from / available_until were sent by the phone (mobile
+ * syncBackfill.service.js "quiz" payload) and dropped by the schema; they are
+ * Quiz paths now (QuizModule.js). Each may be left out (unchanged), null or ""
+ * (open at that end), or a date. A date that does not parse is refused rather
+ * than stored as null, and the window must close after it opens — checked
+ * against the stored other end when an update names only one.
+ *
+ * @returns {{ error?: object, set?: object }} set holds only the ends given
+ */
+const quizWindow = (body, current = null) => {
+  const set = {};
+  for (const f of ["available_from", "available_until"]) {
+    if (body?.[f] === undefined) continue;
+    const v = body[f];
+    if (v === null || v === "") { set[f] = null; continue; }
+    const d = new Date(v);
+    if ((typeof v !== "string" && typeof v !== "number") || Number.isNaN(d.getTime())) {
+      return { error: { status: 400, code: "INVALID_DATE", message: `${f} must be a date (ISO 8601) or null` } };
+    }
+    set[f] = d;
+  }
+  const from  = set.available_from  !== undefined ? set.available_from  : (current?.available_from  ?? null);
+  const until = set.available_until !== undefined ? set.available_until : (current?.available_until ?? null);
+  if (from && until && new Date(until).getTime() <= new Date(from).getTime()) {
+    return { error: { status: 400, code: "INVALID_WINDOW", message: "available_until must be after available_from" } };
+  }
+  return { set };
+};
+
+const refuse = (res, { status, code, message }) =>
+  res.status(status).json({ success: false, code, message });
+
 router.get("/quizzes", authoring, asyncHandler(async (req, res) => {
   const schoolId = resolveSchoolId(req, req.query.schoolId);
   const quizzes  = await Quiz.find({ schoolId, deleted_at: null });
@@ -484,6 +520,9 @@ router.post("/quizzes", authoring, asyncHandler(async (req, res) => {
   if (!subject_id) {
     return res.status(400).json({ success: false, message: "subject_id is required" });
   }
+
+  const window = quizWindow(req.body);
+  if (window.error) return refuse(res, window.error);
 
   const created_by = String(req.user?._id || req.user?.id || "");
   if (!created_by) {
@@ -517,6 +556,7 @@ router.post("/quizzes", authoring, asyncHandler(async (req, res) => {
   try {
     quiz = await Quiz.create({
       ...req.body,
+      ...window.set,
       client_id: clientId,
       schoolId,
       class_id,
@@ -548,9 +588,20 @@ router.post("/quizzes", authoring, asyncHandler(async (req, res) => {
 }));
 
 router.put("/quizzes/:id", authoring, asyncHandler(async (req, res) => {
+  // A malformed id is no quiz (it was a CastError, answered 500).
+  if (!mongoose.isValidObjectId(req.params.id)) {
+    return res.status(404).json({ success: false, code: "NOT_FOUND", message: "Quiz not found" });
+  }
+  const current = await Quiz.findOne({ _id: req.params.id, ...ownScope(req) }).lean();
+  if (!current) {
+    return res.status(404).json({ success: false, code: "NOT_FOUND", message: "Quiz not found" });
+  }
+  const window = quizWindow(req.body, current);
+  if (window.error) return refuse(res, window.error);
+
   const quiz = await Quiz.findOneAndUpdate(
     { _id: req.params.id, ...ownScope(req) },
-    pick(req.body, QUIZ_FIELDS),
+    { ...pick(req.body, QUIZ_FIELDS), ...window.set },
     { returnDocument: 'after' }
   );
   if (!quiz) {
@@ -641,6 +692,49 @@ router.post("/attempts", sitting, asyncHandler(async (req, res) => {
   });
   if (existing) {
     return res.status(200).json({ success: true, replay: true, attempt: existing });
+  }
+
+  // The availability window (Quiz.available_from / available_until). A quiz
+  // is sat on the phone and its attempt posted when there is a connection,
+  // possibly after the quiz has closed — so the sitting is judged by when it
+  // happened, the device's started_at / submitted_at, as the phone's own
+  // check does (mobile quiz.service.js checkAttemptEligibility). Those times
+  // are the device's word, like the score above; what the server can hold
+  // for certain is that nothing is accepted before the quiz has opened by its
+  // own clock. A quiz with no dates is always open. A replay of a stored
+  // attempt was answered above and is never refused here.
+  const quiz = mongoose.isValidObjectId(req.body.quiz_id)
+    ? await Quiz.findOne({ _id: req.body.quiz_id, ...(schoolId ? { schoolId } : {}) })
+        .select("available_from available_until").lean()
+    : null;
+  if (quiz && (quiz.available_from || quiz.available_until)) {
+    const now     = Date.now();
+    // The phone stamps both with SQLite's datetime('now') (mobile
+    // quiz.service.js startAttempt / submitAttempt): "YYYY-MM-DD HH:MM:SS",
+    // UTC with no zone, which new Date() would read as server-local time.
+    const at = (v) => {
+      if (!v) return null;
+      const s = typeof v === "string" && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d+)?$/.test(v)
+        ? `${v.replace(" ", "T")}Z` : v;
+      const d = new Date(s);
+      return Number.isNaN(d.getTime()) ? null : d.getTime();
+    };
+    const started = at(req.body.started_at) ?? now;
+    const ended   = at(req.body.submitted_at) ?? started;
+    const opens   = quiz.available_from  ? new Date(quiz.available_from).getTime()  : null;
+    const closes  = quiz.available_until ? new Date(quiz.available_until).getTime() : null;
+    if (opens !== null && (now < opens || started < opens)) {
+      return res.status(403).json({
+        success: false, code: "QUIZ_NOT_OPEN",
+        message: "This quiz has not opened yet", available_from: quiz.available_from,
+      });
+    }
+    if (closes !== null && ended > closes) {
+      return res.status(403).json({
+        success: false, code: "QUIZ_CLOSED",
+        message: "This quiz has closed", available_until: quiz.available_until,
+      });
+    }
   }
 
   // Explicit allowlist. Anything the client sends that is not named here —
