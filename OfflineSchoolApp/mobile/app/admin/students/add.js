@@ -304,7 +304,10 @@ export default function AddStudentScreen() {
 
     (async () => {
       try {
-        const rows = await ClassService.getAll(true);
+        // Active classes only, as on web: the server refuses to enrol a
+        // pupil into an inactive class (students.routes.js, 400), so one
+        // picked here was saved offline and then failed when it synced.
+        const rows = await ClassService.getAll(false);
         if (cancelled) return;
 
         setClasses(
