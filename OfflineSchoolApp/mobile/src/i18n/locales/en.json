@@ -9415,6 +9415,12 @@
     "uploadClassFailed": "Not uploaded: %{reason}",
     "uploadPartialTitle": "Not every class got it",
     "uploadPartialBody": "Uploaded to %{done} of %{total} classes. The others were refused; the reason is shown under each class.",
-    "uploadRetryFailed": "Try again for the classes that failed"
+    "uploadRetryFailed": "Try again for the classes that failed",
+    "quizWindowTitle": "Availability",
+    "quizOpens": "Opens on",
+    "quizCloses": "Closes after",
+    "quizWindowHint": "Leave empty for no limit. Students can start the quiz from the start of the first day until the end of the last.",
+    "quizWindowInvalid": "The closing date must be on or after the opening date.",
+    "quizClearDate": "Clear (no limit)"
   }
 }

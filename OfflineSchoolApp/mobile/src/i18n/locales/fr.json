@@ -9415,6 +9415,12 @@
     "uploadClassFailed": "Non envoyé : %{reason}",
     "uploadPartialTitle": "Toutes les classes ne l’ont pas reçu",
     "uploadPartialBody": "Envoyé à %{done} classe(s) sur %{total}. Les autres ont été refusées ; la raison est indiquée sous chaque classe.",
-    "uploadRetryFailed": "Réessayer pour les classes en échec"
+    "uploadRetryFailed": "Réessayer pour les classes en échec",
+    "quizWindowTitle": "Disponibilité",
+    "quizOpens": "Ouvert à partir du",
+    "quizCloses": "Fermé après le",
+    "quizWindowHint": "Laissez vide pour ne pas limiter. Les élèves peuvent commencer le quiz du début du premier jour jusqu’à la fin du dernier.",
+    "quizWindowInvalid": "La date de fermeture doit être le même jour ou après la date d’ouverture.",
+    "quizClearDate": "Effacer (sans limite)"
   }
 }

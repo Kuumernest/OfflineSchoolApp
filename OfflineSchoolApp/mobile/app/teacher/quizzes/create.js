@@ -43,6 +43,22 @@ import {
 import { errorText } from "../../../src/utils/appError";
 import { COLORS, ACCENT, SEMANTIC, categoryAccent, levelAccent } from "../../../src/theme/colors";
 import { HeaderIcon, IconSquare } from "../../../src/components/Tinted";
+import DateField from "../../../src/components/DateField";
+import { toDateKey, parseDateKey } from "../../../src/utils/localDate";
+
+// The availability window, entered as days and stored as instants: from the
+// start of the first day to the end of the last, on the phone's calendar.
+// The server keeps and enforces both (backend quiz.routes.js quizWindow;
+// 400 INVALID_WINDOW when it closes at or before it opens), and the phone's
+// own checks compare ISO strings (quiz.service.js canAttempt).
+const dayToFrom  = (key) => (key ? parseDateKey(key).toISOString() : null);
+const dayToUntil = (key) => {
+  if (!key) return null;
+  const d = parseDateKey(key);
+  d.setHours(23, 59, 59, 999);
+  return d.toISOString();
+};
+const isoToDay = (iso) => (iso ? toDateKey(new Date(iso)) : "");
 
 // ─────────────────────────────────────────────────────────────
 // CONSTANTS
@@ -87,6 +103,8 @@ const DEFAULT_QUIZ = {
   show_answers_after: "on_completion",
   show_score:         true,
   show_explanation:   true,
+  available_from:     "",
+  available_until:    "",
 };
 
 const DEFAULT_QUESTION = {
@@ -821,6 +839,8 @@ export default function CreateQuizScreen() {
               show_answers_after: quiz.show_answers_after  || "on_completion",
               show_score:         quiz.show_score      !== 0,
               show_explanation:   quiz.show_explanation !== 0,
+              available_from:     isoToDay(quiz.available_from),
+              available_until:    isoToDay(quiz.available_until),
             });
 
             // Deduplicate quiz questions by id
@@ -875,6 +895,11 @@ export default function CreateQuizScreen() {
         Alert.alert(t("quizCreate.validationTitle"), t("quizCreate.errSelectSubject"));
         return;
       }
+      if (quizForm.available_from && quizForm.available_until &&
+          quizForm.available_until < quizForm.available_from) {
+        Alert.alert(t("quizCreate.validationTitle"), t("fixes4.quizWindowInvalid"));
+        return;
+      }
 
       setSaving(true);
       try {
@@ -897,6 +922,8 @@ export default function CreateQuizScreen() {
           show_answers_after: quizForm.show_answers_after  || "on_completion",
           show_score:         quizForm.show_score,
           show_explanation:   quizForm.show_explanation,
+          available_from:     dayToFrom(quizForm.available_from),
+          available_until:    dayToUntil(quizForm.available_until),
         };
 
         console.log("💾 Saving quiz payload:", {
@@ -1492,6 +1519,31 @@ export default function CreateQuizScreen() {
         placeholder="70"
         keyboardType="decimal-pad"
       />
+
+      <SectionHeader title={t("fixes4.quizWindowTitle")} icon="calendar" />
+
+      {["available_from", "available_until"].map((field) => (
+        <View key={field}>
+          <DateField
+            label={t(field === "available_from" ? "fixes4.quizOpens" : "fixes4.quizCloses")}
+            value={quizForm[field]}
+            onChange={(v) => setQuizField(field, v)}
+            hint={field === "available_until" ? t("fixes4.quizWindowHint") : undefined}
+          />
+          {!!quizForm[field] && (
+            <TouchableOpacity
+              onPress={() => setQuizField(field, "")}
+              accessibilityRole="button"
+              hitSlop={8}
+              style={{ alignSelf: "flex-start", marginTop: -6, marginBottom: 12 }}
+            >
+              <Text style={{ color: ACCENT.blue.deep, fontSize: 13, fontWeight: "600" }}>
+                {t("fixes4.quizClearDate")}
+              </Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      ))}
 
       <SectionHeader title={t("quizCreate.sectionDelivery")} icon="layers" />
 
