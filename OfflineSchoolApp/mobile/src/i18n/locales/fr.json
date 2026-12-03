@@ -8111,6 +8111,23 @@
       "one": "%{count} classe n'a aucun résultat annuel publié pour cette année :",
       "other": "%{count} classes n'ont aucun résultat annuel publié pour cette année :"
     },
-    "noResultsHint": "une proposition y mettrait chaque élève en décision à prendre."
+    "noResultsHint": "une proposition y mettrait chaque élève en décision à prendre.",
+    "progBlurb": "Vers quelle classe chacune mène, et le seuil que ses élèves doivent atteindre. Les destinations sont définies ici une fois, car elles ne peuvent être déduites des noms — rien dans « Form 5 » n'indique que la suivante est « Lower Sixth ».",
+    "year": "Année scolaire",
+    "schoolBar": "Seuil de l'école (/20)",
+    "schoolBarHint": "Pour les classes sans seuil propre. Vide : la moyenne de réussite (%{passMark}).",
+    "rule": "Un élève est admis quand la moyenne annuelle publiée atteint le seuil de sa classe, redouble en dessous, et est diplômé d'une classe terminale. Sans résultat annuel publié pour chaque trimestre, une décision est à prendre. Les examens de passage ne comptent pas.",
+    "bar": "Seuil (/20)",
+    "barDefault": "%{bar} (par défaut)",
+    "oldAverage": "Ancienne moyenne de passage : %{value} (0–100, non utilisée). Saisissez un seuil sur 20 pour le confirmer cette année.",
+    "results": "Résultats annuels publiés",
+    "publishedOf": "%{published} sur %{pupils}",
+    "noneOf": "Aucun sur %{pupils}",
+    "noStructure": "Cette année n'a pas encore de structure académique ; les seuils ne peuvent être enregistrés avant (Paramètres → Structure académique).",
+    "draftLocks": "Une proposition de passage en brouillon existe pour cette année. Validez-la ou supprimez-la avant de changer un seuil.",
+    "graduates": "Diplômés",
+    "reason": "Motif du changement de seuils",
+    "reasonHint": "Enregistré dans le journal d'audit avec les anciens et nouveaux seuils.",
+    "noClasses": "Aucune classe pour l'instant."
   }
 }

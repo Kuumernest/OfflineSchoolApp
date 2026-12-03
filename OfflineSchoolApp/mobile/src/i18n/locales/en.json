@@ -8111,6 +8111,23 @@
       "one": "%{count} class has no published annual results for this year:",
       "other": "%{count} classes have no published annual results for this year:"
     },
-    "noResultsHint": "a run would propose every pupil there as needing a decision."
+    "noResultsHint": "a run would propose every pupil there as needing a decision.",
+    "progBlurb": "Which class each one leads to, and the bar its pupils must reach. Destinations are stated here once, because they cannot be guessed from the names — nothing in \"Form 5\" says the next stop is \"Lower Sixth\".",
+    "year": "Academic year",
+    "schoolBar": "School bar (/20)",
+    "schoolBarHint": "For classes without their own bar. Empty: the pass mark (%{passMark}).",
+    "rule": "A pupil is promoted when the published annual average reaches the class's bar, repeats below it, and graduates from a final-year class. Without a published annual result for every term, the pupil needs a decision. Promotion exams do not count.",
+    "bar": "Bar (/20)",
+    "barDefault": "%{bar} (default)",
+    "oldAverage": "Old promotion average: %{value} (0–100, not used). Enter a bar out of 20 to confirm one for this year.",
+    "results": "Published annual results",
+    "publishedOf": "%{published} of %{pupils}",
+    "noneOf": "None of %{pupils}",
+    "noStructure": "This year has no academic structure yet; bars cannot be saved until it has one (Settings → Academic structure).",
+    "draftLocks": "A draft promotion run exists for this year. Commit or discard it before changing a bar.",
+    "graduates": "Graduates",
+    "reason": "Reason for changing the bars",
+    "reasonHint": "Recorded in the audit trail with the old and new bars.",
+    "noClasses": "No classes yet."
   }
 }
