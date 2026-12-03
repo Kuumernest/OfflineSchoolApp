@@ -9109,6 +9109,36 @@
         }
       }
     },
+    "appr": {
+      "title": "Quand une seconde signature est requise",
+      "intro": "Indiquez le montant à partir duquel une dépense, un remboursement ou une exonération doit être validé par quelqu'un d'autre avant de prendre effet. Laissez un champ vide pour ne jamais exiger de validation.",
+      "fourEyes": "La personne qui soumet une demande ne peut jamais être celle qui la valide — pas même un administrateur pour sa propre demande. C'est à cela que servent les seuils.",
+      "allOff": "Aucune validation n'est requise actuellement. Toute personne pouvant enregistrer une dépense, un remboursement ou une exonération le fait seule, et rien n'est retenu pour une seconde signature.",
+      "amounts": "Montants",
+      "expenseThreshold": "Dépenses à partir de",
+      "refundThreshold": "Remboursements à partir de",
+      "waiverThreshold": "Exonérations à partir de",
+      "never": "Jamais de validation requise",
+      "always": "Validation toujours requise",
+      "atOrAbove": "À partir de %{amount}, validation requise",
+      "neverPlaceholder": "Vide = jamais",
+      "invalid": "Saisissez un nombre entier de XAF, ou laissez vide",
+      "recommendation": "Un bon point de départ est environ un trimestre de frais pour un élève : assez élevé pour ne pas bloquer les dépenses courantes, assez bas pour que tout montant inhabituel soit vu. Saisissez 0 pour exiger une validation à chaque fois.",
+      "payroll": "Paie",
+      "payrollRequired": "Une paie doit être validée avant d'être versée",
+      "payrollHint": "La personne qui prépare la paie ne peut alors pas être celle qui la débloque. Sans cela, celui qui génère une paie peut la confirmer seul.",
+      "saved": "Paramètres de validation enregistrés",
+      "saveFailed": "Impossible d'enregistrer les paramètres de validation",
+      "unavailable": "Les paramètres de validation ne sont pas disponibles pour cet établissement.",
+      "takesEffect": "S'applique aux demandes soumises désormais. Ce qui est déjà en attente conserve la règle en vigueur à sa soumission."
+    },
+    "payrollReview": {
+      "settingTitle": "Vérification de la paie par le personnel",
+      "settingHint": "Lorsque l'économe envoie une paie au personnel pour vérification, chacun peut faire des réclamations sur sa propre ligne pendant ce nombre de jours. La paie ne peut être approuvée ni payée avant la fin de la période (ou la clôture anticipée) et la réponse à chaque réclamation.",
+      "settingLabel": "Période de vérification (jours)",
+      "settingRange": "Nombre entier de jours, de 1 à 14",
+      "settingSaved": "Période de vérification enregistrée"
+    },
     "noPermission": "Votre compte ne peut pas modifier ces paramètres."
   }
 }

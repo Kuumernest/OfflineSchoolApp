@@ -32,6 +32,7 @@ import AcademicStructureSection from "../../../src/components/settings/AcademicS
 import CalculationRulesSection  from "../../../src/components/settings/CalculationRulesSection";
 import ReportLayoutSection      from "../../../src/components/settings/ReportLayoutSection";
 import PermissionsSection       from "../../../src/components/settings/PermissionsSection";
+import ApprovalsSection         from "../../../src/components/settings/ApprovalsSection";
 import DateField           from "../../../src/components/DateField";
 import {
   fetchProfile,
@@ -74,6 +75,7 @@ const SECTIONS = [
   { id: "reportLayout",      labelKey: "settingsMore.tabs.secReportLayout",      icon: "document-text-outline", accent: "sky", perm: "reports.manage" },
   { id: "admins",   labelKey: "adminSettings.secAdmins",    icon: "shield-outline",        accent: roleAccent("admin") },
   { id: "permissions", labelKey: "settingsMore.tabs.secPermissions", icon: "shield-checkmark-outline", accent: "indigo", perm: "permissions.manage" },
+  { id: "approvals",   labelKey: "settingsMore.tabs.secApprovals",   icon: "alert-circle-outline",     accent: "amber",  perm: "approvals.view" },
   { id: "idcards",   labelKey: "adminSettings.secIdCards",   icon: "card-outline",          accent: "blue"   },
   { id: "analytics", labelKey: "adminSettings.secAnalytics", icon: "bar-chart-outline",     accent: "slate"  },
 ];
@@ -1741,6 +1743,9 @@ export default function AdminSettings() {
         )}
         {activeSection === "permissions" && (
           <PermissionsSection schoolId={schoolId} />
+        )}
+        {activeSection === "approvals" && (
+          <ApprovalsSection schoolId={schoolId} />
         )}
         {activeSection === "idcards" && (
           <IdCardSection schoolId={schoolId} />

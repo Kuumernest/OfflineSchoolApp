@@ -619,3 +619,43 @@ export const saveRolePermissions = async (schoolId, role, permissions) => {
   const res = await api.put(`/admin/permissions/${encodeURIComponent(role)}`, { schoolId, permissions });
   return res.data?.data ?? null;
 };
+
+// ═════════════════════════════════════════════════════════════════════════════
+// SECTION 13 — APPROVAL THRESHOLDS AND THE PAYROLL REVIEW PERIOD
+//
+// Web: pages/settings/ApprovalsSection.tsx + PayrollReviewCard.tsx, through
+// services/approval.service.ts and finance.service.ts.
+// ═════════════════════════════════════════════════════════════════════════════
+
+/** GET /api/approvals/summary (approvals.routes.js:98, approvals.view): { pending, mine, canDecide, thresholds }. */
+export const fetchApprovalSummary = async (schoolId) => {
+  const res = await api.get("/approvals/summary", { params: { schoolId } });
+  return res.data?.data ?? null;
+};
+
+/**
+ * PUT /api/approvals/thresholds (approvals.routes.js:190, approvals.configure).
+ * null = never, 0 = always; each a whole number of XAF.
+ */
+export const saveApprovalThresholds = async (schoolId, {
+  expenseThreshold, refundThreshold, waiverThreshold, payrollRequired,
+}) => {
+  await requireNet();
+  const res = await api.put("/approvals/thresholds", {
+    schoolId, expenseThreshold, refundThreshold, waiverThreshold, payrollRequired,
+  });
+  return res.data?.data ?? null;
+};
+
+/** GET /api/finance/payroll/settings (finance.routes.js:706, payroll.view): { reviewDays }. */
+export const fetchPayrollReviewSettings = async (schoolId) => {
+  const res = await api.get("/finance/payroll/settings", { params: { schoolId } });
+  return res.data?.data ?? res.data ?? null;
+};
+
+/** PUT /api/finance/payroll/settings { reviewDays: 1–14 } (finance.routes.js:712, payroll.setSalary). */
+export const savePayrollReviewSettings = async (schoolId, reviewDays) => {
+  await requireNet();
+  const res = await api.put("/finance/payroll/settings", { schoolId, reviewDays });
+  return res.data?.data ?? res.data ?? null;
+};

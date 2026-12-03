@@ -9109,6 +9109,36 @@
         }
       }
     },
+    "appr": {
+      "title": "When a second signature is needed",
+      "intro": "Set the amount above which an expense, a refund or a fee waiver has to be approved by somebody else before it takes effect. Leave a field empty to never require approval for it.",
+      "fourEyes": "Whoever raises a request can never be the one to approve it — not even an administrator approving their own. That rule is what the thresholds are for.",
+      "allOff": "No approvals are required at the moment. Anybody who can record an expense, refund or waiver can do it alone, and nothing is held for a second signature.",
+      "amounts": "Amounts",
+      "expenseThreshold": "Expenses at or above",
+      "refundThreshold": "Refunds at or above",
+      "waiverThreshold": "Fee waivers at or above",
+      "never": "Never requires approval",
+      "always": "Always requires approval",
+      "atOrAbove": "%{amount} and above needs approval",
+      "neverPlaceholder": "Leave empty for never",
+      "invalid": "Enter a whole number of XAF, or leave it empty",
+      "recommendation": "A useful starting point is roughly one term of fees for one student: large enough that day-to-day spending is not held up, small enough that anything unusual is seen. Enter 0 to require approval every time.",
+      "payroll": "Payroll",
+      "payrollRequired": "A payroll run must be approved before it can be paid",
+      "payrollHint": "The person who prepares the payroll then cannot also be the one who releases it. Without this, whoever generates a run can confirm it alone.",
+      "saved": "Approval settings saved",
+      "saveFailed": "Could not save approval settings",
+      "unavailable": "Approval settings are not available for this school.",
+      "takesEffect": "Applies to requests raised from now on. Anything already waiting keeps the rule it was raised under."
+    },
+    "payrollReview": {
+      "settingTitle": "Payroll review by staff",
+      "settingHint": "When the bursar sends a payroll to staff for review, each person can raise queries on their own line for this many days. The payroll cannot be approved or paid until the period ends (or the review is closed early) and every query is answered.",
+      "settingLabel": "Review period (days)",
+      "settingRange": "Whole days from 1 to 14",
+      "settingSaved": "Review period saved"
+    },
     "noPermission": "Your account cannot change these settings."
   }
 }
