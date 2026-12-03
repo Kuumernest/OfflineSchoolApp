@@ -8196,5 +8196,43 @@
     "kind_waiver": "Exonération",
     "kind_payroll": "Paie",
     "kind_agreement": "Accord de paiement"
+  },
+  "watchM": {
+    "entry": "Élèves à suivre",
+    "title": "Élèves à suivre",
+    "notAllowed": "Votre compte ne peut pas consulter les élèves à suivre.",
+    "loadFailed": "Impossible de charger les élèves à suivre.",
+    "blurb": "Élèves dont les données des %{days} derniers jours indiquent un possible problème — assiduité, résultats, devoirs et frais, lus ensemble. Chaque signalement affiche ses raisons.",
+    "window": "Période",
+    "lastDays": "%{days} derniers jours",
+    "allClasses": "Toutes les classes",
+    "searchPh": "Rechercher par nom ou matricule",
+    "signals": "Raisons du signalement",
+    "tier_high": "Agir maintenant",
+    "tier_medium": "Intervenir",
+    "tier_low": "Surveiller",
+    "highHint": "Plusieurs signaux réunis — parler à la famille cette semaine.",
+    "mediumHint": "Une tendance nette — le professeur principal devrait faire un suivi.",
+    "lowHint": "Un premier signe — à garder à l'œil.",
+    "empty": "Aucun élève signalé",
+    "emptyHint": "Aucun élève ne déclenche de signal pour l'instant. Les signalements apparaissent au fil des présences, résultats, devoirs et paiements.",
+    "noMatch": "Aucun élève signalé ne correspond à ces filtres",
+    "footnote": "Construit uniquement à partir des registres que l'école tient déjà — rien ici n'a demandé de saisie supplémentaire.",
+    "sig_absence": "Absent %{absent} jours sur %{marked} pointés",
+    "sig_late": "%{late} retards",
+    "sig_failed_exam": "Échec au dernier examen (%{average}/20, moyenne de passage %{passMark})",
+    "sig_grade_drop": "Moyenne passée de %{from} à %{to} /20",
+    "sig_subjects_failed": {
+      "one": "%{count} matière échouée",
+      "other": "%{count} matières échouées"
+    },
+    "sig_missing_homework": "%{missing} devoirs sur %{assigned} non rendus",
+    "sig_fees_outstanding": "Doit %{balance}, dont %{overdue} en retard",
+    "sig_fees_outstanding_all": "Doit %{balance}, entièrement en retard",
+    "sig_fees_owed": "Doit %{balance}",
+    "source_named": "%{exam}",
+    "source_dated": "%{exam}, %{date}",
+    "source_drop": "%{from} → %{exam}",
+    "source_dropDated": "%{from} → %{exam}, %{date}"
   }
 }

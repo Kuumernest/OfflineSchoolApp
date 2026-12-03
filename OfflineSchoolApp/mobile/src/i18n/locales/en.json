@@ -8196,5 +8196,43 @@
     "kind_waiver": "Fee waiver",
     "kind_payroll": "Payroll",
     "kind_agreement": "Fee agreement"
+  },
+  "watchM": {
+    "entry": "Students to watch",
+    "title": "Students to watch",
+    "notAllowed": "Your account cannot see the students to watch.",
+    "loadFailed": "Could not load the students to watch.",
+    "blurb": "Students whose recorded data over the last %{days} days says something may be going wrong — attendance, results, homework and fees, read together. Every flag shows its reasons.",
+    "window": "Window",
+    "lastDays": "Last %{days} days",
+    "allClasses": "All classes",
+    "searchPh": "Search by name or admission number",
+    "signals": "Why they are flagged",
+    "tier_high": "Act now",
+    "tier_medium": "Intervene",
+    "tier_low": "Monitor",
+    "highHint": "Several signals together — talk to the family this week.",
+    "mediumHint": "A clear pattern — the classmaster should follow up.",
+    "lowHint": "One early sign — keep an eye on it.",
+    "empty": "Nobody is flagged",
+    "emptyHint": "No student currently trips any signal. Flags appear as attendance, results, homework and fee records come in.",
+    "noMatch": "No flagged students match these filters",
+    "footnote": "Built only from records the school already keeps — nothing here asked anyone for extra data entry.",
+    "sig_absence": "Absent %{absent} of %{marked} marked days",
+    "sig_late": "Late %{late} times",
+    "sig_failed_exam": "Failed the last exam (%{average}/20, pass mark %{passMark})",
+    "sig_grade_drop": "Average fell %{from} → %{to} /20",
+    "sig_subjects_failed": {
+      "one": "%{count} subject failed",
+      "other": "%{count} subjects failed"
+    },
+    "sig_missing_homework": "%{missing} of %{assigned} assignments not handed in",
+    "sig_fees_outstanding": "Owes %{balance}, of which %{overdue} is overdue",
+    "sig_fees_outstanding_all": "Owes %{balance}, all of it overdue",
+    "sig_fees_owed": "Owes %{balance}",
+    "source_named": "%{exam}",
+    "source_dated": "%{exam}, %{date}",
+    "source_drop": "%{from} → %{exam}",
+    "source_dropDated": "%{from} → %{exam}, %{date}"
   }
 }
