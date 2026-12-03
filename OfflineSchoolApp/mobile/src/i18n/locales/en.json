@@ -8103,5 +8103,14 @@
       "one": "%{count} change is saved on this device and will upload when you are back online.",
       "other": "%{count} changes are saved on this device and will upload when you are back online."
     }
+  },
+  "promoMore": {
+    "actionFailed": "That did not work. Try again.",
+    "noPermission": "Only someone allowed to run the end-of-year rollover can start, change, commit or reverse one.",
+    "noResults": {
+      "one": "%{count} class has no published annual results for this year:",
+      "other": "%{count} classes have no published annual results for this year:"
+    },
+    "noResultsHint": "a run would propose every pupil there as needing a decision."
   }
 }

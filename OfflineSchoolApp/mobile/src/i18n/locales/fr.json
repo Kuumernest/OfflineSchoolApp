@@ -8103,5 +8103,14 @@
       "one": "%{count} modification est enregistrée sur cet appareil et sera envoyée dès le retour de la connexion.",
       "other": "%{count} modifications sont enregistrées sur cet appareil et seront envoyées dès le retour de la connexion."
     }
+  },
+  "promoMore": {
+    "actionFailed": "L'opération a échoué. Réessayez.",
+    "noPermission": "Seule une personne autorisée à effectuer le passage de fin d'année peut le lancer, le modifier, le valider ou l'annuler.",
+    "noResults": {
+      "one": "%{count} classe n'a aucun résultat annuel publié pour cette année :",
+      "other": "%{count} classes n'ont aucun résultat annuel publié pour cette année :"
+    },
+    "noResultsHint": "une proposition y mettrait chaque élève en décision à prendre."
   }
 }
