@@ -500,6 +500,38 @@ const quizWindow = (body, current = null) => {
 const refuse = (res, { status, code, message }) =>
   res.status(status).json({ success: false, code, message });
 
+/**
+ * Who may change a quiz: its author, or an administrator.
+ *
+ * The rule this router already applies to the bank (questionScope,
+ * quiz.routes.js:270:
+ * anyone not in ADMIN_ROLES is pinned to created_by = themselves) and the one
+ * homework applies to its writes (homework.controller.js:137 and :161, "You
+ * do not own this homework"). PUT and DELETE /quizzes/:id checked the school
+ * only, so any holder of quiz.author (config/permissions.js:324, TEACHING_ROLES) could
+ * rewrite, publish or delete a colleague's quiz by id. Answered 403
+ * NOT_QUIZ_AUTHOR rather than 404: the caller is staff of the same school and
+ * the quiz is real; it is the edit that is not theirs. A quiz with no
+ * recorded author is the administrators' to change.
+ */
+const isQuizAdmin = (req) => ADMIN_ROLES.includes(req.user?.role);
+const callerIdOf  = (req) => String(req.user?._id || req.user?.id || "");
+const authorScope = (req) => (isQuizAdmin(req) ? {} : { created_by: callerIdOf(req) || "__none__" });
+
+/** The quiz in the caller's school, or the refusal to send. */
+const quizForWrite = async (req) => {
+  // A malformed id is no quiz (it was a CastError, answered 500).
+  if (!mongoose.isValidObjectId(req.params.id)) {
+    return { error: { status: 404, code: "NOT_FOUND", message: "Quiz not found" } };
+  }
+  const current = await Quiz.findOne({ _id: req.params.id, ...ownScope(req) }).lean();
+  if (!current) return { error: { status: 404, code: "NOT_FOUND", message: "Quiz not found" } };
+  if (!isQuizAdmin(req) && String(current.created_by ?? "") !== callerIdOf(req)) {
+    return { error: { status: 403, code: "NOT_QUIZ_AUTHOR", message: "You can only change quizzes you created" } };
+  }
+  return { current };
+};
+
 router.get("/quizzes", authoring, asyncHandler(async (req, res) => {
   const schoolId = resolveSchoolId(req, req.query.schoolId);
   const quizzes  = await Quiz.find({ schoolId, deleted_at: null });
@@ -588,19 +620,31 @@ router.post("/quizzes", authoring, asyncHandler(async (req, res) => {
 }));
 
 router.put("/quizzes/:id", authoring, asyncHandler(async (req, res) => {
-  // A malformed id is no quiz (it was a CastError, answered 500).
-  if (!mongoose.isValidObjectId(req.params.id)) {
-    return res.status(404).json({ success: false, code: "NOT_FOUND", message: "Quiz not found" });
-  }
-  const current = await Quiz.findOne({ _id: req.params.id, ...ownScope(req) }).lean();
-  if (!current) {
-    return res.status(404).json({ success: false, code: "NOT_FOUND", message: "Quiz not found" });
-  }
+  const { current, error } = await quizForWrite(req);
+  if (error) return refuse(res, error);
+
   const window = quizWindow(req.body, current);
   if (window.error) return refuse(res, window.error);
 
+  // Moving a quiz to a class or subject is setting it there: a teacher must
+  // teach the resulting pair, as POST /quizzes requires.
+  if (req.user?.role === "teacher" && (req.body?.class_id !== undefined || req.body?.subject_id !== undefined)) {
+    const classId   = req.body.class_id   !== undefined ? req.body.class_id   : current.class_id;
+    const subjectId = req.body.subject_id !== undefined ? req.body.subject_id : current.subject_id;
+    if (!classId || !subjectId) {
+      return refuse(res, { status: 400, code: "CLASS_SUBJECT_REQUIRED", message: "class_id and subject_id cannot be empty" });
+    }
+    const assigned = await TeacherAssignment.findOne({
+      teacher: callerIdOf(req), class: String(classId), subject: String(subjectId),
+    }).select("_id").lean();
+    if (!assigned) {
+      return refuse(res, { status: 403, code: "SUBJECT_NOT_ASSIGNED", message: "You are not assigned to teach this subject in this class" });
+    }
+  }
+
   const quiz = await Quiz.findOneAndUpdate(
-    { _id: req.params.id, ...ownScope(req) },
+    // authorScope again: the check above and the write are one rule.
+    { _id: req.params.id, ...ownScope(req), ...authorScope(req) },
     { ...pick(req.body, QUIZ_FIELDS), ...window.set },
     { returnDocument: 'after' }
   );
@@ -613,8 +657,11 @@ router.put("/quizzes/:id", authoring, asyncHandler(async (req, res) => {
 }));
 
 router.delete("/quizzes/:id", authoring, asyncHandler(async (req, res) => {
+  const { error } = await quizForWrite(req);
+  if (error) return refuse(res, error);
+
   const quiz = await Quiz.findOneAndUpdate(
-    { _id: req.params.id, ...ownScope(req) },
+    { _id: req.params.id, ...ownScope(req), ...authorScope(req) },
     { deleted_at: new Date() }
   );
   if (!quiz) {
