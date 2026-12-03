@@ -22,6 +22,7 @@ import { toDisplayUri }           from "../../../src/utils/logoUri";
 import { useTranslation } from "../../../src/i18n/useTranslation";
 import { hasPermission, hasRole } from "../../../src/utils/authHelpers";
 import { StatTile, ActionTile, TileIcon } from "../../../src/components/Tiles";
+import BursarFinancePanel from "../../../src/components/finance/BursarFinancePanel";
 import { COLORS, SEMANTIC } from "../../../src/theme/colors";
 
 // ─────────────────────────────────────────────────────────
@@ -584,6 +585,8 @@ export default function AdminDashboard() {
   const [showAllModules, setShowAllModules] = useState(false);
   const [greeting,       setGreeting]       = useState(() => getGreeting(t));
   const [overwriteCount, setOverwriteCount] = useState(0);
+  // Bumped on every load so the bursar's finance panel refreshes with the rest.
+  const [financeTick,    setFinanceTick]    = useState(0);
 
   const mountedRef         = useRef(true);
   const initialLoadDoneRef = useRef(false);
@@ -600,6 +603,7 @@ export default function AdminDashboard() {
         setError(null);
         if (isRefresh) setRefreshing(true);
         else           setLoading(true);
+        setFinanceTick((n) => n + 1);
 
         const [data, schoolData, owCount] = await Promise.all([
           (async () => {
@@ -914,6 +918,19 @@ export default function AdminDashboard() {
               <Text style={styles.retryText}>{t("common.retry")}</Text>
             </TouchableOpacity>
           </View>
+        )}
+
+        {/* ── The bursar's dashboard: money ─────────────
+            On the web /dashboard is one path and two pages, and a bursar
+            gets BursarDashboardPage (web/src/App.tsx:197-204). Here the
+            bursar shares this screen, so the same figures take the place of
+            the academic health they cannot read. */}
+        {role === "bursar" && (
+          <BursarFinancePanel
+            schoolId={schoolId}
+            reloadKey={financeTick}
+            onNavigate={(path) => navigate(path, t("financeMore.bursar.title"))}
+          />
         )}
 
         {/* ── System Health Stats ───────────────────── */}

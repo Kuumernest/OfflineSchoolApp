@@ -8652,6 +8652,61 @@
       "saved": "Salary saved.",
       "modTitle": "Salaries",
       "modDesc": "What each staff member is owed"
+    },
+    "bursar": {
+      "title": "Finance",
+      "subtitle": "What is owed, what came in, and what went out.",
+      "academicYear": "Academic year %{year}",
+      "reportFailed": "The financial summary could not be loaded. The figures below may be incomplete.",
+      "stale": "No signal — showing the figures this phone last fetched (%{date}).",
+      "expected": "Expected",
+      "expectedNote": "Billed this year, less waivers",
+      "collected": "Collected",
+      "rate": "%{rate}% of what was billed",
+      "rateUnknown": "Nothing billed yet",
+      "outstanding": "Outstanding",
+      "owingStudents": {
+        "one": "%{count} student still owes",
+        "other": "%{count} students still owe"
+      },
+      "waived": "Waived",
+      "waivedNote": "Reduced or written off",
+      "approvalsTitle": "Approvals",
+      "approvalsWaiting": "waiting for a decision",
+      "approvalsMine": "%{total} raised by you",
+      "todayTitle": "Today",
+      "todayNote": "Money that moved today. The figures above are the position for the whole year, and the two are not comparable.",
+      "fullReport": "Full report",
+      "collectedToday": "Collected today",
+      "payments": {
+        "one": "%{count} payment",
+        "other": "%{count} payments"
+      },
+      "spentToday": "Spent today",
+      "spentBreakdown": "%{expenses} expenses, %{payroll} payroll",
+      "netToday": "Net today",
+      "arrearsTitle": "Who owes",
+      "seeAll": "See all %{total}",
+      "nobodyOwes": "Nothing outstanding",
+      "arrearsOffline": "The list of who owes needs a connection.",
+      "loading": "Loading…",
+      "expensesTitle": "Recent spending",
+      "recordExpense": "Record an expense",
+      "noExpenses": "No expenses recorded yet",
+      "untitledExpense": "Expense",
+      "payrollTitle": "Payroll",
+      "openPayroll": "Open payroll",
+      "staffCount": {
+        "one": "%{count} member of staff",
+        "other": "%{count} staff"
+      },
+      "noPayroll": "No payroll has been run yet",
+      "runStatus": {
+        "draft": "Draft",
+        "approved": "Approved",
+        "confirmed": "Confirmed",
+        "reversed": "Reversed"
+      }
     }
   }
 }

@@ -8652,6 +8652,61 @@
       "saved": "Salaire enregistré.",
       "modTitle": "Salaires",
       "modDesc": "Ce que perçoit chaque membre du personnel"
+    },
+    "bursar": {
+      "title": "Finances",
+      "subtitle": "Ce qui est dû, ce qui est entré et ce qui est sorti.",
+      "academicYear": "Année scolaire %{year}",
+      "reportFailed": "Le résumé financier n'a pas pu être chargé. Les chiffres ci-dessous peuvent être incomplets.",
+      "stale": "Pas de connexion — voici les derniers chiffres récupérés par ce téléphone (%{date}).",
+      "expected": "Attendu",
+      "expectedNote": "Facturé cette année, hors exonérations",
+      "collected": "Encaissé",
+      "rate": "%{rate} % du montant facturé",
+      "rateUnknown": "Rien encore facturé",
+      "outstanding": "Impayé",
+      "owingStudents": {
+        "one": "%{count} élève doit encore",
+        "other": "%{count} élèves doivent encore"
+      },
+      "waived": "Exonéré",
+      "waivedNote": "Réduit ou annulé",
+      "approvalsTitle": "Validations",
+      "approvalsWaiting": "en attente de décision",
+      "approvalsMine": "%{total} soumises par vous",
+      "todayTitle": "Aujourd'hui",
+      "todayNote": "Les mouvements du jour. Les chiffres ci-dessus donnent la situation de toute l'année : les deux ne se comparent pas.",
+      "fullReport": "Rapport complet",
+      "collectedToday": "Encaissé aujourd'hui",
+      "payments": {
+        "one": "%{count} paiement",
+        "other": "%{count} paiements"
+      },
+      "spentToday": "Dépensé aujourd'hui",
+      "spentBreakdown": "%{expenses} de dépenses, %{payroll} de salaires",
+      "netToday": "Solde du jour",
+      "arrearsTitle": "Qui doit",
+      "seeAll": "Voir les %{total}",
+      "nobodyOwes": "Aucun impayé",
+      "arrearsOffline": "La liste des impayés nécessite une connexion.",
+      "loading": "Chargement…",
+      "expensesTitle": "Dépenses récentes",
+      "recordExpense": "Enregistrer une dépense",
+      "noExpenses": "Aucune dépense enregistrée",
+      "untitledExpense": "Dépense",
+      "payrollTitle": "Paie",
+      "openPayroll": "Ouvrir la paie",
+      "staffCount": {
+        "one": "%{count} membre du personnel",
+        "other": "%{count} membres du personnel"
+      },
+      "noPayroll": "Aucune paie n'a encore été générée",
+      "runStatus": {
+        "draft": "Brouillon",
+        "approved": "Approuvée",
+        "confirmed": "Confirmée",
+        "reversed": "Annulée"
+      }
     }
   }
 }
