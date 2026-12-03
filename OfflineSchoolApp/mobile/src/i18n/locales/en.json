@@ -8426,6 +8426,31 @@
     "planCancelPh": "Stopped paying, no contact since November",
     "planCancelled": "Plan cancelled",
     "planCancelFailed": "The plan could not be cancelled",
-    "waivedOff": "Waived %{amount}"
+    "waivedOff": "Waived %{amount}",
+    "studentsOwing": {
+      "one": "%{count} student owes fees",
+      "other": "%{count} students owe fees"
+    },
+    "overdueOfIt": "%{amount} of it overdue",
+    "overduePupils": {
+      "one": "%{count} pupil late (%{families})",
+      "other": "%{count} pupils late (%{families})"
+    },
+    "families": {
+      "one": "%{count} family",
+      "other": "%{count} families"
+    },
+    "noneOverdue": "Nothing overdue yet",
+    "offlineFigures": "Figures from this phone. Overdue amounts need a connection.",
+    "noClass": "No class",
+    "owingCount": {
+      "one": "%{count} owing",
+      "other": "%{count} owing"
+    },
+    "overdueCount": {
+      "one": "%{count} overdue",
+      "other": "%{count} overdue"
+    },
+    "overdueAmount": "%{amount} overdue"
   }
 }

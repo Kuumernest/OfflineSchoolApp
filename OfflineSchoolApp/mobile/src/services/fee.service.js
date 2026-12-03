@@ -306,6 +306,32 @@ export const pullOutstanding = async ({ schoolId, academicYear }) => {
   return byStudent;
 };
 
+/**
+ * The whole arrears report, as web's fetchOutstanding reads it
+ * (web/src/services/fee.service.ts:291): GET /fees/outstanding
+ * (backend/src/routes/fees.routes.js:1070) for one year and optionally one
+ * class. Rows are per CHILD, biggest balance first; the totals count overdue
+ * pupils and, separately, the families behind them (siblings sharing a
+ * guardian are one family) — nothing is summed here.
+ *
+ * @returns {Promise<{ count, totalOutstanding, overdueTotal, overdueCount,
+ *                     overdueFamilies, rows: object[] }>}
+ */
+export const pullOutstandingReport = async ({ schoolId, academicYear, classId }) => {
+  const params = { schoolId };
+  if (academicYear) params.academicYear = academicYear;
+  if (classId)      params.classId      = classId;
+  const { data } = await api.get("/fees/outstanding", { params });
+  return {
+    count:            Number(data?.count) || 0,
+    totalOutstanding: Number(data?.totalOutstanding) || 0,
+    overdueTotal:     Number(data?.overdueTotal) || 0,
+    overdueCount:     Number(data?.overdueCount) || 0,
+    overdueFamilies:  Number(data?.overdueFamilies) || 0,
+    rows:             Array.isArray(data?.data) ? data.data : [],
+  };
+};
+
 export const pullStudentAccount = async ({ schoolId, studentId, academicYear }) => {
   const { data } = await api.get(`/fees/students/${studentId}`, {
     params: { schoolId, academicYear },
@@ -563,6 +589,7 @@ export default {
   listPendingPayments,
   pullStudentAccount,
   pullOutstanding,
+  pullOutstandingReport,
   reversePayment,
   fetchReminderCandidates,
   sendReminders,

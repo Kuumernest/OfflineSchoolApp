@@ -8426,6 +8426,31 @@
     "planCancelPh": "Paiements interrompus, sans nouvelles depuis novembre",
     "planCancelled": "Échéancier annulé",
     "planCancelFailed": "L'échéancier n'a pas pu être annulé",
-    "waivedOff": "Remise de %{amount}"
+    "waivedOff": "Remise de %{amount}",
+    "studentsOwing": {
+      "one": "%{count} élève doit des frais",
+      "other": "%{count} élèves doivent des frais"
+    },
+    "overdueOfIt": "dont %{amount} en retard",
+    "overduePupils": {
+      "one": "%{count} élève en retard (%{families})",
+      "other": "%{count} élèves en retard (%{families})"
+    },
+    "families": {
+      "one": "%{count} famille",
+      "other": "%{count} familles"
+    },
+    "noneOverdue": "Rien en retard pour l'instant",
+    "offlineFigures": "Chiffres de ce téléphone. Les montants en retard nécessitent une connexion.",
+    "noClass": "Sans classe",
+    "owingCount": {
+      "one": "%{count} débiteur",
+      "other": "%{count} débiteurs"
+    },
+    "overdueCount": {
+      "one": "%{count} en retard",
+      "other": "%{count} en retard"
+    },
+    "overdueAmount": "%{amount} en retard"
   }
 }
