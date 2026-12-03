@@ -9346,6 +9346,12 @@
       "revokeBlurb": "Révoquer le laissez-passer de %{name} (%{from} – %{until}) ? Sa situation de frais s'applique de nouveau dès maintenant.",
       "revoked": "Laissez-passer révoqué",
       "revokeFailed": "Impossible de révoquer le laissez-passer"
+    },
+    "directionLabel": "Sens",
+    "direction": {
+      "auto": "Automatique",
+      "in": "Entrée",
+      "out": "Sortie"
     }
   }
 }

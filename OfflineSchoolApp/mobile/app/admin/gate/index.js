@@ -64,6 +64,13 @@ const C = {
   canvas:    COLORS.page,
 };
 
+/** Web's direction picker (GatePage.tsx:420-440): automatic, or forced in / out. */
+const DIRECTIONS = [
+  { key: "auto", labelKey: "gateMore.direction.auto", icon: "swap-vertical-outline" },
+  { key: "in",   labelKey: "gateMore.direction.in",   icon: "log-in-outline" },
+  { key: "out",  labelKey: "gateMore.direction.out",  icon: "log-out-outline" },
+];
+
 /** How long the result banner stays before the scanner is armed again. */
 const RESULT_MS = 1800;
 
@@ -96,6 +103,9 @@ export default function GateScannerScreen() {
   const formOpen = useRef(false);
   const onFormOpen = useCallback((open) => { formOpen.current = open; }, []);
   const [meta, setMeta]       = useState(null);
+  // "auto" | "in" | "out". Kept for the session, like web's (GatePage.tsx:154):
+  // a teacher on the afternoon gate sets "out" once.
+  const [direction, setDirection] = useState("auto");
   // The verification card: stays until closed or replaced by the next scan.
   const [card, setCard]       = useState(null);
   const [recording, setRecording] = useState(false);
@@ -231,7 +241,7 @@ export default function GateScannerScreen() {
     const known = (await GateSnapshot.findById(student.student_id)) ?? student;
     const [verification, next] = await Promise.all([
       verify ? GateSnapshot.verifyLocal(known.student_id) : null,
-      GateService.nextDirection(known.student_id),
+      GateService.nextDirection(known.student_id, direction),
     ]);
     if (cardSeq.current !== seq) return;
     setCard({
@@ -239,7 +249,7 @@ export default function GateScannerScreen() {
       passage: null, verifying: false, feeUnavailable: initialFeeReason(verification),
     });
     upgradeFromServer(seq, known.student_id);
-  }, [verify, upgradeFromServer, initialFeeReason]);
+  }, [verify, upgradeFromServer, initialFeeReason, direction]);
 
   const recordManual = useCallback(async () => {
     if (!card?.manual || recording) return;
@@ -252,6 +262,7 @@ export default function GateScannerScreen() {
         // it has arrived, the device's otherwise.
         // (The server keeps it only from an account that may see fees.)
         verification: card.verification ?? null,
+        direction,
       });
       if (!r.ok) return;
       Haptics.notificationAsync(
@@ -276,7 +287,7 @@ export default function GateScannerScreen() {
     } finally {
       setRecording(false);
     }
-  }, [card, recording, schoolId, refreshLog, t]);
+  }, [card, recording, schoolId, refreshLog, t, direction]);
 
   /** After a pass is issued or revoked: fresh snapshot, fresh answer (web GatePage.tsx:325-340). */
   const onAuthorizationChanged = useCallback(async (studentId) => {
@@ -289,7 +300,7 @@ export default function GateScannerScreen() {
     busy.current = true;
 
     try {
-      const r = await GateService.scan({ schoolId, token: data });
+      const r = await GateService.scan({ schoolId, token: data, direction });
 
       // The next scan replaces whatever card is open — the child in front
       // of the operator is the one that matters.
@@ -338,7 +349,7 @@ export default function GateScannerScreen() {
       // result before the next child's card replaces it.
       setTimeout(() => { busy.current = false; setResult(null); }, RESULT_MS);
     }
-  }, [schoolId, refreshLog, t, upgradeFromServer, initialFeeReason]);
+  }, [schoolId, refreshLog, t, upgradeFromServer, initialFeeReason, direction]);
 
   if (!permission) {
     return <View style={styles.centre}><ActivityIndicator color={C.primary} /></View>;
@@ -440,6 +451,26 @@ export default function GateScannerScreen() {
         ) : null}
       </View>
 
+      <View style={styles.dirBar} accessibilityRole="radiogroup" accessibilityLabel={t("gateMore.directionLabel")}>
+        <Text style={styles.dirLabel}>{t("gateMore.directionLabel")}</Text>
+        {DIRECTIONS.map((d) => {
+          const on = direction === d.key;
+          return (
+            <TouchableOpacity
+              key={d.key}
+              onPress={() => setDirection(d.key)}
+              style={[styles.dirChip, on && styles.dirChipOn]}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: on }}
+              activeOpacity={0.7}
+            >
+              <Ionicons name={d.icon} size={13} color={on ? ACCENT.green.deep : COLORS.textSecondary} />
+              <Text style={[styles.dirChipText, on && styles.dirChipTextOn]}>{t(d.labelKey)}</Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+
       <View style={styles.cameraWrap}>
         <CameraView
           style={StyleSheet.absoluteFill}
@@ -473,7 +504,10 @@ export default function GateScannerScreen() {
               verifying={card.verifying}
               onClose={closeCard}
               onRecord={card.manual ? recordManual : undefined}
-              recordLabel={card.next?.direction === "out" ? t("gate.recordOut") : t("gate.recordIn")}
+              recordLabel={
+                (!card.next?.duplicate && direction !== "auto" ? direction : card.next?.direction) === "out"
+                  ? t("gate.recordOut") : t("gate.recordIn")
+              }
               recordDisabled={card.next?.duplicate === true}
               recordNote={card.next?.duplicate ? t("gate.recordedRecently") : null}
               recording={recording}
@@ -608,6 +642,21 @@ const styles = StyleSheet.create({
   subtitle: { marginTop: 1, fontSize: 11, color: COLORS.textSecondary },
 
   cameraWrap: { flex: 1, position: "relative", overflow: "hidden" },
+
+  dirBar: {
+    flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap",
+    paddingHorizontal: 14, paddingVertical: 6,
+    backgroundColor: COLORS.surface, borderBottomWidth: 1, borderBottomColor: COLORS.border,
+  },
+  dirLabel:      { fontSize: 12, color: COLORS.textSecondary, marginRight: 2 },
+  dirChip:       {
+    flexDirection: "row", alignItems: "center", gap: 4,
+    paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999,
+    borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.surface,
+  },
+  dirChipOn:     { borderColor: ACCENT.green.base, backgroundColor: ACCENT.green.wash },
+  dirChipText:   { fontSize: 12, fontWeight: "600", color: COLORS.textSecondary },
+  dirChipTextOn: { color: ACCENT.green.deep },
 
   fresh: {
     flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 12,

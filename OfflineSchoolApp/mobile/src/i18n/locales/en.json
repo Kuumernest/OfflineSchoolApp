@@ -9346,6 +9346,12 @@
       "revokeBlurb": "Revoke %{name}'s gate pass (%{from} – %{until})? Their fee status applies again from now.",
       "revoked": "Gate pass revoked",
       "revokeFailed": "Could not revoke the gate pass"
+    },
+    "directionLabel": "Direction",
+    "direction": {
+      "auto": "Automatic",
+      "in": "In",
+      "out": "Out"
     }
   }
 }
