@@ -7841,5 +7841,83 @@
     "isReversal": "This entry is itself a reversal and cannot be reversed.",
     "badgeReversed": "Reversed",
     "badgeReversal": "Reversal"
+  },
+  "feeChase": {
+    "entry": "Fee reminders",
+    "entryHint": "Remind families what is outstanding",
+    "title": "Fee reminders",
+    "notAllowed": "Your account cannot send fee reminders.",
+    "mode_overdue": "Overdue",
+    "mode_dueSoon": "Due soon",
+    "mode_all": "Everyone who owes",
+    "modeHint": "Built on the due dates set on the fee structures. Each pupil is listed separately, so siblings each get their own reminder.",
+    "loadFailed": "Could not load the reminder list.",
+    "nobody": "Nobody to remind for this choice.",
+    "guardian": "Guardian: {{name}}",
+    "dueOn": "Due {{date}}",
+    "noDueDate": "No due date",
+    "overdue": "Overdue",
+    "daysLate": {
+      "one": "{{count}} day late",
+      "other": "{{count}} days late"
+    },
+    "undatedCharges": {
+      "one": "{{count}} charge has no due date",
+      "other": "{{count}} charges have no due date"
+    },
+    "noContact": "No phone or email on file",
+    "alreadyReminded": {
+      "one": "Already reminded in the last day",
+      "other": "Already reminded in the last {{count}} days"
+    },
+    "totalCandidates": {
+      "one": "{{count}} pupil",
+      "other": "{{count}} pupils"
+    },
+    "willSend": {
+      "one": "{{count}} will be reminded",
+      "other": "{{count}} will be reminded"
+    },
+    "unreachable": {
+      "one": "{{count}} cannot be reached",
+      "other": "{{count}} cannot be reached"
+    },
+    "recentlyReminded": {
+      "one": "{{count}} reminded recently",
+      "other": "{{count}} reminded recently"
+    },
+    "forceLabel": "Send again to families reminded recently",
+    "forceHint": {
+      "one": "Normally skipped if reminded in the last day.",
+      "other": "Normally skipped if reminded in the last {{count}} days."
+    },
+    "sendN": {
+      "one": "Send {{count}} reminder",
+      "other": "Send {{count}} reminders"
+    },
+    "send": "Send",
+    "confirmTitle": "Send reminders?",
+    "confirmBody": {
+      "one": "{{count}} family will be sent a reminder of what is outstanding.",
+      "other": "{{count}} families will be sent a reminder of what is outstanding."
+    },
+    "sendFailed": "Could not send the reminders",
+    "resultQueued": {
+      "one": "{{count}} reminder queued",
+      "other": "{{count}} reminders queued"
+    },
+    "resultSkippedRecent": {
+      "one": "{{count}} skipped: reminded recently",
+      "other": "{{count}} skipped: reminded recently"
+    },
+    "resultSkippedUnreachable": {
+      "one": "{{count}} skipped: no way to reach the family",
+      "other": "{{count}} skipped: no way to reach the family"
+    },
+    "resultFailed": {
+      "one": "{{count}} could not be queued",
+      "other": "{{count}} could not be queued"
+    },
+    "dismiss": "Dismiss"
   }
 }

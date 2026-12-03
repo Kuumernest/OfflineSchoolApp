@@ -7841,5 +7841,83 @@
     "isReversal": "Cette écriture est elle-même une annulation et ne peut pas être annulée.",
     "badgeReversed": "Annulé",
     "badgeReversal": "Annulation"
+  },
+  "feeChase": {
+    "entry": "Relances de frais",
+    "entryHint": "Rappeler aux familles ce qui reste dû",
+    "title": "Relances de frais",
+    "notAllowed": "Votre compte ne peut pas envoyer de relances de frais.",
+    "mode_overdue": "En retard",
+    "mode_dueSoon": "Bientôt dus",
+    "mode_all": "Tous les débiteurs",
+    "modeHint": "Basé sur les dates d'échéance des grilles de frais. Chaque élève est listé séparément : les frères et sœurs reçoivent chacun leur relance.",
+    "loadFailed": "Impossible de charger la liste des relances.",
+    "nobody": "Personne à relancer pour ce choix.",
+    "guardian": "Responsable : {{name}}",
+    "dueOn": "Échéance le {{date}}",
+    "noDueDate": "Sans échéance",
+    "overdue": "En retard",
+    "daysLate": {
+      "one": "{{count}} jour de retard",
+      "other": "{{count}} jours de retard"
+    },
+    "undatedCharges": {
+      "one": "{{count}} frais sans échéance",
+      "other": "{{count}} frais sans échéance"
+    },
+    "noContact": "Aucun téléphone ni e-mail enregistré",
+    "alreadyReminded": {
+      "one": "Déjà relancé dans la dernière journée",
+      "other": "Déjà relancé dans les {{count}} derniers jours"
+    },
+    "totalCandidates": {
+      "one": "{{count}} élève",
+      "other": "{{count}} élèves"
+    },
+    "willSend": {
+      "one": "{{count}} sera relancé",
+      "other": "{{count}} seront relancés"
+    },
+    "unreachable": {
+      "one": "{{count}} injoignable",
+      "other": "{{count}} injoignables"
+    },
+    "recentlyReminded": {
+      "one": "{{count}} relancé récemment",
+      "other": "{{count}} relancés récemment"
+    },
+    "forceLabel": "Relancer aussi les familles relancées récemment",
+    "forceHint": {
+      "one": "Normalement ignorées si relancées dans la dernière journée.",
+      "other": "Normalement ignorées si relancées dans les {{count}} derniers jours."
+    },
+    "sendN": {
+      "one": "Envoyer {{count}} relance",
+      "other": "Envoyer {{count}} relances"
+    },
+    "send": "Envoyer",
+    "confirmTitle": "Envoyer les relances ?",
+    "confirmBody": {
+      "one": "{{count}} famille recevra un rappel de ce qui reste dû.",
+      "other": "{{count}} familles recevront un rappel de ce qui reste dû."
+    },
+    "sendFailed": "Impossible d'envoyer les relances",
+    "resultQueued": {
+      "one": "{{count}} relance mise en file d'envoi",
+      "other": "{{count}} relances mises en file d'envoi"
+    },
+    "resultSkippedRecent": {
+      "one": "{{count}} ignorée : relancée récemment",
+      "other": "{{count}} ignorées : relancées récemment"
+    },
+    "resultSkippedUnreachable": {
+      "one": "{{count}} ignorée : famille injoignable",
+      "other": "{{count}} ignorées : familles injoignables"
+    },
+    "resultFailed": {
+      "one": "{{count}} n'a pas pu être mise en file",
+      "other": "{{count}} n'ont pas pu être mises en file"
+    },
+    "dismiss": "Fermer"
   }
 }

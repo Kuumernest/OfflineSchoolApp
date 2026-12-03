@@ -411,6 +411,52 @@ export const reversePayment = async ({ schoolId, paymentId, reason, reversalId =
   return { reversal, totals: data?.totals ?? null };
 };
 
+// ─────────────────────────────────────────────────────────────────────────────
+// REMINDERS — online only, never cached
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Who a reminder would go to, per child. GET /fees/reminders.
+ *
+ * Each row is one pupil: siblings sharing a guardian appear once each, because
+ * what is owed and how late it is belong to the child.
+ *
+ * @param {{ schoolId: string, academicYear?: string, classId?: string,
+ *           mode?: "overdue"|"dueSoon"|"all" }} opts
+ * @returns {Promise<{ rows: object[], cooldownDays: number }>}
+ */
+export const fetchReminderCandidates = async ({ schoolId, academicYear, classId, mode = "overdue" }) => {
+  const params = { schoolId, mode };
+  if (academicYear) params.academicYear = academicYear;
+  if (classId)      params.classId      = classId;
+  const { data } = await api.get("/fees/reminders", { params });
+  return {
+    rows:         Array.isArray(data?.data) ? data.data : [],
+    cooldownDays: Number(data?.cooldownDays) || 0,
+  };
+};
+
+/**
+ * Queue the reminders. POST /fees/reminders. The server recomputes the list
+ * itself; `force` also sends to families reminded inside the cooldown.
+ *
+ * @returns {Promise<{ queued: number, skippedRecent: number, skippedUnreachable: number, failed: number, unreachable: object[] }>}
+ */
+export const sendReminders = async ({ schoolId, academicYear, classId, mode = "overdue", force = false }) => {
+  const body = { schoolId, mode, force: force === true };
+  if (academicYear) body.academicYear = academicYear;
+  if (classId)      body.classId      = classId;
+  const { data } = await api.post("/fees/reminders", body);
+  return {
+    queued:             Number(data?.queued) || 0,
+    skippedRecent:      Number(data?.skippedRecent) || 0,
+    skippedUnreachable: Number(data?.skippedUnreachable) || 0,
+    failed:             Number(data?.failed) || 0,
+    /** Who could not be reached, by name — "nothing was sent" needs a WHO. */
+    unreachable:        Array.isArray(data?.unreachable) ? data.unreachable : [],
+  };
+};
+
 export default {
   recordPayment,
   getStudentAccount,
@@ -419,4 +465,6 @@ export default {
   pullStudentAccount,
   pullOutstanding,
   reversePayment,
+  fetchReminderCandidates,
+  sendReminders,
 };

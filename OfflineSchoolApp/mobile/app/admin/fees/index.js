@@ -20,6 +20,7 @@ import FeeService           from "../../../src/services/fee.service";
 import { useTranslation }   from "../../../src/i18n/useTranslation";
 import { formatMoney }      from "../../../src/i18n/format";
 import { useAuthStore }     from "../../../src/store/auth.store";
+import { hasPermission }    from "../../../src/utils/authHelpers";
 import { COLORS, ACCENT, SEMANTIC, accentBadge } from "../../../src/theme/colors";
 import { HeaderIcon, EmptyState } from "../../../src/components/Tinted";
 
@@ -41,6 +42,10 @@ const C = {
   canvas:    COLORS.page,
 };
 const STRUCT_BADGE = accentBadge("indigo");
+const REMIND_BADGE = accentBadge("amber");
+
+/** Who held fees.remind before the permission list existed (FINANCE_ROLES). */
+const FINANCE_ROLES = ["super_admin", "school_admin", "bursar"];
 
 /** Cameroonian school years run September–July. */
 const currentAcademicYear = () => {
@@ -62,6 +67,8 @@ export default function FeesIndexScreen() {
   const [pendingCount, setPending] = useState(0);
 
   const year = useMemo(currentAcademicYear, []);
+  // Chasing arrears is its own delegable right; a school may take it away.
+  const canRemind = hasPermission("fees.remind", FINANCE_ROLES);
 
   const load = useCallback(async () => {
     try {
@@ -160,6 +167,23 @@ export default function FeesIndexScreen() {
           <Text style={styles.structuresText}>{t("feeStructures.short")}</Text>
         </TouchableOpacity>
       </View>
+
+      {/* Remind families what is outstanding — preview first, online only. */}
+      {canRemind && (
+        <TouchableOpacity
+          style={styles.remindBtn}
+          onPress={() => router.push(`/admin/fees/reminders?year=${encodeURIComponent(year)}`)}
+          activeOpacity={0.8}
+          accessibilityRole="button"
+        >
+          <Ionicons name="notifications-outline" size={16} color={REMIND_BADGE.text} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.remindTitle}>{t("feeChase.entry")}</Text>
+            <Text style={styles.remindSub} numberOfLines={1}>{t("feeChase.entryHint")}</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={16} color={REMIND_BADGE.text} />
+        </TouchableOpacity>
+      )}
 
       {/* Anything this device is still holding. Shown before the list so a
           bursar closing up for the day can see it without scrolling. */}
@@ -260,6 +284,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12, paddingVertical: 7, backgroundColor: STRUCT_BADGE.bg,
   },
   structuresText: { color: STRUCT_BADGE.text, fontWeight: "700", fontSize: 12.5 },
+  remindBtn: {
+    flexDirection: "row", alignItems: "center", gap: 10,
+    marginHorizontal: 16, marginTop: 4, marginBottom: 8,
+    paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10,
+    borderWidth: 1, borderColor: REMIND_BADGE.border, backgroundColor: REMIND_BADGE.bg,
+  },
+  remindTitle: { fontSize: 13, fontWeight: "700", color: REMIND_BADGE.text },
+  remindSub:   { marginTop: 1, fontSize: 11, color: COLORS.textSecondary },
   title:    { fontSize: 22, fontWeight: "700", color: C.ink },
   subtitle: { marginTop: 2, fontSize: 12, color: C.inkMuted },
 
