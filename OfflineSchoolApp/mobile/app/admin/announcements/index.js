@@ -21,6 +21,7 @@ import {
 import { useRouter, useFocusEffect } from "expo-router";
 import { Ionicons }        from "@expo/vector-icons";
 import AnnouncementService from "../../../src/services/announcement.service";
+import AnnouncementLifecycleBadge from "../../../src/components/AnnouncementLifecycleBadge";
 
 const FILTERS = [
   { key: "all",          labelKey: "annAdmin.filterAll",           icon: "megaphone-outline"  },
@@ -468,12 +469,8 @@ export default function AdminAnnouncementsScreen() {
                     </View>
                   )}
 
-                  {expired && (
-                    <View style={styles.expiredBadge}>
-                      <Ionicons name="time-outline" size={10} color={EXPIRED_BADGE.text} />
-                      <Text style={styles.expiredBadgeText}>{t("annAdmin.expired")}</Text>
-                    </View>
-                  )}
+                  {/* Live / scheduled / expired, as web (index.tsx:366-394). */}
+                  <AnnouncementLifecycleBadge announcement={item} />
 
                   <View style={{ flex: 1 }} />
 

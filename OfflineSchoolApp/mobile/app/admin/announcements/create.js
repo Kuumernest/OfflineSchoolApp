@@ -25,6 +25,8 @@ import AnnouncementService, { serverPriority } from "../../../src/services/annou
 import { ClassService }     from "../../../src/services/class.service";
 import { useTranslation }   from "../../../src/i18n/useTranslation";
 import { errorText } from "../../../src/utils/appError";
+import DateField from "../../../src/components/DateField";
+import { expiryFromDay, dayOfExpiry } from "../../../src/utils/announcementLifecycle";
 import { HeaderIcon, IconSquare } from "../../../src/components/Tinted";
 import {
   COLORS, ACCENT, SEMANTIC, roleAccent, statusBadge,
@@ -143,6 +145,8 @@ export default function CreateAnnouncementScreen() {
   const [priority,        setPriority]        = useState("normal");
   const [isPinned,        setIsPinned]        = useState(false);
   const [selectedClasses, setSelectedClasses] = useState([]);
+  // "YYYY-MM-DD" or "" — web's date input (index.tsx:568-577), optional.
+  const [expiryDay,       setExpiryDay]       = useState("");
 
   // ── Data state ──────────────────────────────────────────
   const [classes,        setClasses]        = useState([]);
@@ -189,6 +193,7 @@ export default function CreateAnnouncementScreen() {
         setPriority(serverPriority(a.priority));
         setIsPinned(Boolean(a.isPinned));
         setSelectedClasses((a.targetClasses || []).map(classIdOf).filter(Boolean));
+        setExpiryDay(dayOfExpiry(a.expiresAt));
       } catch (err) {
         console.warn("load announcement for edit failed:", err.message);
       } finally {
@@ -257,6 +262,8 @@ export default function CreateAnnouncementScreen() {
           targetClasses: audience === "class" ? selectedClasses : [],
           priority,
           isPinned,
+          // null clears it (PUT /:id: expiresAt ? new Date(expiresAt) : null).
+          expiresAt:     expiryFromDay(expiryDay),
         });
         Alert.alert(
           t("annMore.updatedTitle"),
@@ -273,6 +280,7 @@ export default function CreateAnnouncementScreen() {
         targetClasses: audience === "class" ? selectedClasses : [],
         priority,
         isPinned,
+        expiresAt:     expiryFromDay(expiryDay),
       });
 
       Alert.alert(
@@ -539,6 +547,22 @@ export default function CreateAnnouncementScreen() {
             ))}
           </View>
 
+          {/* ── Expiry ── */}
+          <SectionLabel icon="time" accent="amber">{t("annMore.expiry")}</SectionLabel>
+          <DateField
+            label={t("annMore.expiryOn")}
+            value={expiryDay}
+            onChange={setExpiryDay}
+            hint={t("annMore.expiryHint")}
+            minimumDate={isEdit ? undefined : new Date()}
+          />
+          {expiryDay ? (
+            <TouchableOpacity onPress={() => setExpiryDay("")} style={styles.clearExpiry} hitSlop={8}>
+              <Ionicons name="close-circle-outline" size={15} color={COLORS.textSecondary} />
+              <Text style={styles.clearExpiryText}>{t("annMore.expiryClear")}</Text>
+            </TouchableOpacity>
+          ) : null}
+
           {/* ── Pin toggle ── */}
           <View style={styles.optionRow}>
             <View style={styles.optionLeft}>
@@ -653,6 +677,8 @@ export default function CreateAnnouncementScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.page },
   centered:  { alignItems: "center", justifyContent: "center" },
+  clearExpiry:     { flexDirection: "row", alignItems: "center", gap: 6, marginTop: -8, marginBottom: 12 },
+  clearExpiryText: { fontSize: 13, color: COLORS.textSecondary, fontWeight: "600" },
 
   // ── Header ──────────────────────────────────────────────
   header: {

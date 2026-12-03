@@ -18,6 +18,7 @@ import { Ionicons }        from "@expo/vector-icons";
 import AnnouncementService from "../../../src/services/announcement.service";
 import { useTranslation }  from "../../../src/i18n/useTranslation";
 import { errorText } from "../../../src/utils/appError";
+import AnnouncementLifecycleBadge from "../../../src/components/AnnouncementLifecycleBadge";
 import { HeaderIcon, IconSquare } from "../../../src/components/Tinted";
 import {
   COLORS, ACCENT, SEMANTIC, roleAccent, accentBadge, statusBadge,
@@ -418,6 +419,7 @@ export default function AnnouncementDetailScreen() {
         )}
 
         {/* ── TITLE ── */}
+        <AnnouncementLifecycleBadge announcement={announcement} style={styles.lifecycle} />
         <Text style={styles.title}>{announcement.title}</Text>
 
         {/* ── META CARD ── */}
@@ -618,6 +620,7 @@ export default function AnnouncementDetailScreen() {
 // ─────────────────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
+  lifecycle: { alignSelf: "flex-start", marginBottom: 8 },
   container: { flex: 1, backgroundColor: COLORS.page },
 
   // ── Loading / error states ─────────────────────────────────────────────────

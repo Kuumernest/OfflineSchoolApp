@@ -9295,6 +9295,16 @@
     "ok": "OK",
     "priorityHigh": "High",
     "editSubjectFixed": "A subject notice keeps its class and subject. You can change the wording, the priority and the expiry.",
-    "editAudienceFixed": "This announcement keeps its audience. You can change the wording, the priority and the expiry."
+    "editAudienceFixed": "This announcement keeps its audience. You can change the wording, the priority and the expiry.",
+    "expiry": "Expiry",
+    "expiryOn": "Expires on (optional)",
+    "expiryHint": "Shown as expired after the end of this day. Leave empty for no expiry.",
+    "expiryClear": "Remove the expiry date",
+    "lifecycle": {
+      "live": "Live",
+      "scheduled": "Scheduled",
+      "expired": "Expired",
+      "inactive": "Inactive"
+    }
   }
 }

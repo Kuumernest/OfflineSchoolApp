@@ -9295,6 +9295,16 @@
     "ok": "OK",
     "priorityHigh": "Haute",
     "editSubjectFixed": "Une annonce de matière garde sa classe et sa matière. Vous pouvez modifier le texte, la priorité et l'expiration.",
-    "editAudienceFixed": "Cette annonce garde son public. Vous pouvez modifier le texte, la priorité et l'expiration."
+    "editAudienceFixed": "Cette annonce garde son public. Vous pouvez modifier le texte, la priorité et l'expiration.",
+    "expiry": "Expiration",
+    "expiryOn": "Expire le (facultatif)",
+    "expiryHint": "Affichée comme expirée après la fin de ce jour. Laissez vide pour ne pas fixer d'expiration.",
+    "expiryClear": "Retirer la date d'expiration",
+    "lifecycle": {
+      "live": "En ligne",
+      "scheduled": "Programmée",
+      "expired": "Expirée",
+      "inactive": "Inactive"
+    }
   }
 }

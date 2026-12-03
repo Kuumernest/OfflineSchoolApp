@@ -1474,6 +1474,10 @@ export const pullAnnouncements = async (lastSync) => {
            target_classes  = excluded.target_classes,
            priority        = excluded.priority,
            is_pinned       = excluded.is_pinned,
+           -- An expiry set or cleared on another device (web's composer) has
+           -- to reach this one, or the live/expired badge lies.
+           publish_at      = excluded.publish_at,
+           expires_at      = excluded.expires_at,
            is_active       = 1,
            version         = excluded.version,
            deleted_at      = NULL,

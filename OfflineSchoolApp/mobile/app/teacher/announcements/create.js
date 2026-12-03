@@ -29,6 +29,8 @@ import { useAnnouncementStore } from "../../../src/store/announcement.store";
 import { getDatabase }          from "../../../src/db/database";
 import { getAnnouncementById, serverPriority } from "../../../src/services/announcement.service";
 import { errorText } from "../../../src/utils/appError";
+import DateField from "../../../src/components/DateField";
+import { expiryFromDay, dayOfExpiry } from "../../../src/utils/announcementLifecycle";
 import { COLORS, ACCENT, SEMANTIC } from "../../../src/theme/colors";
 import { HeaderIcon, IconSquare } from "../../../src/components/Tinted";
 
@@ -272,6 +274,7 @@ export default function CreateAnnouncementScreen() {
         setBody(a.body || "");
         setPriority(serverPriority(a.priority));
         setSelectedClassIds((a.targetClasses || []).map(classIdOf).filter(Boolean));
+        setExpiresAt(dayOfExpiry(a.expiresAt));
         setEditOriginal({
           audience:    a.audience || "class",
           subjectName: a.subjectId ? (a.subjectName || null) : null,
@@ -365,8 +368,11 @@ export default function CreateAnnouncementScreen() {
         e.subject = t("announceCreate.errSelectSubject");
     }
 
-    if (expiresAt.trim()) {
-      const d = new Date(expiresAt.trim());
+    // A picked day ("YYYY-MM-DD"), lapsing at its end. A new notice cannot
+    // start out expired; an edit may keep a date already past (web checks
+    // neither: index.tsx:571-577).
+    if (expiresAt && !isEdit) {
+      const d = new Date(expiryFromDay(expiresAt));
       if (isNaN(d.getTime()))
         e.expiresAt = t("announceCreate.errInvalidDate");
       else if (d <= new Date())
@@ -387,6 +393,8 @@ export default function CreateAnnouncementScreen() {
           title:    title.trim(),
           body:     body.trim(),
           priority,
+          // null clears it (PUT /:id: expiresAt ? new Date(expiresAt) : null).
+          expiresAt: expiryFromDay(expiresAt),
           // Classes only for a class notice; audience never widened — the
           // server refuses "all"/"teachers" from a teacher (PUT /:id).
           ...(editClassPicker ? { audience: "class", targetClasses: selectedClassIds } : {}),
@@ -422,9 +430,7 @@ export default function CreateAnnouncementScreen() {
         priority,
         isPinned:      false,
         publishAt:     null,
-        expiresAt:     expiresAt.trim()
-          ? new Date(expiresAt.trim()).toISOString()
-          : null,
+        expiresAt:     expiryFromDay(expiresAt),
         subjectId:   finalSubjectId,
         subjectName: finalSubjectName,
       });
@@ -807,16 +813,25 @@ export default function CreateAnnouncementScreen() {
                 <Text style={styles.optionalLabel}>{t("announceCreate.optional")}</Text>
               }
             />
-            <TextInput
-              style={[styles.input, errors.expiresAt && styles.inputErr]}
-              placeholder={t("announceCreate.phExpiry")}
-              placeholderTextColor="#9CA3AF"
+            {/* A calendar, not typed text, as web's date input
+                (index.tsx:571-577). */}
+            <DateField
+              label={t("annMore.expiryOn")}
               value={expiresAt}
-              onChangeText={(v) => { setExpiresAt(v); clearFieldError("expiresAt"); }}
-              keyboardType="numbers-and-punctuation"
-              returnKeyType="done"
+              onChange={(v) => { setExpiresAt(v); clearFieldError("expiresAt"); }}
+              error={errors.expiresAt}
+              minimumDate={isEdit ? undefined : new Date()}
             />
-            {errors.expiresAt && <Text style={styles.errText}>{errors.expiresAt}</Text>}
+            {expiresAt ? (
+              <TouchableOpacity
+                onPress={() => { setExpiresAt(""); clearFieldError("expiresAt"); }}
+                style={styles.clearExpiry}
+                hitSlop={8}
+              >
+                <Ionicons name="close-circle-outline" size={15} color={COLORS.textSecondary} />
+                <Text style={styles.clearExpiryText}>{t("annMore.expiryClear")}</Text>
+              </TouchableOpacity>
+            ) : null}
             <Text style={styles.hint}>{t("announceCreate.expiryHint")}</Text>
           </View>
 
@@ -906,6 +921,8 @@ export default function CreateAnnouncementScreen() {
 }
 
 const styles = StyleSheet.create({
+  clearExpiry:     { flexDirection: "row", alignItems: "center", gap: 6, marginTop: -8, marginBottom: 8 },
+  clearExpiryText: { fontSize: 13, color: COLORS.textSecondary, fontWeight: "600" },
   container: { flex: 1, backgroundColor: COLORS.page },
   scroll:    { paddingBottom: 40 },
 

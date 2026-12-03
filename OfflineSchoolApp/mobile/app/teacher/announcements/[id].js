@@ -20,6 +20,7 @@ import { useAnnouncementStore }            from "../../../src/store/announcement
 import { getAnnouncementById }             from "../../../src/services/announcement.service";
 import { COLORS, ACCENT, SEMANTIC, roleAccent } from "../../../src/theme/colors";
 import { HeaderIcon, IconSquare } from "../../../src/components/Tinted";
+import AnnouncementLifecycleBadge from "../../../src/components/AnnouncementLifecycleBadge";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -290,6 +291,7 @@ export default function AnnouncementDetailScreen() {
 
         {/* ── TITLE CARD ── */}
         <View style={[styles.card, styles.titleCard]}>
+          <AnnouncementLifecycleBadge announcement={item} style={styles.lifecycle} />
           <Text style={styles.announcementTitle}>{item.title}</Text>
         </View>
 
@@ -438,6 +440,7 @@ export default function AnnouncementDetailScreen() {
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
+  lifecycle: { alignSelf: "flex-start", marginBottom: 8 },
   container: { flex: 1, backgroundColor: COLORS.page },
   centered: {
     flex:            1,

@@ -25,6 +25,7 @@ import { useAuthStore }         from "../../../src/store/auth.store";
 import { useAnnouncementStore } from "../../../src/store/announcement.store";
 import { COLORS, ACCENT, accentBadge, statusBadge } from "../../../src/theme/colors";
 import { HeaderIcon, IconSquare } from "../../../src/components/Tinted";
+import AnnouncementLifecycleBadge from "../../../src/components/AnnouncementLifecycleBadge";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -209,11 +210,8 @@ const AnnouncementCard = React.memo(({ item, tab, onPress, onLongPress }) => {
             </Text>
           </View>
 
-          {expired && (
-            <View style={[styles.tag, { backgroundColor: statusBadge("error").bg, borderColor: statusBadge("error").border }]}>
-              <Text style={[styles.tagText, { color: statusBadge("error").text }]}>{t("annTeacher.expired")}</Text>
-            </View>
-          )}
+          {/* Live / scheduled / expired, as web (index.tsx:366-394). */}
+          <AnnouncementLifecycleBadge announcement={item} />
 
           {tab === "inbox" && item.isAcknowledged && (
             <View style={[styles.tag, { backgroundColor: statusBadge("success").bg, borderColor: statusBadge("success").border }]}>
