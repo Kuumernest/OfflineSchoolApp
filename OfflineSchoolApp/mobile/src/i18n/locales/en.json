@@ -9281,5 +9281,20 @@
     "errResetPassword": "Could not reset password",
     "copyPassword": "Copy password",
     "tryAgain": "Please try again."
+  },
+  "annMore": {
+    "edit": "Edit",
+    "editTitle": "Edit announcement",
+    "save": "Save",
+    "saveChanges": "Save changes",
+    "updatedTitle": "Announcement updated",
+    "updatedBody": "Your changes are saved. They reach everyone once this phone has synced.",
+    "errUpdateTitle": "Could not save",
+    "errUpdate": "The changes could not be saved. Please try again.",
+    "editRefused": "The server refused this change, so the announcement was put back as it was.",
+    "ok": "OK",
+    "priorityHigh": "High",
+    "editSubjectFixed": "A subject notice keeps its class and subject. You can change the wording, the priority and the expiry.",
+    "editAudienceFixed": "This announcement keeps its audience. You can change the wording, the priority and the expiry."
   }
 }

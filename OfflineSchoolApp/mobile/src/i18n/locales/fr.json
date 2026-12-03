@@ -9281,5 +9281,20 @@
     "errResetPassword": "Impossible de réinitialiser le mot de passe",
     "copyPassword": "Copier le mot de passe",
     "tryAgain": "Veuillez réessayer."
+  },
+  "annMore": {
+    "edit": "Modifier",
+    "editTitle": "Modifier l'annonce",
+    "save": "Enregistrer",
+    "saveChanges": "Enregistrer les modifications",
+    "updatedTitle": "Annonce modifiée",
+    "updatedBody": "Vos modifications sont enregistrées. Elles parviendront à tous dès que ce téléphone sera synchronisé.",
+    "errUpdateTitle": "Enregistrement impossible",
+    "errUpdate": "Les modifications n'ont pas pu être enregistrées. Veuillez réessayer.",
+    "editRefused": "Le serveur a refusé cette modification ; l'annonce a été remise dans son état précédent.",
+    "ok": "OK",
+    "priorityHigh": "Haute",
+    "editSubjectFixed": "Une annonce de matière garde sa classe et sa matière. Vous pouvez modifier le texte, la priorité et l'expiration.",
+    "editAudienceFixed": "Cette annonce garde son public. Vous pouvez modifier le texte, la priorité et l'expiration."
   }
 }

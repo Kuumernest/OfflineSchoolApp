@@ -376,6 +376,9 @@ const mapRowToAnnouncement = (row) => ({
   version:        row.version         || 1,
   publishAt:      row.publish_at,
   expiresAt:      row.expires_at,
+  // A teacher's subject notice: the edit screen keeps its one class fixed.
+  subjectId:      row.subject_id   ?? null,
+  subjectName:    row.subject_name ?? null,
   createdAt:      row.created_at,
   updatedAt:      row.updated_at,
   _synced:        row._synced         === 1,
@@ -440,8 +443,9 @@ const upsertLocal = async (db, announcement) => {
        (id, title, body, author_id, author_name, author_role, school_id,
         audience, target_classes, priority, is_pinned, is_active, version,
         publish_at, expires_at, is_read, is_acknowledged,
-        _read_pending, _ack_pending, _synced, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+        _read_pending, _ack_pending, _synced, created_at, updated_at,
+        subject_id, subject_name)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)`,
     [
       id,
       announcement.title                                                                 || "",
@@ -464,6 +468,8 @@ const upsertLocal = async (db, announcement) => {
       keepAckPending,
       announcement.createdAt     || announcement.created_at  || new Date().toISOString(),
       announcement.updatedAt     || announcement.updated_at  || new Date().toISOString(),
+      announcement.subjectId     || announcement.subject_id  || null,
+      announcement.subjectName   || announcement.subject_name || null,
     ]
   );
 };
@@ -864,6 +870,16 @@ export const updateAnnouncement = async (id, updates) => {
       updates.targetClasses = updates.targetClasses.filter((cid) =>
         teacherClassIds.includes(cid)
       );
+      // As on create: the server refuses a class notice with no classes
+      // (announcement.routes.js PUT /:id, "targetClasses required"), and a
+      // teacher addresses only the classes they teach (web
+      // types/announcement.types.ts allowedAudiences).
+      if (!updates.targetClasses.length) {
+        throw appError(
+          "svcErr.onlyOwnClasses",
+          "You can only send to classes you are assigned to teach."
+        );
+      }
     }
     if (updates.isPinned !== undefined) delete updates.isPinned;
   }
@@ -898,15 +914,47 @@ export const updateAnnouncement = async (id, updates) => {
     try {
       const endpoint = getPushEndpoint(user);
       if (endpoint) {
-        await api.put(`${endpoint}/${id}`, updates);
+        const response = await api.put(`${endpoint}/${id}`, updates);
         await db.runAsync(
           `UPDATE announcements
            SET _synced = 1, _synced_at = ?, _operation = NULL
            WHERE id = ?`,
           [now, id]
         );
+        // The server's copy (PUT answers { announcement }, populated): class
+        // names instead of the ids this device wrote.
+        const saved = response?.data?.announcement || response?.data?.data;
+        if (saved && (saved._id || saved.id)) {
+          await upsertLocal(db, saved).catch(() => {});
+        }
       }
     } catch (err) {
+      const status = err?.response?.status;
+      // An answer, and a "no" (403 not the author, 400 a class notice with no
+      // class, 404 gone): retrying will never change it. The server's copy is
+      // put back and the screen is told, rather than leaving an edit on this
+      // phone that the outbox would resend and fail forever. No answer at all
+      // (offline, timeout, 5xx) keeps the edit queued — the outbox sends it.
+      if (status >= 400 && status < 500 && status !== 401 && status !== 408 && status !== 429) {
+        await db.runAsync(
+          `UPDATE announcements SET _synced = 1, _operation = NULL WHERE id = ?`, [id]
+        );
+        if (status === 404) {
+          await db.runAsync("DELETE FROM announcements WHERE id = ?", [id]);
+        } else {
+          try {
+            const r = await api.get(`/announcements/${id}`);
+            const fresh = r?.data?.announcement || r?.data?.data;
+            if (fresh) await upsertLocal(db, fresh);
+          } catch { /* the next refresh restores it */ }
+        }
+        const refused = appError(
+          "annMore.editRefused",
+          err?.response?.data?.message || "The server refused this change."
+        );
+        refused.status = status;
+        throw refused;
+      }
       console.warn("[updateAnnouncement] sync failed:", err.message);
     }
   }

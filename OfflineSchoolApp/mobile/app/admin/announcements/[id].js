@@ -1,7 +1,7 @@
 // app/admin/announcements/[id].js
 "use strict";
 
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useState, useCallback } from "react";
 import {
   View,
   Text,
@@ -13,7 +13,7 @@ import {
   StatusBar,
   Share,
 } from "react-native";
-import { useRouter, useLocalSearchParams } from "expo-router";
+import { useRouter, useLocalSearchParams, useFocusEffect } from "expo-router";
 import { Ionicons }        from "@expo/vector-icons";
 import AnnouncementService from "../../../src/services/announcement.service";
 import { useTranslation }  from "../../../src/i18n/useTranslation";
@@ -145,7 +145,9 @@ export default function AnnouncementDetailScreen() {
     }
   }, [id, t]);
 
-  useEffect(() => { loadDetail(); }, [loadDetail]);
+  // On focus, not only on mount: coming back from the edit screen shows the
+  // saved notice.
+  useFocusEffect(useCallback(() => { loadDetail(); }, [loadDetail]));
 
   // ── Delete ─────────────────────────────────────────────────────────────────
   const handleDelete = () => {
@@ -304,6 +306,18 @@ export default function AnnouncementDetailScreen() {
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
             <Ionicons name="share-outline" size={20} color={COLORS.textSecondary} />
+          </TouchableOpacity>
+
+          {/* Edit — an administrator may edit any notice
+              (announcement.routes.js PUT /:id: author or admin). */}
+          <TouchableOpacity
+            onPress={() => router.push(`/admin/announcements/create?id=${encodeURIComponent(id)}`)}
+            style={styles.headerAction}
+            activeOpacity={0.7}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityLabel={t("annMore.edit")}
+          >
+            <Ionicons name="create-outline" size={20} color={COLORS.textSecondary} />
           </TouchableOpacity>
 
           {/* Pin / unpin */}

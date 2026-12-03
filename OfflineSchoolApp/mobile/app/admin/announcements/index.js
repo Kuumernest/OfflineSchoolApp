@@ -18,7 +18,7 @@ import {
   StatusBar,
   Alert,
 } from "react-native";
-import { useRouter }       from "expo-router";
+import { useRouter, useFocusEffect } from "expo-router";
 import { Ionicons }        from "@expo/vector-icons";
 import AnnouncementService from "../../../src/services/announcement.service";
 
@@ -171,7 +171,9 @@ export default function AdminAnnouncementsScreen() {
     }
   }, [activeFilter, buildFilters]);
 
-  useEffect(() => { loadData(); }, [loadData]);
+  // On focus as well as on a filter change: back from the composer (new or
+  // edited notice) the list shows it.
+  useFocusEffect(useCallback(() => { loadData(); }, [loadData]));
 
   const handleDelete = useCallback((id, title) => {
     Alert.alert(
@@ -489,6 +491,19 @@ export default function AdminAnnouncementsScreen() {
                         size={15}
                         color={item.isPinned ? ACCENT.sky.solid : COLORS.textSecondary}
                       />
+                    </TouchableOpacity>
+
+                    {/* Edit, as web's card (index.tsx:438). */}
+                    <TouchableOpacity
+                      onPress={(e) => {
+                        e.stopPropagation?.();
+                        router.push(`/admin/announcements/create?id=${encodeURIComponent(id)}`);
+                      }}
+                      style={styles.actionBtn}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      accessibilityLabel={t("annMore.edit")}
+                    >
+                      <Ionicons name="create-outline" size={15} color={COLORS.textSecondary} />
                     </TouchableOpacity>
 
                     <TouchableOpacity

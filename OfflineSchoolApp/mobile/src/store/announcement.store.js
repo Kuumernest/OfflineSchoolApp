@@ -6,6 +6,8 @@ import {
   getAnnouncements,
   getAnnouncementStats,
   createAnnouncement,
+  updateAnnouncement,
+  getAnnouncementById,
   deleteAnnouncement,
   markAsRead,
   acknowledgeAnnouncement,
@@ -268,6 +270,31 @@ export const useAnnouncementStore = create((set, get) => ({
       return result;
     } catch (err) {
       console.error("[announcement.store] createNew failed:", err.message);
+      set({ error: err.message });
+      throw err;
+    } finally {
+      set({ submitting: false });
+    }
+  },
+
+  // ── Edit ───────────────────────────────────────────────────────────────────
+  // Through the service's offline path (updateAnnouncement: written locally,
+  // PUT now or by the outbox later), then the Sent row is re-read from this
+  // phone so the list shows the edit without a refetch.
+  edit: async (id, updates) => {
+    if (!id || get().submitting) return null;
+    set({ submitting: true, error: null });
+    try {
+      await updateAnnouncement(id, { ...updates });
+      const fresh = await getAnnouncementById(id);
+      if (fresh) {
+        set((state) => ({
+          sent: state.sent.map((a) => ((a.id || a._id) === id ? fresh : a)),
+        }));
+      }
+      return fresh;
+    } catch (err) {
+      console.error("[announcement.store] edit failed:", err.message);
       set({ error: err.message });
       throw err;
     } finally {

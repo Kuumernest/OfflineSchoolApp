@@ -13,7 +13,7 @@ import {
   Alert,
   Share,
 } from "react-native";
-import { useRouter, useLocalSearchParams } from "expo-router";
+import { useRouter, useLocalSearchParams, useFocusEffect } from "expo-router";
 import { Ionicons }                        from "@expo/vector-icons";
 import { useAuthStore }                    from "../../../src/store/auth.store";
 import { useAnnouncementStore }            from "../../../src/store/announcement.store";
@@ -102,6 +102,15 @@ export default function AnnouncementDetailScreen() {
     //    The store skips the call internally if already read.
     markRead(String(id));
   }, [id, markRead, t]);
+
+  // Back from the edit screen: the saved wording, read again from this phone.
+  // (The first focus is the mount, which the effect above already loads.)
+  const focusedOnce = React.useRef(false);
+  useFocusEffect(useCallback(() => {
+    if (!focusedOnce.current) { focusedOnce.current = true; return; }
+    if (!id) return;
+    getAnnouncementById(id).then((data) => { if (data) setItem(data); }).catch(() => {});
+  }, [id]));
 
   // ✅ Keep local item in sync with store's optimistic updates
   useEffect(() => {
@@ -218,6 +227,19 @@ export default function AnnouncementDetailScreen() {
           >
             <Ionicons name="share-outline" size={20} color={ACCENT.sky.deep} />
           </TouchableOpacity>
+
+          {/* Edit — only the author (announcement.routes.js PUT /:id: a
+              teacher who did not write it is refused 403). */}
+          {isMine && (
+            <TouchableOpacity
+              style={styles.iconBtn}
+              onPress={() => router.push(`/teacher/announcements/create?id=${encodeURIComponent(String(id))}`)}
+              activeOpacity={0.7}
+              accessibilityLabel={t("annMore.edit")}
+            >
+              <Ionicons name="create-outline" size={19} color={ACCENT.sky.deep} />
+            </TouchableOpacity>
+          )}
 
           {isMine && (
             <TouchableOpacity

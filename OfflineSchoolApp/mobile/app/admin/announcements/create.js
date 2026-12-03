@@ -19,9 +19,9 @@ import {
   KeyboardAvoidingView,
   ActivityIndicator,
 } from "react-native";
-import { useRouter }        from "expo-router";
+import { useRouter, useLocalSearchParams } from "expo-router";
 import { Ionicons }         from "@expo/vector-icons";
-import AnnouncementService  from "../../../src/services/announcement.service";
+import AnnouncementService, { serverPriority } from "../../../src/services/announcement.service";
 import { ClassService }     from "../../../src/services/class.service";
 import { useTranslation }   from "../../../src/i18n/useTranslation";
 import { errorText } from "../../../src/utils/appError";
@@ -121,10 +121,20 @@ function SectionLabel({ icon, accent = "sky", children }) {
 // MAIN SCREEN
 // ─────────────────────────────────────────────────────────
 
+/** A class reference as stored: an id, or a populated { _id, name }. */
+const classIdOf = (c) => (typeof c === "string" ? c : String(c?._id || c?.id || ""));
+
 export default function CreateAnnouncementScreen() {
   const router   = useRouter();
   const { t }    = useTranslation();
   const titleRef = useRef(null);
+  // ?id=… opens this composer on an existing notice, as web's openEdit does
+  // (web/src/pages/announcements/index.tsx:229-243): same form, saved through
+  // updateAnnouncement (PUT /announcements/:id, or the outbox offline).
+  const { id: editParam } = useLocalSearchParams();
+  const editId = Array.isArray(editParam) ? editParam[0] : editParam;
+  const isEdit = Boolean(editId);
+  const [loadingEdit, setLoadingEdit] = useState(isEdit);
 
   // ── Form state ──────────────────────────────────────────
   const [title,           setTitle]           = useState("");
@@ -164,6 +174,29 @@ export default function CreateAnnouncementScreen() {
     const timer = setTimeout(() => titleRef.current?.focus(), 400);
     return () => clearTimeout(timer);
   }, []);
+
+  // ── Edit: the notice as stored on this phone ────────────
+  useEffect(() => {
+    if (!editId) return undefined;
+    let alive = true;
+    (async () => {
+      try {
+        const a = await AnnouncementService.getAnnouncementById(editId);
+        if (!alive || !a) return;
+        setTitle(a.title || "");
+        setBody(a.body || "");
+        setAudience(a.audience || "all");
+        setPriority(serverPriority(a.priority));
+        setIsPinned(Boolean(a.isPinned));
+        setSelectedClasses((a.targetClasses || []).map(classIdOf).filter(Boolean));
+      } catch (err) {
+        console.warn("load announcement for edit failed:", err.message);
+      } finally {
+        if (alive) setLoadingEdit(false);
+      }
+    })();
+    return () => { alive = false; };
+  }, [editId]);
 
   // ── Clear class selection when audience changes ─────────
   useEffect(() => {
@@ -214,6 +247,25 @@ export default function CreateAnnouncementScreen() {
 
     setSaving(true);
     try {
+      if (isEdit) {
+        // The fields web's composer sends on edit (index.tsx:168-180). Classes
+        // only matter for "class"; the server clears them otherwise.
+        await AnnouncementService.updateAnnouncement(editId, {
+          title:         title.trim(),
+          body:          body.trim(),
+          audience,
+          targetClasses: audience === "class" ? selectedClasses : [],
+          priority,
+          isPinned,
+        });
+        Alert.alert(
+          t("annMore.updatedTitle"),
+          t("annMore.updatedBody"),
+          [{ text: t("annAdmin.ok"), onPress: () => router.back() }]
+        );
+        return;
+      }
+
       await AnnouncementService.createAnnouncement({
         title:         title.trim(),
         body:          body.trim(),
@@ -229,7 +281,7 @@ export default function CreateAnnouncementScreen() {
         [{ text: t("annAdmin.ok"), onPress: () => router.back() }]
       );
     } catch (err) {
-      Alert.alert(t("annAdmin.errorTitle"), errorText(t, err, "annAdmin.errCreate"));
+      Alert.alert(t("annAdmin.errorTitle"), errorText(t, err, isEdit ? "annMore.errUpdate" : "annAdmin.errCreate"));
     } finally {
       setSaving(false);
     }
@@ -241,12 +293,21 @@ export default function CreateAnnouncementScreen() {
   const allSelected =
     classes.length > 0 && selectedClasses.length === classes.length;
 
-  const submitLabel =
-    audience === "class" && selectedClasses.length > 0
+  const submitLabel = isEdit
+    ? t("annMore.saveChanges")
+    : audience === "class" && selectedClasses.length > 0
       ? t("announceCreate.sendClasses", { count: selectedClasses.length })
       : audience !== "all"
       ? t("annAdmin.sendToAudience", { name: t(selAudience.labelKey) })
       : t("announceCreate.sendAnnouncement");
+
+  if (loadingEdit) {
+    return (
+      <View style={[styles.container, styles.centered]}>
+        <ActivityIndicator size="large" color={ACCENT.sky.solid} />
+      </View>
+    );
+  }
 
   // ─────────────────────────────────────────────────────────
   // RENDER
@@ -268,7 +329,7 @@ export default function CreateAnnouncementScreen() {
 
         <View style={styles.headerCenter}>
           <HeaderIcon />
-          <Text style={styles.headerTitle}>{t("announcements.new")}</Text>
+          <Text style={styles.headerTitle}>{isEdit ? t("annMore.editTitle") : t("announcements.new")}</Text>
         </View>
 
         <TouchableOpacity
@@ -281,8 +342,8 @@ export default function CreateAnnouncementScreen() {
             <ActivityIndicator size="small" color={COLORS.textSecondary} />
           ) : (
             <>
-              <Ionicons name="send" size={18} color={COLORS.onPrimary} />
-              <Text style={styles.sendText}>{t("announceCreate.send")}</Text>
+              <Ionicons name={isEdit ? "checkmark" : "send"} size={18} color={COLORS.onPrimary} />
+              <Text style={styles.sendText}>{isEdit ? t("annMore.save") : t("announceCreate.send")}</Text>
             </>
           )}
         </TouchableOpacity>
@@ -591,6 +652,7 @@ export default function CreateAnnouncementScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.page },
+  centered:  { alignItems: "center", justifyContent: "center" },
 
   // ── Header ──────────────────────────────────────────────
   header: {
