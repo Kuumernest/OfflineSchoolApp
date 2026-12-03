@@ -360,22 +360,15 @@ commit per feature, `a527ee2`…`01eee71`:
 - *Web pages for teacher homework, quizzes and notes* — PRODUCT DECISION
   (owner, 2026-12-03): the console stays office-only (`StaffOnly.tsx`, commit
   `933aff0`); these remain phone features for teachers.
-- *Exam results CSV export* — `GET /exams/reports/results` returns paginated
-  JSON (50 rows), not CSV. Web's own "Export CSV" saves that JSON under a
-  `.csv` name, so web's export is broken too. Needs a server CSV endpoint.
 - *Opening a removed teacher's details on mobile* — the detail screen reads
   the local roster, which keeps no removed teachers; the list offers Restore.
 - *Timetable drag-to-move* — not part of this request.
 - *Changing which children an existing portal code covers* — web does not
   offer it either.
 
-**Found along the way, not fixed** (outside this branch's scope):
-
-- The server drops quiz `available_from` / `available_until` (no such fields
-  on the quiz model), which mobile sends.
-- `PUT /quizzes/:id` checks the school but not the quiz's author.
-- Mobile notes upload lets a teacher pick several classes but uploads to the
-  first only (`content.service.js`).
+**Found along the way** — fixed in the third pass below: quiz availability
+dates dropped by the server, quiz edits not checking the author, notes upload
+to the first picked class only; also web's "Export CSV", which saved JSON.
 
 **Where mobile deliberately differs from web:** the fees list keeps settled
 students (it is the phone's way in to take a payment); new fee structures take a
@@ -385,6 +378,31 @@ server refuse; approve, withdraw and code revoke ask for confirmation; student
 phones are stored as +237… on save (the server normalises the same way); the
 photo hint states the server's 5 MB limit; timetable teacher load counts the
 phone's copy, including unsent lessons.
+
+
+**Third pass** (IMPLEMENTED; NOT TESTED on a device or in a browser):
+
+| Commit | Change |
+|---|---|
+| `268985c` | Exam results CSV: `GET /exams/reports/results?format=csv` returns every row as RFC 4180 CSV (UTF-8 BOM, `exam-results-YYYY-MM-DD.csv`), same permission, scoping and filters as the JSON page; the desktop builds the identical file offline (`shared/examResultsCsv.js`). Web's Export CSV and a new mobile "Export results (CSV)" action use it |
+| `01e7786`, `7b805cd` | Quiz availability: `available_from` / `available_until` stored, validated (`INVALID_DATE`, `INVALID_WINDOW`), returned, and enforced on attempts (`QUIZ_NOT_OPEN`, `QUIZ_CLOSED`); teachers set them on the phone (clearable date pickers) |
+| `444cdd7` | Quiz writes: `PUT`/`DELETE /quiz/quizzes/:id` refuse a teacher who is not the author (403 `NOT_QUIZ_AUTHOR`); admins may change any; a teacher's edit must stay on a class and subject they teach |
+| `c8011dc` | Mobile notes upload goes to every picked class (one upload per class, as the server takes one), with per-class uploaded / queued / failed and retry for failed classes |
+| `6046d7b`, `b665887`, `c69ceae`, `12015c9` | "Pupil" → "student" in all user-visible English text: mobile and web translations, server and shared texts (result error, approval labels, permission notes, report section text, AI explanation wording), docs and CLAUDE.md. French keeps "élève(s)", the right word for a school student ("étudiant" is university) |
+| `202de09`…`ac32769` | Mobile navigation grouped like the web/desktop sidebar (one config, `src/config/navigation.js`; groups, order, names and role/permission visibility as web) for admin, bursar, teacher and student; the parent portal keeps its five tabs; `check-navigation.js` fails on any screen with no way in |
+
+Left on purpose after the terminology change (not user-visible): identifiers
+and keys such as `pupilId`, `PUPIL_ONLY`, `NO_PUPIL`, `OTHER_PUPIL`, the
+promotion response key `pupils`, i18n key names (`*.pupil*`, `%{pupils}`),
+mobile `pupilSync` / `PUPIL_KEY` / `teacher_pupil_explorations`, the accepted
+role value `"pupil"`, colour key `pupil`; code comments, log lines, check-script
+fixtures and the internal `why` text in `backend/src/config/syncFeed.js`.
+
+Checks on the final tree: backend `npm run check:all` exit 0 (195 groups, 8,329 assertions; new
+`check-exam-results-csv` 33, `check-quiz-availability` 32, `check-quiz-author`
+25); mobile `npm run check` exit 0 (64 suites incl. `check-navigation`,
+0 lint errors); web `tsc -b`, eslint, 12 checks and `vite build` pass;
+desktop `npm run check` exit 0 (21 suites, 549 assertions).
 
 **Phone tests for this branch** (add to §10). First pass:
 
@@ -451,3 +469,23 @@ Second pass:
 34. Web: desktop offline payment → provisional receipt preview, print,
     download; after sync the official receipt. Attendance reports by student
     and by teacher over each range.
+
+Third pass:
+
+35. Menu, admin, on a 360dp Android in French: groups in web's order, long
+    labels wrap, no sideways scroll, last row clears the navigation bar;
+    every item opens.
+36. Menu, bursar: only Overview, Money, Documents, Communication,
+    Administration; the finance panel stays on top. Grant `gate.scan`, sign in
+    again: Gate appears under Overview.
+37. Menu, teacher: groups as web shows a teacher; revoke `gate.scan` and Gate
+    disappears. Student: Fees, My intelligence and Messages open.
+    Parent: the portal's five tabs unchanged. super_admin: Platform → Schools.
+38. CSV, web: Exams → Export CSV opens in Excel with accents right and more
+    than 50 rows; as a teacher only published results.
+39. CSV, desktop offline: the same file. Phone: Exams → Export results (CSV)
+    opens the share sheet; offline it says it needs internet.
+40. Quiz: set opening and closing dates on the phone; a student sees "Opens …";
+    an attempt outside the window is refused; another teacher cannot edit it.
+41. Notes: upload to two classes, online and offline; both receive it.
+42. No screen says "pupil" in English (spot-check report card, receipt, emails).
