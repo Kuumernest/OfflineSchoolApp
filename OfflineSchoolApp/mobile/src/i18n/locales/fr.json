@@ -9352,6 +9352,17 @@
       "auto": "Automatique",
       "in": "Entrée",
       "out": "Sortie"
+    },
+    "dirIn": "Entrée",
+    "dirOut": "Sortie",
+    "dirLater": "Sens fixé à l'envoi",
+    "history": {
+      "title": "Serveur",
+      "empty": "Aucun passage pour l'instant.",
+      "offline": "Impossible de charger la liste du serveur — affichage de ce que contient ce téléphone.",
+      "waiting": "En attente d'envoi",
+      "synced": "Enregistré",
+      "voided": "Annulé"
     }
   }
 }

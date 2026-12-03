@@ -9352,6 +9352,17 @@
       "auto": "Automatic",
       "in": "In",
       "out": "Out"
+    },
+    "dirIn": "In",
+    "dirOut": "Out",
+    "dirLater": "Direction set on upload",
+    "history": {
+      "title": "Server",
+      "empty": "No passages yet.",
+      "offline": "Could not load the server's list — showing what this phone holds.",
+      "waiting": "Waiting to upload",
+      "synced": "Recorded",
+      "voided": "Voided"
     }
   }
 }
