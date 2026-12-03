@@ -345,14 +345,36 @@ export const saveSchoolSettings = async (payload) => {
 // SECTION 6 — ADMIN MANAGEMENT
 // ═════════════════════════════════════════════════════════════════════════════
 
-export const fetchAdmins = async (schoolId) => {
+/**
+ * The office accounts (admins and the bursar). `status: "all"` includes the
+ * removed ones, as web asks (SettingsPage.tsx:1447): a removed account still
+ * holds its email, and hiding it made re-adding that person look broken.
+ */
+export const fetchAdmins = async (schoolId, { status } = {}) => {
   const net = await NetInfo.fetch();
   if (!net.isConnected) {
     throw appError("svcErr.onlineAdminList", "Admin list requires an internet connection");
   }
 
-  const res = await api.get("/admin/settings/admins", { params: { schoolId } });
+  const res = await api.get("/admin/settings/admins", {
+    params: { schoolId, ...(status ? { status } : {}) },
+  });
   return res.data?.admins || [];
+};
+
+/**
+ * POST /admin/settings/admins/:id/reset-password (backend admin.routes.js:3650,
+ * users.manage): a new temporary password, returned with whether the email
+ * went. Web shows the password on screen (SettingsPage.tsx:1525).
+ */
+export const resetAdminPassword = async (adminId, schoolId) => {
+  const net = await NetInfo.fetch();
+  if (!net.isConnected) {
+    throw appError("svcErr.onlineSaveSettings", "Saving these settings requires an internet connection");
+  }
+
+  const res = await api.post(`/admin/settings/admins/${adminId}/reset-password`, { schoolId });
+  return res.data;
 };
 
 export const createAdmin = async ({ name, email, role, schoolId }) => {
