@@ -8062,6 +8062,28 @@
     "draftSavedOfflineBody": {
       "one": "%{count} mark saved on this device as a draft. It will upload when you are back online; the subject is not submitted yet.",
       "other": "%{count} marks saved on this device as a draft. They will upload when you are back online; the subject is not submitted yet."
-    }
+    },
+    "searchPh": "Search exams…",
+    "clearSearch": "Clear search",
+    "filtersTitle": "Filters and sort",
+    "close": "Close",
+    "sortBy": "Sort by",
+    "sortedBy": "Sorted: %{sort}",
+    "sortNewest": "Newest first",
+    "sortOldest": "Oldest first",
+    "sortNameAsc": "Name A–Z",
+    "sortNameDesc": "Name Z–A",
+    "sortDateAsc": "Date ↑",
+    "sortDateDesc": "Date ↓",
+    "term": "Term",
+    "term1": "Term 1",
+    "term2": "Term 2",
+    "term3": "Term 3",
+    "class": "Class",
+    "subject": "Subject",
+    "type": "Type",
+    "clearDates": "Clear dates",
+    "showResults": "Show exams",
+    "adjustFilters": "Try adjusting or clearing your filters"
   }
 }

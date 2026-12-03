@@ -8062,6 +8062,28 @@
     "draftSavedOfflineBody": {
       "one": "%{count} note enregistrée en brouillon sur cet appareil. Elle sera envoyée dès le retour de la connexion ; la matière n'est pas encore soumise.",
       "other": "%{count} notes enregistrées en brouillon sur cet appareil. Elles seront envoyées dès le retour de la connexion ; la matière n'est pas encore soumise."
-    }
+    },
+    "searchPh": "Rechercher une évaluation…",
+    "clearSearch": "Effacer la recherche",
+    "filtersTitle": "Filtres et tri",
+    "close": "Fermer",
+    "sortBy": "Trier par",
+    "sortedBy": "Tri : %{sort}",
+    "sortNewest": "Plus récentes d'abord",
+    "sortOldest": "Plus anciennes d'abord",
+    "sortNameAsc": "Nom A–Z",
+    "sortNameDesc": "Nom Z–A",
+    "sortDateAsc": "Date ↑",
+    "sortDateDesc": "Date ↓",
+    "term": "Trimestre",
+    "term1": "Trimestre 1",
+    "term2": "Trimestre 2",
+    "term3": "Trimestre 3",
+    "class": "Classe",
+    "subject": "Matière",
+    "type": "Type",
+    "clearDates": "Effacer les dates",
+    "showResults": "Voir les évaluations",
+    "adjustFilters": "Essayez d'ajuster ou d'effacer vos filtres"
   }
 }

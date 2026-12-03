@@ -6,7 +6,7 @@ import React, {
 } from "react";
 import {
   View, Text, StyleSheet, ScrollView, FlatList, TouchableOpacity,
-  ActivityIndicator, RefreshControl, StatusBar, Alert,
+  ActivityIndicator, RefreshControl, StatusBar, Alert, TextInput, Modal,
 } from "react-native";
 import { useRouter }    from "expo-router";
 import { Ionicons }     from "@expo/vector-icons";
@@ -17,6 +17,13 @@ import { errorText } from "../../../src/utils/appError";
 import { nextStatuses } from "../../../src/utils/examStatus";
 import { COLORS, ACCENT, SEMANTIC } from "../../../src/theme/colors";
 import { HeaderIcon, IconSquare, Badge, EmptyState } from "../../../src/components/Tinted";
+import DateField from "../../../src/components/DateField";
+import { ClassService } from "../../../src/services/class.service";
+import { SubjectService } from "../../../src/services/subject.service";
+import {
+  SORT_KEYS, DEFAULT_SORT, TERM_VALUES, EMPTY_FILTERS,
+  filterExams, countPanelFilters,
+} from "../../../src/utils/examListFilter";
 
 // ─────────────────────────────────────────────────────────
 // CONSTANTS
@@ -257,6 +264,206 @@ const ec = StyleSheet.create({
 });
 
 // ─────────────────────────────────────────────────────────
+// FILTER + SORT SHEET — web's advanced filters panel and sort select
+// (web/src/pages/exams/index.tsx: class, subject, term, type, date from/to)
+// ─────────────────────────────────────────────────────────
+
+// Web's SORT_OPTIONS labels, by sort key.
+const SORT_LABEL_KEYS = {
+  createdAt_desc: "examMore.sortNewest",
+  createdAt_asc:  "examMore.sortOldest",
+  name_asc:       "examMore.sortNameAsc",
+  name_desc:      "examMore.sortNameDesc",
+  startDate_asc:  "examMore.sortDateAsc",
+  startDate_desc: "examMore.sortDateDesc",
+};
+
+const TERM_LABEL_KEYS = { 1: "examMore.term1", 2: "examMore.term2", 3: "examMore.term3" };
+
+/** One labelled row of choice chips; "" is the "all" choice. */
+const ChipGroup = ({ title, allLabel, options, value, onChange }) => (
+  <View style={fs.group}>
+    <Text style={fs.groupTitle}>{title}</Text>
+    <View style={fs.chips}>
+      {allLabel != null && (
+        <TouchableOpacity
+          style={[fs.chip, !value && fs.chipOn]}
+          onPress={() => onChange("")}
+          activeOpacity={0.7}
+        >
+          <Text style={[fs.chipText, !value && fs.chipTextOn]}>{allLabel}</Text>
+        </TouchableOpacity>
+      )}
+      {options.map((o) => (
+        <TouchableOpacity
+          key={o.value}
+          style={[fs.chip, value === o.value && fs.chipOn]}
+          onPress={() => onChange(o.value)}
+          activeOpacity={0.7}
+        >
+          <Text style={[fs.chipText, value === o.value && fs.chipTextOn]} numberOfLines={1}>
+            {o.label}
+          </Text>
+        </TouchableOpacity>
+      ))}
+    </View>
+  </View>
+);
+
+const ExamFilterSheet = ({
+  visible, onClose, filters, setFilter, sortBy, setSortBy,
+  classes, subjects, types, onClearAll, canClear,
+}) => {
+  const { t } = useTranslation();
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <View style={fs.backdrop}>
+        <View style={fs.sheet}>
+          <View style={fs.head}>
+            <Text style={fs.title}>{t("examMore.filtersTitle")}</Text>
+            <TouchableOpacity
+              onPress={onClose}
+              accessibilityRole="button"
+              accessibilityLabel={t("examMore.close")}
+            >
+              <Ionicons name="close" size={22} color={COLORS.textSecondary} />
+            </TouchableOpacity>
+          </View>
+          <ScrollView contentContainerStyle={fs.body} keyboardShouldPersistTaps="handled">
+            <ChipGroup
+              title={t("examMore.sortBy")}
+              options={SORT_KEYS.map((k) => ({ value: k, label: t(SORT_LABEL_KEYS[k]) }))}
+              value={sortBy}
+              onChange={(v) => setSortBy(v || DEFAULT_SORT)}
+            />
+            <ChipGroup
+              title={t("examMore.term")}
+              allLabel={t("exams.allTerms")}
+              options={TERM_VALUES.map((v) => ({ value: v, label: t(TERM_LABEL_KEYS[v]) }))}
+              value={filters.term}
+              onChange={(v) => setFilter("term", v)}
+            />
+            <ChipGroup
+              title={t("examMore.class")}
+              allLabel={t("exams.allClasses")}
+              options={classes.map((c) => ({ value: String(c.id ?? c._id), label: safe(c.name, "—") }))}
+              value={filters.classId}
+              onChange={(v) => setFilter("classId", v)}
+            />
+            <ChipGroup
+              title={t("examMore.subject")}
+              allLabel={t("exams.allSubjects")}
+              options={subjects.map((s) => ({ value: String(s.id ?? s._id), label: safe(s.name, "—") }))}
+              value={filters.subjectId}
+              onChange={(v) => setFilter("subjectId", v)}
+            />
+            <ChipGroup
+              title={t("examMore.type")}
+              allLabel={t("exams.allTypes")}
+              options={types.map((ty) => ({ value: ty, label: examTypeLabel(t, ty) }))}
+              value={filters.type}
+              onChange={(v) => setFilter("type", v)}
+            />
+            <DateField
+              label={t("common.fromDate")}
+              value={filters.dateFrom}
+              onChange={(v) => setFilter("dateFrom", v)}
+            />
+            <DateField
+              label={t("common.toDate")}
+              value={filters.dateTo}
+              onChange={(v) => setFilter("dateTo", v)}
+            />
+            {(filters.dateFrom || filters.dateTo) ? (
+              <TouchableOpacity
+                onPress={() => { setFilter("dateFrom", ""); setFilter("dateTo", ""); }}
+                activeOpacity={0.7}
+              >
+                <Text style={fs.linkText}>{t("examMore.clearDates")}</Text>
+              </TouchableOpacity>
+            ) : null}
+          </ScrollView>
+          <View style={fs.foot}>
+            <TouchableOpacity
+              style={[fs.clearBtn, !canClear && fs.btnOff]}
+              onPress={onClearAll}
+              disabled={!canClear}
+              activeOpacity={0.7}
+            >
+              <Text style={fs.clearText}>{t("common.clearAllFilters")}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={fs.doneBtn} onPress={onClose} activeOpacity={0.8}>
+              <Text style={fs.doneText}>{t("examMore.showResults")}</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+};
+
+const fs = StyleSheet.create({
+  backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.4)", justifyContent: "flex-end" },
+  sheet: {
+    backgroundColor:      COLORS.surface,
+    borderTopLeftRadius:  20,
+    borderTopRightRadius: 20,
+    maxHeight:            "85%",
+  },
+  head: {
+    flexDirection:     "row",
+    alignItems:        "center",
+    justifyContent:    "space-between",
+    padding:           16,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+  title:      { fontSize: 16, fontWeight: "700", color: COLORS.text },
+  body:       { padding: 16, paddingBottom: 8 },
+  group:      { marginBottom: 14 },
+  groupTitle: { fontSize: 12, fontWeight: "700", color: COLORS.textSecondary, marginBottom: 8, textTransform: "uppercase" },
+  chips:      { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  chip: {
+    paddingHorizontal: 12,
+    paddingVertical:   6,
+    borderRadius:      16,
+    borderWidth:       1,
+    borderColor:       COLORS.border,
+    backgroundColor:   COLORS.surface,
+    maxWidth:          220,
+  },
+  chipOn:     { backgroundColor: ACCENT.amber.wash, borderColor: ACCENT.amber.base },
+  chipText:   { fontSize: 12, fontWeight: "600", color: COLORS.textSecondary },
+  chipTextOn: { color: ACCENT.amber.deep },
+  linkText:   { fontSize: 12, fontWeight: "600", color: ACCENT.indigo.deep, marginBottom: 8 },
+  foot: {
+    flexDirection:  "row",
+    gap:            10,
+    padding:        16,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+  },
+  clearBtn: {
+    flex:            1,
+    borderWidth:     1,
+    borderColor:     COLORS.border,
+    borderRadius:    10,
+    paddingVertical: 12,
+    alignItems:      "center",
+  },
+  clearText: { fontSize: 14, fontWeight: "600", color: SEMANTIC.error.text },
+  btnOff:    { opacity: 0.5 },
+  doneBtn: {
+    flex:            1,
+    backgroundColor: "#4F46E5",
+    borderRadius:    10,
+    paddingVertical: 12,
+    alignItems:      "center",
+  },
+  doneText: { fontSize: 14, fontWeight: "700", color: "#FFF" },
+});
+
+// ─────────────────────────────────────────────────────────
 // MAIN SCREEN
 // ─────────────────────────────────────────────────────────
 
@@ -271,6 +478,43 @@ export default function ExamsDashboardScreen() {
   const [loading,    setLoading]    = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [activeTab,  setActiveTab]  = useState("all");
+
+  // Web's search, sort and advanced filters (web/src/pages/exams/index.tsx
+  // ExamsPage), applied to the list on the phone — see examListFilter.
+  const [filters,     setFilters]     = useState(EMPTY_FILTERS);
+  const [sortBy,      setSortBy]      = useState(DEFAULT_SORT);
+  const [showFilters, setShowFilters] = useState(false);
+  const [classes,     setClasses]     = useState([]);
+  const [subjects,    setSubjects]    = useState([]);
+  const setFilter = useCallback(
+    (key, value) => setFilters((prev) => ({ ...prev, [key]: value })),
+    []
+  );
+
+  // The class and subject choices, as web loads them (/admin/classes and
+  // /admin/subjects) — through the local-first services, so offline they
+  // come from the phone's copy.
+  useEffect(() => {
+    let alive = true;
+    Promise.all([
+      ClassService.getAll(false).catch(() => []),
+      SubjectService.getAll().catch(() => []),
+    ]).then(([cl, su]) => {
+      if (!alive) return;
+      setClasses(Array.isArray(cl) ? cl : []);
+      // One chip per subject name: the filter matches by name (see
+      // examListFilter), and the phone keeps a row per class.
+      const seen = new Set();
+      const uniq = (Array.isArray(su) ? su : []).filter((s) => {
+        const k = String(s?.name ?? "").trim().toLowerCase();
+        if (!k || seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      });
+      setSubjects(uniq);
+    });
+    return () => { alive = false; };
+  }, [schoolId]);
 
   const loadData = useCallback(async (isRefresh = false) => {
     try {
@@ -297,12 +541,26 @@ export default function ExamsDashboardScreen() {
 
   useEffect(() => { loadData(); }, [loadData]);
 
-  const filtered = useMemo(() =>
-    activeTab === "all"
-      ? exams
-      : exams.filter((e) => (e.status || "draft") === activeTab),
-    [exams, activeTab]
+  const filtered = useMemo(
+    () => filterExams(exams, { status: activeTab, filters, sortBy, subjects }),
+    [exams, activeTab, filters, sortBy, subjects]
   );
+
+  // Web's availableTypes: the types the loaded exams actually carry.
+  const availableTypes = useMemo(
+    () => [...new Set(exams.map((e) => e.type).filter(Boolean))],
+    [exams]
+  );
+
+  const panelCount = countPanelFilters(filters);
+  const anyFilter  = panelCount > 0 || !!filters.search || activeTab !== "all" || sortBy !== DEFAULT_SORT;
+
+  // Web's clearFilters: every filter, the status and the sort.
+  const clearFilters = useCallback(() => {
+    setFilters(EMPTY_FILTERS);
+    setActiveTab("all");
+    setSortBy(DEFAULT_SORT);
+  }, []);
 
   const counts = useMemo(() => ({
     completedOrPublished: exams.filter(
@@ -606,6 +864,56 @@ export default function ExamsDashboardScreen() {
           </ScrollView>
         </View>
 
+        {/* Search, filters and sort */}
+        <View style={styles.searchRow}>
+          <View style={styles.searchBox}>
+            <Ionicons name="search-outline" size={16} color={COLORS.textSecondary} />
+            <TextInput
+              style={styles.searchInput}
+              value={filters.search}
+              onChangeText={(v) => setFilter("search", v)}
+              placeholder={t("examMore.searchPh")}
+              placeholderTextColor={COLORS.textSecondary}
+              autoCorrect={false}
+              autoCapitalize="none"
+              returnKeyType="search"
+            />
+            {!!filters.search && (
+              <TouchableOpacity
+                onPress={() => setFilter("search", "")}
+                accessibilityRole="button"
+                accessibilityLabel={t("examMore.clearSearch")}
+              >
+                <Ionicons name="close-circle" size={16} color={COLORS.textSecondary} />
+              </TouchableOpacity>
+            )}
+          </View>
+          <TouchableOpacity
+            style={[styles.filterBtn, (panelCount > 0 || sortBy !== DEFAULT_SORT) && styles.filterBtnOn]}
+            onPress={() => setShowFilters(true)}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel={t("examMore.filtersTitle")}
+          >
+            <Ionicons name="options-outline" size={18} color={ACCENT.amber.deep} />
+            {panelCount > 0 && (
+              <View style={styles.filterCount}>
+                <Text style={styles.filterCountText}>{panelCount}</Text>
+              </View>
+            )}
+          </TouchableOpacity>
+        </View>
+        <View style={styles.sortLine}>
+          <Text style={styles.sortText} numberOfLines={1}>
+            {t("examMore.sortedBy", { sort: t(SORT_LABEL_KEYS[sortBy] || SORT_LABEL_KEYS[DEFAULT_SORT]) })}
+          </Text>
+          {anyFilter && (
+            <TouchableOpacity onPress={clearFilters} activeOpacity={0.7}>
+              <Text style={styles.clearText}>{t("common.clearAllFilters")}</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+
         {/* Exam list */}
         <View style={styles.examList}>
           <Text style={styles.sectionTitle}>
@@ -645,9 +953,17 @@ export default function ExamsDashboardScreen() {
               icon="document-text"
               accent="amber"
               title={t("examsDash.noneFound")}
-              message={t("examsDash.noneFoundHint")}
+              message={exams.length > 0 && anyFilter ? t("examMore.adjustFilters") : t("examsDash.noneFoundHint")}
               style={styles.empty}
-              action={
+              action={exams.length > 0 && anyFilter ? (
+                <TouchableOpacity
+                  style={styles.emptyBtn}
+                  onPress={clearFilters}
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.emptyBtnText}>{t("common.clearAllFilters")}</Text>
+                </TouchableOpacity>
+              ) : (
                 <TouchableOpacity
                   style={styles.emptyBtn}
                   onPress={() => router.push("/admin/exams/create")}
@@ -655,11 +971,25 @@ export default function ExamsDashboardScreen() {
                 >
                   <Text style={styles.emptyBtnText}>{t("examsDash.qaCreate")}</Text>
                 </TouchableOpacity>
-              }
+              )}
             />
           </View>
         }
         ListFooterComponent={<View style={{ height: 40 }} />}
+      />
+
+      <ExamFilterSheet
+        visible={showFilters}
+        onClose={() => setShowFilters(false)}
+        filters={filters}
+        setFilter={setFilter}
+        sortBy={sortBy}
+        setSortBy={setSortBy}
+        classes={classes}
+        subjects={subjects}
+        types={availableTypes}
+        onClearAll={clearFilters}
+        canClear={anyFilter}
       />
     </View>
   );
@@ -789,6 +1119,52 @@ const styles = StyleSheet.create({
   },
   actionBadgeText: { fontSize: 11, fontWeight: "700", color: COLORS.onPrimary },
   tabsRow:         { marginBottom: 12 },
+  searchRow:       { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 6 },
+  searchBox: {
+    flex:              1,
+    flexDirection:     "row",
+    alignItems:        "center",
+    gap:               6,
+    backgroundColor:   COLORS.surface,
+    borderWidth:       1,
+    borderColor:       COLORS.border,
+    borderRadius:      10,
+    paddingHorizontal: 10,
+  },
+  searchInput: { flex: 1, paddingVertical: 9, fontSize: 14, color: COLORS.text },
+  filterBtn: {
+    width:           42,
+    height:          42,
+    borderRadius:    10,
+    borderWidth:     1,
+    borderColor:     COLORS.border,
+    backgroundColor: COLORS.surface,
+    alignItems:      "center",
+    justifyContent:  "center",
+  },
+  filterBtnOn:     { backgroundColor: ACCENT.amber.wash, borderColor: ACCENT.amber.base },
+  filterCount: {
+    position:          "absolute",
+    top:               -5,
+    right:             -5,
+    minWidth:          18,
+    height:            18,
+    borderRadius:      9,
+    backgroundColor:   ACCENT.amber.solid,
+    alignItems:        "center",
+    justifyContent:    "center",
+    paddingHorizontal: 4,
+  },
+  filterCountText: { fontSize: 10, fontWeight: "800", color: COLORS.onPrimary },
+  sortLine: {
+    flexDirection:  "row",
+    alignItems:     "center",
+    justifyContent: "space-between",
+    marginBottom:   12,
+    gap:            8,
+  },
+  sortText:  { flex: 1, fontSize: 12, color: COLORS.textSecondary },
+  clearText: { fontSize: 12, fontWeight: "600", color: SEMANTIC.error.text },
   tab: {
     paddingHorizontal: 14,
     paddingVertical:   7,
