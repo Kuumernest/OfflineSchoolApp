@@ -6244,5 +6244,58 @@
     "printFailed": "The print dialog could not be opened. Try again.",
     "file": "receipt",
     "provisionalFile": "provisional-receipt"
+  },
+  "attReportW": {
+    "sectionLabel": "Attendance over a period",
+    "tabPupils": "By pupil",
+    "tabTeachers": "By teacher",
+    "pupilsTitle": "Attendance by pupil",
+    "teachersTitle": "Attendance by teacher",
+    "rangeLine": "{{from}} – {{to}} · {{count}} person",
+    "rangeLine_other": "{{from}} – {{to}} · {{count}} people",
+    "refresh": "Refresh",
+    "period": "Period",
+    "preset": {
+      "today": "Today",
+      "thisMonth": "This month",
+      "lastMonth": "Last month",
+      "last3Months": "Last 3 months"
+    },
+    "searchPupils": "Search by name, class or admission no.",
+    "searchTeachers": "Search by name or email",
+    "sortBy": "Sort",
+    "sort": {
+      "name": "A – Z",
+      "class": "Class",
+      "rate": "Rate",
+      "absent": "Most absent"
+    },
+    "overall": "{{rate}}% overall",
+    "status": {
+      "present": "Present",
+      "absent": "Absent",
+      "late": "Late",
+      "excused": "Excused",
+      "on_leave": "On leave"
+    },
+    "excused": "Excused",
+    "onLeave": "On leave",
+    "total": "Total",
+    "rate": "Rate",
+    "pupil": "Pupil",
+    "teacher": "Teacher",
+    "unknownPupil": "Unknown pupil",
+    "unknownTeacher": "Unknown teacher",
+    "noEmail": "No email",
+    "loadFailed": "The report could not be loaded.",
+    "tryAgain": "Try again",
+    "noMatch": "Nobody matches your search.",
+    "noRecords": "No attendance records for this period.",
+    "markPupilsFirst": "Mark the pupil registers first; their attendance then appears here.",
+    "markTeachersFirst": "Mark the staff register first; teachers' attendance then appears here.",
+    "showRecords": "Show records",
+    "hideRecords": "Hide records",
+    "records": "{{count}} attendance record",
+    "records_other": "{{count}} attendance records"
   }
 }

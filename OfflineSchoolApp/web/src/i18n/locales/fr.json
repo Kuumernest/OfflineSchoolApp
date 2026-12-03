@@ -6244,5 +6244,58 @@
     "printFailed": "La fenêtre d'impression n'a pas pu s'ouvrir. Réessayez.",
     "file": "recu",
     "provisionalFile": "recu-provisoire"
+  },
+  "attReportW": {
+    "sectionLabel": "Présences sur une période",
+    "tabPupils": "Par élève",
+    "tabTeachers": "Par enseignant",
+    "pupilsTitle": "Présences par élève",
+    "teachersTitle": "Présences par enseignant",
+    "rangeLine": "{{from}} – {{to}} · {{count}} personne",
+    "rangeLine_other": "{{from}} – {{to}} · {{count}} personnes",
+    "refresh": "Actualiser",
+    "period": "Période",
+    "preset": {
+      "today": "Aujourd'hui",
+      "thisMonth": "Ce mois-ci",
+      "lastMonth": "Le mois dernier",
+      "last3Months": "Les 3 derniers mois"
+    },
+    "searchPupils": "Rechercher par nom, classe ou matricule",
+    "searchTeachers": "Rechercher par nom ou e-mail",
+    "sortBy": "Trier",
+    "sort": {
+      "name": "A – Z",
+      "class": "Classe",
+      "rate": "Taux",
+      "absent": "Plus d'absences"
+    },
+    "overall": "{{rate}} % au total",
+    "status": {
+      "present": "Présent",
+      "absent": "Absent",
+      "late": "En retard",
+      "excused": "Excusé",
+      "on_leave": "En congé"
+    },
+    "excused": "Excusé",
+    "onLeave": "En congé",
+    "total": "Total",
+    "rate": "Taux",
+    "pupil": "Élève",
+    "teacher": "Enseignant",
+    "unknownPupil": "Élève inconnu",
+    "unknownTeacher": "Enseignant inconnu",
+    "noEmail": "Pas d'e-mail",
+    "loadFailed": "Le rapport n'a pas pu être chargé.",
+    "tryAgain": "Réessayer",
+    "noMatch": "Personne ne correspond à votre recherche.",
+    "noRecords": "Aucune présence enregistrée pour cette période.",
+    "markPupilsFirst": "Faites d'abord l'appel des élèves ; leurs présences apparaîtront ici.",
+    "markTeachersFirst": "Faites d'abord l'appel du personnel ; les présences des enseignants apparaîtront ici.",
+    "showRecords": "Afficher les présences",
+    "hideRecords": "Masquer les présences",
+    "records": "{{count}} présence enregistrée",
+    "records_other": "{{count}} présences enregistrées"
   }
 }
