@@ -9200,6 +9200,19 @@
     "photoTooLarge": "This picture is larger than 5 MB. Choose a smaller one.",
     "photoWrongType": "Choose a JPEG, PNG or WebP picture.",
     "photoPermTitle": "Access to photos needed",
-    "photoPermBody": "Allow access to your photos in the phone's settings to choose the student's picture."
+    "photoPermBody": "Allow access to your photos in the phone's settings to choose the student's picture.",
+    "overviewResults": "Latest results",
+    "overviewNoResults": "No published results yet.",
+    "overviewPosition": "%{position} of %{outOf}",
+    "overviewAttendance": "Attendance — last %{days} days",
+    "overviewAttendanceBreakdown": "%{present} present, %{late} late, %{absent} absent, %{excused} excused",
+    "overviewNotMarked": "Not marked on any register in this period.",
+    "overviewFees": "Fees %{year}",
+    "overviewOpenAccount": "Open account",
+    "overviewSettled": "Settled",
+    "overviewFeesBreakdown": "Billed %{charged} · paid %{paid}",
+    "overviewGuardian": "Guardian",
+    "overviewNoGuardian": "No guardian contact recorded.",
+    "overviewUnavailable": "The summary could not be loaded."
   }
 }

@@ -9200,6 +9200,19 @@
     "photoTooLarge": "Cette image dépasse 5 Mo. Choisissez-en une plus petite.",
     "photoWrongType": "Choisissez une image JPEG, PNG ou WebP.",
     "photoPermTitle": "Accès aux photos nécessaire",
-    "photoPermBody": "Autorisez l'accès à vos photos dans les réglages du téléphone pour choisir la photo de l'élève."
+    "photoPermBody": "Autorisez l'accès à vos photos dans les réglages du téléphone pour choisir la photo de l'élève.",
+    "overviewResults": "Derniers résultats",
+    "overviewNoResults": "Aucun résultat publié pour l'instant.",
+    "overviewPosition": "%{position} sur %{outOf}",
+    "overviewAttendance": "Assiduité — %{days} derniers jours",
+    "overviewAttendanceBreakdown": "%{present} présent(s), %{late} retard(s), %{absent} absence(s), %{excused} excusée(s)",
+    "overviewNotMarked": "Pointé sur aucun registre pendant cette période.",
+    "overviewFees": "Frais %{year}",
+    "overviewOpenAccount": "Ouvrir le compte",
+    "overviewSettled": "Soldé",
+    "overviewFeesBreakdown": "Facturé %{charged} · payé %{paid}",
+    "overviewGuardian": "Tuteur",
+    "overviewNoGuardian": "Aucun contact de tuteur enregistré.",
+    "overviewUnavailable": "Le résumé n'a pas pu être chargé."
   }
 }

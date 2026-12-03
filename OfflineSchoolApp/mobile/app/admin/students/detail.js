@@ -22,6 +22,7 @@ import {
 import { HeaderIcon, IconSquare } from "../../../src/components/Tinted";
 import StudentPhoto       from "../../../src/components/StudentPhoto";
 import StudentPhotoCard   from "../../../src/components/students/StudentPhotoCard";
+import StudentOverviewCard from "../../../src/components/students/StudentOverviewCard";
 import { hasPermission }  from "../../../src/utils/authHelpers";
 import { ADMIN_ROLES }    from "../../../src/services/studentDocuments.service";
 
@@ -558,6 +559,8 @@ export default function StudentDetailScreen() {
   // The office-side photo and verification codes are documents.manage on the
   // server (backend/src/routes/documents.routes.js:132, config/permissions.js:250).
   const canDocuments     = hasPermission("documents.manage", ADMIN_ROLES);
+  // GET /admin/students/:id/overview is students.viewFull (admin.routes.js:2973).
+  const canViewFull      = hasPermission("students.viewFull", ADMIN_ROLES);
   const statusColors     = statusBadge(statusTone(statusConfig.key));
   const classBadge       = accentBadge(levelAccent(
     (classes || []).find((c) => String(c._id ?? c.id) === String(classIdForMove ?? ""))?.level
@@ -708,6 +711,12 @@ export default function StudentDetailScreen() {
           <InfoRow icon="calendar-outline" label={t("studentRecord.created")}        value={formatDate(student.createdAt || student.created_at)} />
           <InfoRow icon="calendar-outline" label={t("studentRecord.lastUpdated")}   value={formatDate(student.updatedAt || student.updated_at)} />
         </Section>
+
+        {/* Results, attendance, fees, guardian (C10) — the web's
+            StudentOverviewCard (StudentDetailPage.tsx:1317), same endpoint. */}
+        {canViewFull && (
+          <StudentOverviewCard studentId={student.id || student._id || studentId} />
+        )}
 
         {/* ID card photo — online only, as on the web (StudentDetailPage.tsx:1322) */}
         {canDocuments && (
