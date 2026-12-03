@@ -316,11 +316,11 @@
     "refusedPublished_other": "Not recalculated, results published in {{count}} classes: {{classes}}",
     "toastPublished": "Results published — students can now view their scores",
     "allClasses": "All classes",
-    "chooseClassForTop": "Choose a class to see its top and bottom pupils.",
+    "chooseClassForTop": "Choose a class to see its top and bottom students.",
     "showingClassOnly": "Showing {{className}} only",
     "showAllClasses": "Show all classes",
     "searchThisPage": "Search covers this page only.",
-    "allInTop": "Every pupil in this class is already listed above."
+    "allInTop": "Every student in this class is already listed above."
   },
   "dashboard": {
     "title": "Dashboard",
@@ -780,7 +780,7 @@
     "reactivate": "Reactivate",
     "deactivateFor": "Deactivate {{name}}",
     "reactivateFor": "Reactivate {{name}}",
-    "deactivated": "{{name}} deactivated. No new pupils can be enrolled in it.",
+    "deactivated": "{{name}} deactivated. No new students can be enrolled in it.",
     "reactivated": "{{name}} reactivated.",
     "errToggle": "Could not change the class"
   },
@@ -1093,7 +1093,7 @@
     "invalidScores": "{{count}} score(s) must be a number between 0 and {{max}} — please correct the highlighted cells.",
     "missingScores": "{{count}} student(s) have no score — enter a mark or mark them absent. Absent leaves the subject out of the average; 0 counts as a mark.",
     "markPresent": "Mark present",
-    "markAbsent": "Mark absent: this subject is left out of the pupil's average. A 0 is a mark and counts.",
+    "markAbsent": "Mark absent: this subject is left out of the student's average. A 0 is a mark and counts.",
     "noStudentsMatch": "No students match your search",
     "noStudentsInClass": "No students found in this class",
     "processConfirm": "Calculate results? This will compute grades, averages and rankings for all students.",
@@ -1536,8 +1536,8 @@
       "marksAwaitingApproval_other": "{{count}} subjects' marks await approval",
       "resultsUnpublished": "{{count}} exam's results are ready to publish",
       "resultsUnpublished_other": "{{count}} exams' results are ready to publish",
-      "overdueFees": "{{count}} pupil overdue ({{families}}) · {{amount}} past due",
-      "overdueFees_other": "{{count}} pupils overdue ({{families}}) · {{amount}} past due"
+      "overdueFees": "{{count}} student overdue ({{families}}) · {{amount}} past due",
+      "overdueFees_other": "{{count}} students overdue ({{families}}) · {{amount}} past due"
     },
     "justNow": "Just now",
     "title": "Notifications",
@@ -2062,7 +2062,7 @@
       "gate.scan": "Scan at the gate",
       "gate.manage": "Reissue cards and send alerts",
       "gate.verify": "See fee compliance at the gate",
-      "gate.authorize": "Authorize a pupil past the gate",
+      "gate.authorize": "Authorize a student past the gate",
       "announcements.view": "See announcements",
       "announcements.create": "Post an announcement",
       "announcements.manage": "Manage all announcements",
@@ -2301,8 +2301,8 @@
     "noClass": "No class",
     "overdue": "Overdue",
     "overdueOfIt": "{{amount}} of it overdue",
-    "overduePupils": "{{count}} pupil late ({{families}})",
-    "overduePupils_other": "{{count}} pupils late ({{families}})",
+    "overduePupils": "{{count}} student late ({{families}})",
+    "overduePupils_other": "{{count}} students late ({{families}})",
     "overdueCount": "{{count}} overdue",
     "overdueCount_other": "{{count}} overdue",
     "noneOverdue": "Nothing overdue yet"
@@ -2391,7 +2391,7 @@
     "cancelPlaceholder": "Stopped paying, no contact since November",
     "cancelled": "Plan cancelled",
     "cancelFailed": "The plan could not be cancelled",
-    "agreementBlurb": "A schedule for this pupil that replaces the general fee structure's dates once an administrator approves it. It changes when fees are due, never how much — use a waiver to reduce a bill.",
+    "agreementBlurb": "A schedule for this student that replaces the general fee structure's dates once an administrator approves it. It changes when fees are due, never how much — use a waiver to reduce a bill.",
     "approvalNote": "Sent to the approvals queue. Until an administrator other than you approves it, the general schedule still applies — at the gate, in reminders and for late fees.",
     "basisBalanceShort": "covers what was outstanding when agreed",
     "changePending": "Change awaiting approval",
@@ -2418,7 +2418,7 @@
     "notes": "Notes",
     "notesHint": "Optional — where the signed agreement is kept, conditions, contacts.",
     "pendingApproval": "Awaiting approval",
-    "pendingApprovalHint": "Not in force until an administrator approves it. Until then this pupil is measured against the general schedule.",
+    "pendingApprovalHint": "Not in force until an administrator approves it. Until then this student is measured against the general schedule.",
     "proposeChange": "Propose a change",
     "sentForApproval": "Agreement sent for approval",
     "totalMatchesTarget": "The instalments add up to the amount the schedule covers",
@@ -2612,7 +2612,7 @@
   },
   "prog": {
     "title": "Class progression",
-    "blurb": "Which class each one leads to, and the bar its pupils must reach. Destinations are stated here once, because they cannot be guessed from the names — nothing in \"Form 5\" says the next stop is \"Lower Sixth\".",
+    "blurb": "Which class each one leads to, and the bar its students must reach. Destinations are stated here once, because they cannot be guessed from the names — nothing in \"Form 5\" says the next stop is \"Lower Sixth\".",
     "nextClass": "Leads to",
     "finalYear": "Final year",
     "finalYearHint": "Students here leave at the end of the year.",
@@ -2625,7 +2625,7 @@
     "year": "Academic year",
     "schoolBar": "School bar (/20)",
     "schoolBarHint": "For classes without their own bar. Empty: the pass mark ({{passMark}}).",
-    "rule": "A pupil is promoted when the published annual average reaches the class's bar, repeats below it, and graduates from a final-year class. Without a published annual result for every term, the pupil needs a decision. Promotion exams do not count.",
+    "rule": "A student is promoted when the published annual average reaches the class's bar, repeats below it, and graduates from a final-year class. Without a published annual result for every term, the student needs a decision. Promotion exams do not count.",
     "bar": "Bar (/20)",
     "barDefault": "{{bar}} (default)",
     "oldAverage": "Old promotion average: {{value}} (0–100, not used). Enter a bar out of 20 to confirm one for this year.",
@@ -2634,7 +2634,7 @@
     "noneOf": "None of {{pupils}}",
     "noResults": "{{count}} class has no published annual results for this year:",
     "noResults_other": "{{count}} classes have no published annual results for this year:",
-    "noResultsHint": "a run would propose every pupil there as needing a decision.",
+    "noResultsHint": "a run would propose every student there as needing a decision.",
     "noStructure": "This year has no academic structure yet; bars cannot be saved until it has one (Settings → Academic structure).",
     "draftLocks": "A draft promotion run exists for this year. Commit or discard it before changing a bar.",
     "graduates": "Graduates",
@@ -5814,7 +5814,7 @@
     "year": "Academic year",
     "statement": {
       "sequence": "Sequence average: each subject's mark out of 20 (CA blended in by the school's CA/paper split when CA is on; the paper alone when CA is off), weighted by the subject's coefficient.",
-      "absent": "A subject marked absent or exempt, or with no paper mark, is left out — mark and coefficient. A 0 entered by a teacher is a real 0 and counts. A pupil with no paper mark in any subject has no sequence result.",
+      "absent": "A subject marked absent or exempt, or with no paper mark, is left out — mark and coefficient. A 0 entered by a teacher is a real 0 and counts. A student with no paper mark in any subject has no sequence result.",
       "grading": "Term and annual results carry the school's own grade bands, the same bands the report card prints under them.",
       "promotion": "Promotion: the published annual average, out of 20, against the class's bar for the year. At or above the bar: promoted. Below: repeats. Final-year class: graduates. No published annual result, or a term of the year not published: needs a decision. Promotion exams do not count.",
       "published": "A published result is never recomputed. To correct one, unpublish it first; the change is then computed the same way."
@@ -5926,7 +5926,7 @@
   },
   "ageRanges": {
     "title": "Usual ages per class",
-    "hint": "A pupil whose age falls outside these is still saved — the form only asks the office to check the date of birth. Leave blank for the default (Form 1: 9–14, each level up: minimum +1, maximum +2).",
+    "hint": "A student whose age falls outside these is still saved — the form only asks the office to check the date of birth. Leave blank for the default (Form 1: 9–14, each level up: minimum +1, maximum +2).",
     "save": "Save ages",
     "saved": "Age ranges saved",
     "errSave": "Could not save the age ranges"
@@ -6018,8 +6018,8 @@
   "gatePage": {
     "nav": "Gate",
     "title": "Gate",
-    "blurb": "Scan a pupil's card, or find them by name, to record them coming in or going out.",
-    "blurbVerify": "Scan a pupil's card, or find them by name, to record the passage and see whether their fees due today are paid.",
+    "blurb": "Scan a student's card, or find them by name, to record them coming in or going out.",
+    "blurbVerify": "Scan a student's card, or find them by name, to record the passage and see whether their fees due today are paid.",
     "noAccess": "Recording passages at the gate needs the \"Scan at the gate\" permission. Ask your school administrator.",
     "offline": "Offline — scans are kept on this device",
     "snapshotAt": "Fee data synced {{when}}",
@@ -6040,10 +6040,10 @@
       "in": "In",
       "out": "Out"
     },
-    "idle": "Scan a card or search for a pupil below.",
-    "searchLabel": "Find a pupil without a card",
+    "idle": "Scan a card or search for a student below.",
+    "searchLabel": "Find a student without a card",
     "searchPlaceholder": "Name or admission number",
-    "searchNone": "No pupil matches.",
+    "searchNone": "No student matches.",
     "searchNeedsConnection": "Search needs a connection when no data is saved on this device.",
     "recordPassage": "Record passage",
     "unknownCard": "Unknown card",
@@ -6102,8 +6102,8 @@
     "err": {
       "title": "Not recorded",
       "unknownCard": "This card is not recognised. It may have been cancelled or reissued.",
-      "notEnrolled": "This pupil is not currently enrolled.",
-      "notFound": "Pupil not found."
+      "notEnrolled": "This student is not currently enrolled.",
+      "notFound": "Student not found."
     },
     "camera": {
       "start": "Use camera",
@@ -6128,7 +6128,7 @@
       "revoke": "Revoke",
       "needsConnection": "Needs a connection",
       "grantTitle": "Authorize passage — {{name}}",
-      "grantBlurb": "Lets this pupil through the gate whatever they owe, for the dates below. It changes nothing about the fees.",
+      "grantBlurb": "Lets this student through the gate whatever they owe, for the dates below. It changes nothing about the fees.",
       "validFrom": "From",
       "validFromHint": "Leave empty to start today.",
       "validUntil": "Until",
@@ -6145,8 +6145,8 @@
     "feeUnavailable": {
       "title": "Fee status not shown.",
       "not_permitted": "Your account cannot see fee status at the gate (the “See fee compliance at the gate” capability). Ask an administrator, then reopen this page.",
-      "no_offline_data": "No connection, and this pupil is not in the fee data saved on this device. Reconnect once to download it.",
-      "server_missing": "The server recorded the passage but could not load this pupil's fees. Try the scan again; if it persists, check the pupil's fee account."
+      "no_offline_data": "No connection, and this student is not in the fee data saved on this device. Reconnect once to download it.",
+      "server_missing": "The server recorded the passage but could not load this student's fees. Try the scan again; if it persists, check the student's fee account."
     }
   },
   "payrollReview": {
@@ -6247,9 +6247,9 @@
   },
   "attReportW": {
     "sectionLabel": "Attendance over a period",
-    "tabPupils": "By pupil",
+    "tabPupils": "By student",
     "tabTeachers": "By teacher",
-    "pupilsTitle": "Attendance by pupil",
+    "pupilsTitle": "Attendance by student",
     "teachersTitle": "Attendance by teacher",
     "rangeLine": "{{from}} – {{to}} · {{count}} person",
     "rangeLine_other": "{{from}} – {{to}} · {{count}} people",
@@ -6282,16 +6282,16 @@
     "onLeave": "On leave",
     "total": "Total",
     "rate": "Rate",
-    "pupil": "Pupil",
+    "pupil": "Student",
     "teacher": "Teacher",
-    "unknownPupil": "Unknown pupil",
+    "unknownPupil": "Unknown student",
     "unknownTeacher": "Unknown teacher",
     "noEmail": "No email",
     "loadFailed": "The report could not be loaded.",
     "tryAgain": "Try again",
     "noMatch": "Nobody matches your search.",
     "noRecords": "No attendance records for this period.",
-    "markPupilsFirst": "Mark the pupil registers first; their attendance then appears here.",
+    "markPupilsFirst": "Mark the student registers first; their attendance then appears here.",
     "markTeachersFirst": "Mark the staff register first; teachers' attendance then appears here.",
     "showRecords": "Show records",
     "hideRecords": "Hide records",
