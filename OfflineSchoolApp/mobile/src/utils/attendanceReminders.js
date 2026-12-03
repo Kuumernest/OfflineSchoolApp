@@ -28,13 +28,17 @@
 // class no longer theirs is shown a safe state rather than a register the
 // server would refuse on save.
 
+import { todayKey } from "./localDate";
+
 export const REGISTER_ROUTE = "/teacher/attendance/mark";
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export const isIsoDate = (s) => ISO_DATE.test(String(s ?? ""));
 
-export const todayIso = () => new Date().toISOString().slice(0, 10);
+// The phone's calendar day (utils/localDate), as the register screens date a
+// register; UTC named yesterday or tomorrow for part of every day.
+export const todayIso = () => todayKey();
 
 /** past outranks current outranks upcoming: the class most overdue leads. */
 const URGENCY = { past: 0, current: 1, upcoming: 2 };

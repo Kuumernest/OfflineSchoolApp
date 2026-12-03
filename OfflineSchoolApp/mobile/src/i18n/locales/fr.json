@@ -8028,5 +8028,26 @@
     "previous": "Précédent",
     "next": "Suivant",
     "pageOf": "Page {{page}} sur {{total}}"
+  },
+  "attDate": {
+    "prevDay": "Jour précédent",
+    "nextDay": "Jour suivant",
+    "today": "Aujourd'hui",
+    "pastDay": "Jour passé — correction d'un registre antérieur",
+    "goToday": "Aujourd'hui",
+    "remainingColon": "Non pointés :",
+    "restPresent": "Les autres présents",
+    "restAbsent": "Les autres absents",
+    "offlineOldDay": "Hors ligne : ce téléphone ne conserve que les registres des 30 derniers jours, les présences déjà saisies pour ce jour peuvent donc ne pas s'afficher. L'enregistrement les remplacera.",
+    "discardTitle": "Abandonner les présences non enregistrées ?",
+    "discardBody": "Vos présences pour ce jour n'ont pas été enregistrées. Changer de jour les effacera.",
+    "discard": "Abandonner",
+    "keepEditing": "Continuer la saisie",
+    "markedOfTotalOn": "{{marked}} sur {{total}} pointés ce jour-là",
+    "myClassesOn": {
+      "one": "Mes classes – {{count}} classe",
+      "other": "Mes classes – {{count}} classes"
+    },
+    "savedForDay": "Registre daté du {{date}}."
   }
 }

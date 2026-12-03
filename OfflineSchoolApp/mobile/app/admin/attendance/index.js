@@ -5,6 +5,7 @@ import React, {
   useEffect,
   useCallback,
   useMemo,
+  useRef,
 } from "react";
 import {
   View,
@@ -25,6 +26,8 @@ import { useTranslation } from "../../../src/i18n/useTranslation";
 import { COLORS, ACCENT, SEMANTIC } from "../../../src/theme/colors";
 import { tileShell } from "../../../src/components/Tiles";
 import { HeaderIcon, IconSquare } from "../../../src/components/Tinted";
+import RegisterDateStepper, { formatDateKey } from "../../../src/components/RegisterDateStepper";
+import { clampToToday, todayKey } from "../../../src/utils/localDate";
 
 const STATUS_COLORS = {
   present:  { bg: "#ECFDF5", text: "#059669", icon: "checkmark-circle" },
@@ -37,12 +40,6 @@ const STATUS_COLORS = {
 const dayKey   = (d) => `attAdmin.day${d.getDay()}`;
 const monthKey = (d) => `attAdmin.mon${d.getMonth()}`;
 
-const todayStr = () => new Date().toISOString().slice(0, 10);
-
-const formatDate = (dateStr, t) => {
-  const d = new Date(dateStr);
-  return `${t(dayKey(d))}, ${t(monthKey(d))} ${d.getDate()}`;
-};
 
 const pct = (n, total) =>
   total > 0 ? Math.round((n / total) * 100) : 0;
@@ -94,6 +91,7 @@ const AttendanceSummaryCard = ({
   icon,
   accent,
   summary,
+  isToday = true,
   onMarkAll,
   onViewDetail,
 }) => {
@@ -111,7 +109,7 @@ const AttendanceSummaryCard = ({
           <View>
             <Text style={cardStyles.title}>{title}</Text>
             <Text style={cardStyles.sub}>
-              {t("attAdmin.markedOfTotalToday", {
+              {t(isToday ? "attAdmin.markedOfTotalToday" : "attDate.markedOfTotalOn", {
                 marked: marked ?? 0,
                 total:  total  ?? 0,
               })}
@@ -320,12 +318,19 @@ export default function AttendanceReportScreen() {
   const [error,      setError]      = useState(null);
   const [activeTab,  setActiveTab]  = useState("overview");
 
-  const today = useMemo(() => todayStr(), []);
+  // The day the overview reports on, and the day the register screens open
+  // on from here. Past days can be looked at and corrected; future ones not.
+  const today = useMemo(() => todayKey(), []);
+  const [date, setDate] = useState(today);
+  const isToday = date === todayKey();
+  // Only the first load takes the whole screen; a day change keeps the
+  // stepper in place and shows the pull-to-refresh spinner instead.
+  const loadedOnce = useRef(false);
 
   const loadData = useCallback(async (isRefresh = false) => {
     try {
-      if (isRefresh) setRefreshing(true);
-      else           setLoading(true);
+      if (isRefresh || loadedOnce.current) setRefreshing(true);
+      else                                 setLoading(true);
       setError(null);
 
       let overviewData = null;
@@ -334,12 +339,12 @@ export default function AttendanceReportScreen() {
       try {
         overviewData = await AttendanceService.getOverviewReport(
           schoolId,
-          today
+          date
         );
       } catch (overviewErr) {
         console.warn("Overview failed:", overviewErr.message);
         overviewData = {
-          date:     today,
+          date,
           students: { total: 0, marked: 0, unmarked: 0, present: 0, absent: 0, late: 0, rate: 0 },
           teachers: { total: 0, marked: 0, unmarked: 0, present: 0, absent: 0, late: 0, rate: 0 },
         };
@@ -358,22 +363,24 @@ export default function AttendanceReportScreen() {
       console.error("Attendance report load failed:", err.message);
       setError(t("attAdmin.loadFailedPull"));
     } finally {
+      loadedOnce.current = true;
       setLoading(false);
       setRefreshing(false);
     }
-  }, [schoolId, today, t]);
+  }, [schoolId, date, t]);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
 
+  // The register screens open on the day shown here.
   const handleMarkTeacherAttendance = useCallback(() => {
-    router.push("/admin/attendance/teachers");
-  }, [router]);
+    router.push({ pathname: "/admin/attendance/teachers", params: { date } });
+  }, [router, date]);
 
   const handleMarkStudentAttendance = useCallback(() => {
-    router.push("/admin/attendance/students");
-  }, [router]);
+    router.push({ pathname: "/admin/attendance/students", params: { date } });
+  }, [router, date]);
 
   const handleViewStudentReport = useCallback(() => {
     router.push("/admin/attendance/report/students");
@@ -409,7 +416,7 @@ export default function AttendanceReportScreen() {
 
         <View style={styles.headerCenter}>
           <Text style={styles.headerTitle}>{t("attendance.title")}</Text>
-          <Text style={styles.headerSub}>{formatDate(today, t)}</Text>
+          <Text style={styles.headerSub}>{formatDateKey(date, t)}</Text>
         </View>
 
         <TouchableOpacity
@@ -423,7 +430,7 @@ export default function AttendanceReportScreen() {
 
       <View style={styles.tabBar}>
         {[
-          { key: "overview", label: t("attAdmin.today"),  icon: "today-outline"     },
+          { key: "overview", label: isToday ? t("attAdmin.today") : formatDateKey(date, t), icon: "today-outline" },
           { key: "weekly",   label: t("attAdmin.weekly"), icon: "bar-chart-outline" },
         ].map((tab) => (
           <TouchableOpacity
@@ -451,6 +458,14 @@ export default function AttendanceReportScreen() {
           </TouchableOpacity>
         ))}
       </View>
+
+      {activeTab === "overview" && (
+        <RegisterDateStepper
+          date={date}
+          onChange={(next) => setDate(clampToToday(next))}
+          disabled={refreshing}
+        />
+      )}
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -498,6 +513,7 @@ export default function AttendanceReportScreen() {
               icon="people"
               accent="blue"
               summary={overview?.students}
+              isToday={isToday}
               onMarkAll={handleMarkStudentAttendance}
               onViewDetail={handleViewStudentReport}
             />
@@ -507,6 +523,7 @@ export default function AttendanceReportScreen() {
               icon="person"
               accent="violet"
               summary={overview?.teachers}
+              isToday={isToday}
               onMarkAll={handleMarkTeacherAttendance}
               onViewDetail={handleViewTeacherReport}
             />
@@ -521,6 +538,7 @@ export default function AttendanceReportScreen() {
                   icon:   "people-outline",
                   color:  ACCENT.indigo.solid,
                   route:  "/admin/attendance/students",
+                  params: { date },
                 },
                 {
                   label:  t("attAdmin.qaMarkTeachers"),
@@ -528,6 +546,7 @@ export default function AttendanceReportScreen() {
                   icon:   "person-outline",
                   color:  ACCENT.green.solid,
                   route:  "/admin/attendance/teachers",
+                  params: { date },
                 },
                 {
                   label:  t("attAdmin.qaStudentReports"),
@@ -547,7 +566,7 @@ export default function AttendanceReportScreen() {
                 <TouchableOpacity
                   key={action.route}
                   style={styles.actionRow}
-                  onPress={() => router.push(action.route)}
+                  onPress={() => router.push(action.params ? { pathname: action.route, params: action.params } : action.route)}
                   activeOpacity={0.7}
                 >
                   <View

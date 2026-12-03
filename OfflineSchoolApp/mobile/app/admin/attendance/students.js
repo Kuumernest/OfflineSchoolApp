@@ -20,7 +20,7 @@ import {
   ScrollView,
   TextInput,
 } from "react-native";
-import { useRouter } from "expo-router";
+import { useRouter, useLocalSearchParams } from "expo-router";
 import { Ionicons }        from "@expo/vector-icons";
 import { useAuthStore }    from "../../../src/store/auth.store";
 import { AttendanceService } from "../../../src/services/attendance.service";
@@ -30,6 +30,8 @@ import { useTranslation }  from "../../../src/i18n/useTranslation";
 import { errorText } from "../../../src/utils/appError";
 import { COLORS, ACCENT, SEMANTIC, levelAccent, statusBadge } from "../../../src/theme/colors";
 import { HeaderIcon, IconSquare, EmptyState } from "../../../src/components/Tinted";
+import RegisterDateStepper, { formatDateKey } from "../../../src/components/RegisterDateStepper";
+import { clampToToday, todayKey, shiftDateKey } from "../../../src/utils/localDate";
 
 const STATUS_OPTIONS = [
   { value: "present", labelKey: "academic.present", color: ACCENT.green.solid,  tone: "success", icon: "checkmark-circle" },
@@ -38,12 +40,15 @@ const STATUS_OPTIONS = [
   { value: "excused", labelKey: "academic.excused", color: ACCENT.indigo.solid, tone: "info",    icon: "shield-checkmark" },
 ];
 
-const todayStr = () => new Date().toISOString().slice(0, 10);
+// How far back the phone mirrors registers (attendance.service pullRecent).
+// Offline, a day older than this shows only what was marked on this phone.
+const LOCAL_WINDOW_DAYS = 30;
 
-const formatDate = (d, t) => {
-  const dt = new Date(d);
-  return `${t(`attAdmin.day${dt.getDay()}`)}, ${t(`attAdmin.mon${dt.getMonth()}`)} ${dt.getDate()}`;
-};
+// "Mark the rest": only pupils without a mark, as on the web console.
+const REMAINING_OPTIONS = [
+  { status: "present", labelKey: "attDate.restPresent", tone: "success", icon: "checkmark-done" },
+  { status: "absent",  labelKey: "attDate.restAbsent",  tone: "error",   icon: "close-circle"   },
+];
 
 const PeriodSelector = ({ schoolId, selected, onSelect }) => {
   const { t } = useTranslation();
@@ -341,12 +346,16 @@ const MarkAttendance = React.forwardRef(({
   schoolId,
   selectedClass,
   periodId,
-  today,
+  date,
   onSaved,
 }, ref) => {
   const { t } = useTranslation();
   const [roster,     setRoster]     = useState([]);
   const [attendance, setAttendance] = useState({});
+  // The marks as loaded for this day, to tell an edited register from one
+  // only being looked at (the date stepper asks before discarding edits).
+  const [loaded,     setLoaded]     = useState({});
+  const [source,     setSource]     = useState(null);
   const [loading,    setLoading]    = useState(true);
   const [saving,     setSaving]     = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -357,14 +366,19 @@ const MarkAttendance = React.forwardRef(({
       if (isRefresh) setRefreshing(true);
       else           setLoading(true);
 
-      const data = await AttendanceService.getStudentAttendanceToday(
+      // The register for the chosen day — today or a past one being
+      // corrected. Online the server answers for that date; offline the
+      // phone builds it from its own rows for that date.
+      const data = await AttendanceService.getStudentAttendanceForDate(
         selectedClass.id,
         schoolId,
+        date,
         periodId
       );
 
       const rosterData = data?.roster || [];
       setRoster(rosterData);
+      setSource(data?.source || null);
 
       const existing = {};
       for (const row of rosterData) {
@@ -373,6 +387,7 @@ const MarkAttendance = React.forwardRef(({
         }
       }
       setAttendance(existing);
+      setLoaded(existing);
 
     } catch (err) {
       console.error("loadRoster failed:", err.message);
@@ -381,7 +396,7 @@ const MarkAttendance = React.forwardRef(({
       setLoading(false);
       setRefreshing(false);
     }
-  }, [selectedClass.id, schoolId, periodId, t]);
+  }, [selectedClass.id, schoolId, periodId, date, t]);
 
   useEffect(() => { loadRoster(); }, [loadRoster]);
 
@@ -404,14 +419,15 @@ const MarkAttendance = React.forwardRef(({
           schoolId,
           classId: selectedClass.id,
           periodId: periodId || undefined,
-          date:    today,
+          date,
           records,
         });
 
         Alert.alert(
           t("attAdmin.savedTitle"),
           t("attAdmin.savedForStudents", { count: records.length }) +
-            (unmarked > 0 ? `\n${t("attTeacher.notMarked", { count: unmarked })}` : ""),
+            (unmarked > 0 ? `\n${t("attTeacher.notMarked", { count: unmarked })}` : "") +
+            (date !== todayKey() ? `\n${t("attDate.savedForDay", { date: formatDateKey(date, t) })}` : ""),
           [{ text: t("common.ok"), onPress: onSaved }]
         );
       } catch (err) {
@@ -433,9 +449,14 @@ const MarkAttendance = React.forwardRef(({
     } else {
       doSave();
     }
-  }, [attendance, roster.length, t, schoolId, selectedClass.id, periodId, today, onSaved]);
+  }, [attendance, roster.length, t, schoolId, selectedClass.id, periodId, date, onSaved]);
 
-  React.useImperativeHandle(ref, () => ({ save: handleSave, saving }));
+  const isDirty = useCallback(() => {
+    const a = Object.keys(attendance), b = Object.keys(loaded);
+    return a.length !== b.length || a.some((k) => attendance[k] !== loaded[k]);
+  }, [attendance, loaded]);
+
+  React.useImperativeHandle(ref, () => ({ save: handleSave, saving, isDirty }));
 
   const markAll = useCallback((status) => {
     const all = {};
@@ -459,6 +480,22 @@ const MarkAttendance = React.forwardRef(({
         row.student.admissionNo?.toLowerCase().includes(q)
     );
   }, [roster, search]);
+
+  // Only pupils with no mark yet, and only those shown — as on the web
+  // console, a search narrows what "the rest" means.
+  const markRemaining = useCallback((status) => {
+    setAttendance((prev) => {
+      const next = { ...prev };
+      for (const row of filtered) {
+        const id = String(row.student._id);
+        if (!next[id]) next[id] = status;
+      }
+      return next;
+    });
+  }, [filtered]);
+
+  const oldOfflineDay =
+    source === "local" && date < shiftDateKey(todayKey(), -LOCAL_WINDOW_DAYS);
 
   const markedCount  = Object.keys(attendance).length;
   const presentCount = Object.values(attendance).filter((s) => s === "present").length;
@@ -524,11 +561,38 @@ const MarkAttendance = React.forwardRef(({
           >
             <Ionicons name={opt.icon} size={12} color={SEMANTIC[opt.tone].text} />
             <Text style={[ms.markAllBtnText, { color: SEMANTIC[opt.tone].text }]}>
-              {opt.label}
+              {t(opt.labelKey)}
             </Text>
           </TouchableOpacity>
         ))}
       </View>
+
+      <View style={ms.markAllRow}>
+        <Text style={ms.markAllLabel}>{t("attDate.remainingColon")}</Text>
+        {REMAINING_OPTIONS.map((opt) => (
+          <TouchableOpacity
+            key={opt.status}
+            style={[
+              ms.markAllBtn,
+              { backgroundColor: SEMANTIC[opt.tone].bg, borderColor: SEMANTIC[opt.tone].icon },
+            ]}
+            onPress={() => markRemaining(opt.status)}
+            activeOpacity={0.7}
+          >
+            <Ionicons name={opt.icon} size={12} color={SEMANTIC[opt.tone].text} />
+            <Text style={[ms.markAllBtnText, { color: SEMANTIC[opt.tone].text }]}>
+              {t(opt.labelKey)}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      {oldOfflineDay && (
+        <View style={ms.notice}>
+          <Ionicons name="cloud-offline-outline" size={14} color={SEMANTIC.warning.text} />
+          <Text style={ms.noticeText}>{t("attDate.offlineOldDay")}</Text>
+        </View>
+      )}
 
       <View style={ms.searchBox}>
         <Ionicons name="search-outline" size={16} color="#9CA3AF" />
@@ -724,6 +788,18 @@ const ms = StyleSheet.create({
   },
   markAllBtnText: { fontSize: 11, fontWeight: "700" },
 
+  notice: {
+    flexDirection:     "row",
+    alignItems:        "flex-start",
+    gap:               8,
+    paddingHorizontal: 16,
+    paddingVertical:   8,
+    backgroundColor:   SEMANTIC.warning.bg,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+  noticeText: { flex: 1, fontSize: 12, color: SEMANTIC.warning.text },
+
   searchBox: {
     flexDirection:     "row",
     alignItems:        "center",
@@ -802,7 +878,12 @@ export default function MarkStudentAttendanceScreen() {
   const router   = useRouter();
   const user     = useAuthStore((s) => s.user);
   const schoolId = user?.schoolId;
-  const today    = useMemo(() => todayStr(), []);
+  const params   = useLocalSearchParams();
+
+  // The day the register is for. Opens on the day the overview was showing
+  // (?date=), else today; never a future day — a register cannot be marked
+  // before the day has happened, and the stepper stops at today.
+  const [date, setDate] = useState(() => clampToToday(params.date ? String(params.date) : null));
 
   const [selectedClass, setSelectedClass] = useState(null);
   const [selectedPeriod, setSelectedPeriod] = useState(null);
@@ -825,6 +906,21 @@ export default function MarkStudentAttendanceScreen() {
   const handleSaved = useCallback(() => {
     router.back();
   }, [router]);
+
+  // Switching day discards unsaved marks, so ask first — a mark for a pupil
+  // on Tuesday means nothing on Wednesday's register.
+  const handleDateChange = useCallback((next) => {
+    const day = clampToToday(next);
+    if (day === date) return;
+    if (markRef.current?.isDirty?.()) {
+      Alert.alert(t("attDate.discardTitle"), t("attDate.discardBody"), [
+        { text: t("attDate.keepEditing"), style: "cancel" },
+        { text: t("attDate.discard"), style: "destructive", onPress: () => setDate(day) },
+      ]);
+      return;
+    }
+    setDate(day);
+  }, [date, t]);
 
   const handleSavePress = useCallback(async () => {
     if (!markRef.current) return;
@@ -857,7 +953,7 @@ export default function MarkStudentAttendanceScreen() {
           </Text>
           <Text style={mainS.headerSub}>
             {selectedClass
-              ? formatDate(today, t)
+              ? formatDateKey(date, t)
               : t("attAdmin.selectClassToBegin")}
           </Text>
         </View>
@@ -878,6 +974,8 @@ export default function MarkStudentAttendanceScreen() {
           <View style={{ width: 60 }} />
         )}
       </View>
+
+      <RegisterDateStepper date={date} onChange={handleDateChange} disabled={saving} />
 
       {selectedClass && (
         <TouchableOpacity
@@ -905,12 +1003,12 @@ export default function MarkStudentAttendanceScreen() {
 
       {selectedClass ? (
         <MarkAttendance
-          key={`${selectedClass.id}-${selectedPeriod ?? "all"}`}
+          key={`${selectedClass.id}-${selectedPeriod ?? "all"}-${date}`}
           ref={markRef}
           schoolId={schoolId}
           selectedClass={selectedClass}
           periodId={selectedPeriod}
-          today={today}
+          date={date}
           onSaved={handleSaved}
         />
       ) : (

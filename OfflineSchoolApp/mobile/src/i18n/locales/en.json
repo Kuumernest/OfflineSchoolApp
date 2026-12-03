@@ -8028,5 +8028,26 @@
     "previous": "Previous",
     "next": "Next",
     "pageOf": "Page {{page}} of {{total}}"
+  },
+  "attDate": {
+    "prevDay": "Previous day",
+    "nextDay": "Next day",
+    "today": "Today",
+    "pastDay": "Past day — correcting an earlier register",
+    "goToday": "Today",
+    "remainingColon": "Unmarked:",
+    "restPresent": "Rest present",
+    "restAbsent": "Rest absent",
+    "offlineOldDay": "Offline: this phone keeps only the last 30 days of registers, so marks already taken for this day may not show here. Saving will overwrite them.",
+    "discardTitle": "Discard unsaved marks?",
+    "discardBody": "Your marks for this day have not been saved. Switching day will discard them.",
+    "discard": "Discard",
+    "keepEditing": "Keep editing",
+    "markedOfTotalOn": "{{marked}} of {{total}} marked that day",
+    "myClassesOn": {
+      "one": "My classes – {{count}} class",
+      "other": "My classes – {{count}} classes"
+    },
+    "savedForDay": "Register dated {{date}}."
   }
 }

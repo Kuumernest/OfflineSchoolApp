@@ -4,7 +4,6 @@ import React, {
   useState,
   useEffect,
   useCallback,
-  useMemo,
 } from "react";
 import {
   View,
@@ -18,12 +17,14 @@ import {
   RefreshControl,
   ScrollView,
 } from "react-native";
-import { useRouter } from "expo-router";
+import { useRouter, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuthStore } from "../../../src/store/auth.store";
 import { AttendanceService } from "../../../src/services/attendance.service";
 import { COLORS, ACCENT, SEMANTIC } from "../../../src/theme/colors";
 import { HeaderIcon, EmptyState } from "../../../src/components/Tinted";
+import RegisterDateStepper, { formatDateKey } from "../../../src/components/RegisterDateStepper";
+import { clampToToday, todayKey } from "../../../src/utils/localDate";
 
 const STATUS_OPTIONS = [
   { value: "present",  labelKey: "attStatus.present",  color: ACCENT.green.solid,  tone: "success", icon: "checkmark-circle" },
@@ -32,17 +33,21 @@ const STATUS_OPTIONS = [
   { value: "on_leave", labelKey: "attAdmin.onLeave",   color: ACCENT.indigo.solid, tone: "info",    icon: "calendar"         },
 ];
 
-const todayStr = () => new Date().toISOString().slice(0, 10);
-
 export default function MarkTeacherAttendanceScreen() {
   const { t } = useTranslation();
   const router   = useRouter();
   const user     = useAuthStore((s) => s.user);
   const schoolId = user?.schoolId;
-  const today    = useMemo(() => todayStr(), []);
+  const params   = useLocalSearchParams();
+
+  // The day this staff register is for: the overview's day (?date=) or
+  // today, never a future one. A past day loads its saved marks to correct.
+  const [date, setDate] = useState(() => clampToToday(params.date ? String(params.date) : null));
 
   const [roster,      setRoster]      = useState([]);
   const [attendance,  setAttendance]  = useState({});
+  // The marks as loaded, so a day change can ask before discarding edits.
+  const [loaded,      setLoaded]      = useState({});
   const [loading,     setLoading]     = useState(true);
   const [saving,      setSaving]      = useState(false);
   const [refreshing,  setRefreshing]  = useState(false);
@@ -59,7 +64,7 @@ export default function MarkTeacherAttendanceScreen() {
       else           setLoading(true);
 
       const data = await AttendanceService.getTeacherRegister({
-        schoolId, date: today, periodId: periodId || null,
+        schoolId, date, periodId: periodId || null,
       });
 
       setRoster(data.roster || []);
@@ -72,13 +77,14 @@ export default function MarkTeacherAttendanceScreen() {
         }
       }
       setAttendance(existing);
+      setLoaded(existing);
     } catch (err) {
       Alert.alert(t("attAdmin.errorTitle"), t("attAdmin.teacherRosterFailed"));
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [schoolId, today, periodId, t]);
+  }, [schoolId, date, periodId, t]);
 
   useEffect(() => { loadRoster(); }, [loadRoster]);
 
@@ -117,13 +123,14 @@ export default function MarkTeacherAttendanceScreen() {
       setSaving(true);
       await AttendanceService.markTeacherAttendanceBulk({
         schoolId,
-        date: today,
+        date,
         records,
       });
 
       Alert.alert(
         t("attAdmin.savedTitle"),
-        t("attAdmin.savedForTeachers", { count: records.length }),
+        t("attAdmin.savedForTeachers", { count: records.length }) +
+          (date !== todayKey() ? `\n${t("attDate.savedForDay", { date: formatDateKey(date, t) })}` : ""),
         [{ text: t("common.ok"), onPress: () => router.back() }]
       );
     } catch (err) {
@@ -131,18 +138,26 @@ export default function MarkTeacherAttendanceScreen() {
     } finally {
       setSaving(false);
     }
-  }, [attendance, t, schoolId, today, router]);
+  }, [attendance, t, schoolId, date, router]);
 
   const markedCount = Object.keys(attendance).length;
 
-  if (loading) {
-    return (
-      <View style={styles.centered}>
-        <ActivityIndicator size="large" color={ACCENT.green.solid} />
-        <Text style={styles.loadingText}>{t("attAdmin.loadingTeacherRoster")}</Text>
-      </View>
-    );
-  }
+  // Switching day discards unsaved marks, so ask first.
+  const handleDateChange = useCallback((next) => {
+    const day = clampToToday(next);
+    if (day === date) return;
+    const keys = Object.keys(attendance);
+    const dirty = keys.length !== Object.keys(loaded).length ||
+      keys.some((k) => attendance[k] !== loaded[k]);
+    if (dirty) {
+      Alert.alert(t("attDate.discardTitle"), t("attDate.discardBody"), [
+        { text: t("attDate.keepEditing"), style: "cancel" },
+        { text: t("attDate.discard"), style: "destructive", onPress: () => setDate(day) },
+      ]);
+      return;
+    }
+    setDate(day);
+  }, [date, attendance, loaded, t]);
 
   return (
     <View style={styles.container}>
@@ -176,6 +191,8 @@ export default function MarkTeacherAttendanceScreen() {
           )}
         </TouchableOpacity>
       </View>
+
+      <RegisterDateStepper date={date} onChange={handleDateChange} disabled={saving} />
 
       {periods.length > 0 && (
         <ScrollView
@@ -221,6 +238,14 @@ export default function MarkTeacherAttendanceScreen() {
         ))}
       </View>
 
+      {/* In place rather than over the whole screen, so the date stepper
+          stays put while another day's register loads. */}
+      {loading ? (
+        <View style={styles.centered}>
+          <ActivityIndicator size="large" color={ACCENT.green.solid} />
+          <Text style={styles.loadingText}>{t("attAdmin.loadingTeacherRoster")}</Text>
+        </View>
+      ) : (
       <FlatList
         data={roster}
         keyExtractor={(item) => String(item.teacher._id)}
@@ -309,6 +334,7 @@ export default function MarkTeacherAttendanceScreen() {
           />
         }
       />
+      )}
     </View>
   );
 }
