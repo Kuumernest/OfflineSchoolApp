@@ -8283,5 +8283,48 @@
     "newCodeBody": "This is the only time it will be shown. If it is lost, issue a new one.",
     "copy": "Copy",
     "copied": "Copied"
+  },
+  "msgAuditM": {
+    "entry": "Message audit",
+    "title": "Message audit",
+    "blurb": "Find conversations across the school. Reading one is recorded.",
+    "adminOnly": "Message auditing is limited to administrators.",
+    "loadFailed": "Could not search the conversations.",
+    "threadFailed": "Could not open this conversation.",
+    "searchPh": "Search by name — staff, student, or a student's parent",
+    "noneFound": "No conversations found.",
+    "directConversation": "Direct conversation",
+    "conversationOf": "%{kind} conversation",
+    "andMore": {
+      "one": "%{names} and %{count} more",
+      "other": "%{names} and %{count} more"
+    },
+    "people": {
+      "one": "%{count} person",
+      "other": "%{count} people"
+    },
+    "lastActivity": "last activity %{date}",
+    "read": "Read",
+    "openedAsAudit": {
+      "one": "%{count} participant · audit view",
+      "other": "%{count} participants · audit view"
+    },
+    "auditNotice": "This read is recorded. Deleted messages are shown in full here — that is the point of an audit — and are not visible to participants.",
+    "unknownSender": "Unknown",
+    "composed": "composed %{date}",
+    "deleted": "DELETED",
+    "noText": "(no text)",
+    "noMessages": "This conversation has no messages.",
+    "kind_direct": "Direct",
+    "kind_class": "Class",
+    "kind_subject": "Subject",
+    "kind_group": "Group",
+    "role_super_admin": "Administration",
+    "role_school_admin": "Administration",
+    "role_admin": "Administration",
+    "role_bursar": "Bursary",
+    "role_teacher": "Teacher",
+    "role_student": "Student",
+    "role_guardian": "Parent/Guardian"
   }
 }

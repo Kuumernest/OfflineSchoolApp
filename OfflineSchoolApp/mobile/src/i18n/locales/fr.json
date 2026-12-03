@@ -8283,5 +8283,48 @@
     "newCodeBody": "C'est la seule fois où il sera affiché. En cas de perte, générez-en un nouveau.",
     "copy": "Copier",
     "copied": "Copié"
+  },
+  "msgAuditM": {
+    "entry": "Audit des messages",
+    "title": "Audit des messages",
+    "blurb": "Recherchez les conversations de l'école. Chaque lecture est enregistrée.",
+    "adminOnly": "L'audit des messages est réservé aux administrateurs.",
+    "loadFailed": "Impossible de rechercher les conversations.",
+    "threadFailed": "Impossible d'ouvrir cette conversation.",
+    "searchPh": "Rechercher par nom — personnel, élève ou parent d'élève",
+    "noneFound": "Aucune conversation trouvée.",
+    "directConversation": "Conversation directe",
+    "conversationOf": "Conversation : %{kind}",
+    "andMore": {
+      "one": "%{names} et %{count} autre",
+      "other": "%{names} et %{count} autres"
+    },
+    "people": {
+      "one": "%{count} personne",
+      "other": "%{count} personnes"
+    },
+    "lastActivity": "dernière activité le %{date}",
+    "read": "Lire",
+    "openedAsAudit": {
+      "one": "%{count} participant · consultation d'audit",
+      "other": "%{count} participants · consultation d'audit"
+    },
+    "auditNotice": "Cette consultation est enregistrée. Les messages supprimés sont affichés ici en entier — c'est l'objet d'un audit — et ne sont pas visibles par les participants.",
+    "unknownSender": "Inconnu",
+    "composed": "rédigé le %{date}",
+    "deleted": "SUPPRIMÉ",
+    "noText": "(aucun texte)",
+    "noMessages": "Cette conversation n'a aucun message.",
+    "kind_direct": "Directe",
+    "kind_class": "Classe",
+    "kind_subject": "Matière",
+    "kind_group": "Groupe",
+    "role_super_admin": "Administration",
+    "role_school_admin": "Administration",
+    "role_admin": "Administration",
+    "role_bursar": "Économat",
+    "role_teacher": "Enseignant",
+    "role_student": "Élève",
+    "role_guardian": "Parent/Tuteur"
   }
 }
