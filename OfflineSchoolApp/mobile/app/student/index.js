@@ -29,7 +29,9 @@ import {
 import { isStudentProfileComplete } from "./profile/setup";
 import { toDisplayUri }             from "../../src/utils/logoUri";
 import { useTranslation }           from "../../src/i18n/useTranslation";
-import { StatTile, ActionTile }     from "../../src/components/Tiles";
+import { StatTile }                 from "../../src/components/Tiles";
+import NavMenu                      from "../../src/components/NavMenu";
+import { useSafeAreaInsets }        from "react-native-safe-area-context";
 import { COLORS, SEMANTIC, ACCENT, accentBadge, statusBadge, categoryAccent } from "../../src/theme/colors";
 import { HeaderIcon, IconSquare }   from "../../src/components/Tinted";
 
@@ -467,6 +469,7 @@ export default function StudentDashboard() {
   // Full user object — for display and callbacks only, NOT used in useEffect deps
   const user   = useAuthStore((st) => st.user);
   const safeLogout = useSafeLogout();
+  const insets = useSafeAreaInsets();
 
   const storeProfileCompleted = useAuthStore((s) => s.profileCompleted);
 
@@ -635,19 +638,11 @@ export default function StudentDashboard() {
   // Warns first when this account has changes not yet sent.
   const handleLogout = () => safeLogout();
 
-  // ── Quick actions ─────────────────────────────────────────────────────────
-  const QUICK_ACTIONS = useMemo(() => [
-    { id: "timetable",     title: t("studentHome.qaTimetable"),     icon: "time-outline",          route: "/student/timetable", kind: "timetable" },
-    { id: "quizzes",       title: t("studentHome.qaQuizzes"),       icon: "help-circle-outline",   route: "/student/quizzes", kind: "quizzes" },
-    { id: "homework",      title: t("studentHome.qaHomework"),      icon: "document-text-outline", route: "/student/homework", kind: "homework" },
-    { id: "subjects",      title: t("studentHome.qaSubjects"),      icon: "book-outline",          route: "/student/subjects", kind: "subjects" },
-    { id: "attendance",    title: t("studentHome.qaAttendance"),    icon: "calendar-outline",      route: "/student/attendance", kind: "attendance" },
-    { id: "announcements", title: t("studentHome.qaAnnouncements"), icon: "megaphone-outline",     route: "/student/announcements", kind: "announcements" },
-    { id: "messages",      title: t("studentHome.qaMessages"),      icon: "chatbubbles-outline",   route: "/messages", kind: "messages" },
-    { id: "results",       title: t("studentHome.qaResults"),       icon: "trophy-outline",        route: "/student/results", kind: "results" },
-    { id: "fees",          title: t("studentHome.qaFees"),          icon: "wallet-outline",        route: "/student/fees", kind: "fees" },
-    { id: "settings",      title: t("studentHome.qaSettings"),      icon: "settings-outline",      route: "/student/settings", kind: "settings" },
-  ], [t]);
+  // ── The menu's counts ─────────────────────────────────────────────────────
+  const navBadges = useMemo(() => ({
+    homework:      homeworkStats.pending,
+    announcements: unreadAnnouncements,
+  }), [homeworkStats.pending, unreadAnnouncements]);
 
   // ── Loading screen ────────────────────────────────────────────────────────
   if (loading) {
@@ -793,68 +788,6 @@ export default function StudentDashboard() {
           />
         </View>
 
-        {/* Explore: the pupil's own way into the exploration loop */}
-        <View style={s.section}>
-          <TouchableOpacity
-            style={s.urgentBanner}
-            onPress={() => router.push("/student/explore")}
-            activeOpacity={0.8}
-          >
-            <View style={[s.bannerIcon, { backgroundColor: ACCENT.sky.solid }]}>
-              <Ionicons name="compass-outline" size={18} color={COLORS.onPrimary} />
-            </View>
-            <Text style={s.urgentBannerText}>{t("explore.subtitle")}</Text>
-            <Text style={s.urgentBannerLink}>{t("explore.title")}</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Development: how the pupil's strengths have read over time */}
-        <View style={s.section}>
-          <TouchableOpacity
-            style={s.urgentBanner}
-            onPress={() => router.push("/student/development")}
-            activeOpacity={0.8}
-          >
-            <View style={[s.bannerIcon, { backgroundColor: ACCENT.green.solid }]}>
-              <Ionicons name="trending-up-outline" size={18} color={COLORS.onPrimary} />
-            </View>
-            <Text style={s.urgentBannerText}>{t("development.studentSubtitle")}</Text>
-            <Text style={s.urgentBannerLink}>{t("development.studentTitle")}</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Development plans: what the pupil is working on, with a teacher */}
-        <View style={s.section}>
-          <TouchableOpacity
-            style={s.urgentBanner}
-            onPress={() => router.push("/student/plans")}
-            activeOpacity={0.8}
-          >
-            <View style={[s.bannerIcon, { backgroundColor: ACCENT.indigo.solid }]}>
-              <Ionicons name="clipboard-outline" size={18} color={COLORS.onPrimary} />
-            </View>
-            <Text style={s.urgentBannerText}>{t("devPlan.activePlans")}</Text>
-            <Text style={s.urgentBannerLink}>{t("devPlan.studentTitle")}</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* My intelligence: the readings lined up, and a way to ask about them */}
-        <View style={s.section}>
-          <TouchableOpacity
-            style={s.urgentBanner}
-            onPress={() => router.push("/student/intelligence")}
-            activeOpacity={0.8}
-            accessibilityRole="button"
-            accessibilityLabel={t("intel.title")}
-          >
-            <View style={[s.bannerIcon, { backgroundColor: ACCENT.violet.solid }]}>
-              <Ionicons name="sparkles-outline" size={18} color={COLORS.onPrimary} />
-            </View>
-            <Text style={s.urgentBannerText}>{t("intel.homeSubtitle")}</Text>
-            <Text style={s.urgentBannerLink}>{t("intel.title")}</Text>
-          </TouchableOpacity>
-        </View>
-
         {/* Urgent homework banner */}
         {homeworkStats.urgent > 0 && (
           <View style={s.section}>
@@ -950,29 +883,11 @@ export default function StudentDashboard() {
           )}
         </View>
 
-        {/* Quick access */}
-        <View style={s.section}>
-          <Text style={s.sectionTitle}>{t("studentHome.sectionQuickAccess")}</Text>
-          <View style={s.actionsGrid}>
-            {QUICK_ACTIONS.map((a) => {
-              const hwBadge  = a.id === "homework"      && homeworkStats.pending > 0;
-              const annBadge = a.id === "announcements" && unreadAnnouncements   > 0;
-              const badgeNum = hwBadge ? homeworkStats.pending
-                             : annBadge ? unreadAnnouncements : 0;
-              return (
-                <ActionTile
-                  key={a.id}
-                  kind={a.kind}
-                  icon={a.icon}
-                  label={a.title}
-                  badge={badgeNum}
-                  style={s.actionBtn}
-                  onPress={() => router.push(a.route)}
-                />
-              );
-            })}
-          </View>
-        </View>
+        {/* Every feature, under the web sidebar's group names (NavMenu,
+            src/config/navigation.js STUDENT_NAV): My intelligence, Explore,
+            development and plans under Overview; lessons, work and results
+            under Academics; fees; announcements and messages; settings. */}
+        <NavMenu surface="student" onNavigate={(route) => router.push(route)} badges={navBadges} />
 
         {/* Homework */}
         <View style={s.section}>
@@ -1291,7 +1206,7 @@ export default function StudentDashboard() {
           <Text style={s.logoutText}>{t("studentHome.logout")}</Text>
         </TouchableOpacity>
 
-        <View style={{ height: 32 }} />
+        <View style={{ height: 32 + insets.bottom }} />
       </ScrollView>
     </View>
   );
@@ -1389,10 +1304,6 @@ const s = StyleSheet.create({
     backgroundColor: SEMANTIC.error.box, borderRadius: 12, padding: 12,
     borderWidth: 1, borderColor: SEMANTIC.error.box,
   },
-  bannerIcon: {
-    width: 32, height: 32, borderRadius: 8,
-    alignItems: "center", justifyContent: "center",
-  },
   urgentBannerText: { flex: 1, fontSize: 13, color: COLORS.danger, fontWeight: "600" },
   urgentBannerLink: { fontSize: 13, color: COLORS.danger, fontWeight: "700" },
 
@@ -1433,9 +1344,7 @@ const s = StyleSheet.create({
   },
   ttBadgeText: { fontSize: 10, fontWeight: "700", color: accentBadge("teal").text },
 
-  actionsGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 10 },
   // Four to a row is narrow: a tighter inside so "Announcements" still fits.
-  actionBtn: { width: "23%", paddingHorizontal: 6, minHeight: 84 },
 
   hwCard: {
     flexDirection: "row", alignItems: "center",
