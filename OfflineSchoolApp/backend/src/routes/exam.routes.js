@@ -29,6 +29,7 @@ const { countExamsByStatus } = require("../services/examStatusCounts.service");
 const { withAssignedTeachers } = require("../services/classSubjectTeacher.service");
 const { currentYearOf } = require("../services/fees.service");
 const { calendarAcademicYear } = require("../../../shared/academicYear");
+const { examResultsCsv, examResultsCsvFileName } = require("../../../shared/examResultsCsv");
 
 /** The school's current year: its setting, else the calendar's. */
 const schoolYearOf = async (schoolId) => (await currentYearOf(schoolId)) || calendarAcademicYear();
@@ -447,13 +448,36 @@ router.get("/reports", staffOnly, asyncHandler(async (req, res) => {
 router.get("/reports/results", staffOnly, asyncHandler(async (req, res) => {
   const schoolId = resolveSchoolId(req, req.query.schoolId);
   if (!schoolId) return res.status(400).json({ success: false, message: "schoolId is required" });
-  const { examId, classId, page = 1, limit = 50 } = req.query;
+  const { examId, classId, page = 1, limit = 50, format } = req.query;
+  if (format !== undefined && format !== "csv" && format !== "json") {
+    return res.status(400).json({ success: false, message: "format must be csv or json" });
+  }
 
   // Published unless the caller is an administrator — the rule every other
   // read of a ResultSummary applies (docs/35 §5); this list had been left out.
   const query = { schoolId, deletedAt: null, ...feedScopes.publishedUnlessAdmin(req) };
   if (examId)  query.examId  = examId;
   if (classId) query.classId = classId;
+
+  // ?format=csv — the whole list as a file, not a page of JSON. The web's
+  // "Export CSV" saved the 50-row JSON page under a .csv name. Same guard
+  // (staffOnly = exams.view), same school, same published rule and filters as
+  // the JSON above; every row, no page or limit. The file is built by
+  // shared/examResultsCsv.js, which the desktop's offline answer to this route
+  // uses too (desktop/src/main/api/handlers/exams.js).
+  if (format === "csv") {
+    const all = await ResultSummary.find(query).sort({ classPosition: 1 }).lean();
+    await backfillResultNames(all, schoolId);
+    const examIds = [...new Set(all.map((r) => String(r.examId)))];
+    const exams   = examIds.length
+      ? await Exam.find({ _id: { $in: examIds }, schoolId }).select("_id name").lean()
+      : [];
+    const names = new Map(exams.map((e) => [String(e._id), e.name]));
+    res.set("Content-Type", "text/csv; charset=utf-8");
+    res.set("Content-Disposition", `attachment; filename="${examResultsCsvFileName()}"`);
+    res.set("Cache-Control", "no-store");
+    return res.send(examResultsCsv(all, names));
+  }
 
   const skip    = (Number(page) - 1) * Number(limit); if (!(skip >= 0) || !(Number(limit) >= 1)) return res.status(400).json({ success: false, message: "page and limit must be positive integers" });
   const total   = await ResultSummary.countDocuments(query);

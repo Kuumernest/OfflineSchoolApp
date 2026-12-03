@@ -21,6 +21,8 @@ import DateField from "../../../src/components/DateField";
 import { hasPermission } from "../../../src/utils/authHelpers";
 import { ClassService } from "../../../src/services/class.service";
 import { SubjectService } from "../../../src/services/subject.service";
+import ExportService from "../../../src/services/export.service";
+import { useNeedsInternet } from "../../../src/hooks/useNeedsInternet";
 import {
   SORT_KEYS, DEFAULT_SORT, TERM_VALUES, EMPTY_FILTERS,
   filterExams, countPanelFilters,
@@ -671,6 +673,28 @@ export default function ExamsDashboardScreen() {
     router.push("/admin/reports");
   }, [router]);
 
+  /**
+   * Web's "Export results (CSV)" (web/src/pages/exams/index.tsx): every
+   * result the server lets this account read, as the server's CSV
+   * (GET /exams/reports/results?format=csv), handed to the share sheet as
+   * app/admin/exports does. Online only — an export is a snapshot.
+   */
+  const { isOnline, requireOnline, failureText } = useNeedsInternet();
+  const [exportingCsv, setExportingCsv] = useState(false);
+  const handleExportResultsCsv = useCallback(async () => {
+    if (exportingCsv) return;
+    if (!(await requireOnline())) return;
+    setExportingCsv(true);
+    try {
+      const { fileName, shared } = await ExportService.shareExamResultsCsv({ schoolId });
+      if (!shared) Alert.alert(t("fixes4.exportResultsTitle"), fileName);
+    } catch (err) {
+      Alert.alert(t("fixes4.exportResultsFailed"), failureText(err, "fixes4.exportResultsFailed"));
+    } finally {
+      setExportingCsv(false);
+    }
+  }, [exportingCsv, requireOnline, failureText, schoolId, t]);
+
   if (loading) {
     return (
       <View style={styles.centered}>
@@ -873,6 +897,17 @@ export default function ExamsDashboardScreen() {
               onPress: handleArchiveCompleted,
               badge:   null,
             }] : []),
+            {
+              id:      "exportResultsCsv",
+              label:   t("fixes4.exportResultsTitle"),
+              sub:     exportingCsv
+                ? t("fixes4.exportResultsBusy")
+                : (isOnline ? t("fixes4.exportResultsSub") : t("common.needsInternet")),
+              icon:    "download-outline",
+              accent:  "green",
+              onPress: handleExportResultsCsv,
+              badge:   null,
+            },
             {
               id:      "submissions",
               label:   t("examsDash.qaSubmissions"),

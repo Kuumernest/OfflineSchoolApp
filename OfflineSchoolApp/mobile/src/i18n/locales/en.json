@@ -9404,5 +9404,11 @@
     },
     "menuLabel": "Menu",
     "teacherAssignments": "All of this teacher's assignments"
+  },
+  "fixes4": {
+    "exportResultsTitle": "Export results (CSV)",
+    "exportResultsSub": "Every student's result, as a spreadsheet file to share",
+    "exportResultsBusy": "Preparing the file…",
+    "exportResultsFailed": "Could not export the results"
   }
 }

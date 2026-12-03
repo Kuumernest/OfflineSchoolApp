@@ -314,14 +314,20 @@ const QuickActionsMenu = ({
       id: "export", icon: <Download className="w-4 h-4" aria-hidden />, label: t("exams.qaExportCsv"),
       onClick: async () => {
         try {
+          // format=csv: the server's file of EVERY result (exam.routes.js
+          // /reports/results), not the 50-row JSON page this used to save
+          // under a .csv name. The desktop answers it offline with the same
+          // file (desktop/src/main/api/handlers/exams.js).
           const res = await api.get("/exams/reports/results", {
-            params:       { schoolId },
+            params:       { schoolId, format: "csv" },
             responseType: "blob",
           });
-          const url = URL.createObjectURL(new Blob([res.data]));
+          const url = URL.createObjectURL(
+            res.data instanceof Blob ? res.data : new Blob([res.data], { type: "text/csv;charset=utf-8" })
+          );
           const a   = document.createElement("a");
           a.href    = url;
-          a.download = `results-${new Date().toISOString().split("T")[0]}.csv`;
+          a.download = `exam-results-${new Date().toISOString().split("T")[0]}.csv`;
           a.click();
           URL.revokeObjectURL(url);
         } catch {

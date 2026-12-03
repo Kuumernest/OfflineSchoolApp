@@ -100,10 +100,45 @@ export const shareExport = async ({ schoolId, kind, lang = "en", params = {} }) 
   return { ...result, shared: true };
 };
 
+/**
+ * Every exam result as the server's CSV (GET /exams/reports/results?format=csv,
+ * backend exam.routes.js), downloaded to the cache and handed to the share
+ * sheet. Online only, as the workbooks above. The server applies exams.view
+ * and the published-unless-admin rule; a refusal is a non-2xx status, which
+ * downloadFileAsync rejects, so nothing half-written is shared.
+ */
+export const shareExamResultsCsv = async ({ schoolId }) => {
+  const token    = await SecureStore.getItemAsync(TOKEN_KEY);
+  const url      = `${API_URL}/exams/reports/results${qs({ schoolId, format: "csv" })}`;
+  const fileName = `exam-results-${new Date().toISOString().slice(0, 10)}.csv`;
+
+  const dest = new File(Paths.cache, fileName);
+  if (dest.exists) {
+    try { dest.delete(); } catch { /* a stale handle is not worth failing over */ }
+  }
+  const downloaded = await File.downloadFileAsync(url, dest, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    idempotent: true,
+  });
+  const file = new File(downloaded?.uri || dest.uri);
+  if (!file.exists || file.size === 0) {
+    try { file.delete(); } catch { /* ignore */ }
+    throw appError("svcErr.exportEmpty", "The export came back empty");
+  }
+
+  if (!(await Sharing.isAvailableAsync())) return { uri: file.uri, fileName, shared: false };
+  await Sharing.shareAsync(file.uri, {
+    mimeType: "text/csv",
+    dialogTitle: fileName,
+    UTI: "public.comma-separated-values-text",
+  });
+  return { uri: file.uri, fileName, shared: true };
+};
+
 /** Which exports this user may run — the menu is built from the server's list. */
 export const listExports = async () => {
   const { data } = await api.get("/exports");
   return data?.data ?? [];
 };
 
-export default { fetchExport, shareExport, listExports };
+export default { fetchExport, shareExport, shareExamResultsCsv, listExports };

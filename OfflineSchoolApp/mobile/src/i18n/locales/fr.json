@@ -9404,5 +9404,11 @@
     },
     "menuLabel": "Menu",
     "teacherAssignments": "Toutes les affectations de cet enseignant"
+  },
+  "fixes4": {
+    "exportResultsTitle": "Exporter les résultats (CSV)",
+    "exportResultsSub": "Les résultats de chaque élève, en fichier tableur à partager",
+    "exportResultsBusy": "Préparation du fichier…",
+    "exportResultsFailed": "Impossible d’exporter les résultats"
   }
 }
