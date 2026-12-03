@@ -1411,7 +1411,9 @@ function SubjectListView({ examId, schoolId, teacherId, onSelect }) {
                       count: sub.totalScoresEntered ?? 0,
                     })}
                   </Text>
-                  {isRejected && sub.rejectionReason && (
+                  {/* rejectReason, as the API and ExamSubject name it; this
+                      read rejectionReason, so the reason never showed. */}
+                  {isRejected && sub.rejectReason && (
                     <View style={sv.rejectionBox}>
                       <Ionicons
                         name="alert-circle"
@@ -1419,7 +1421,7 @@ function SubjectListView({ examId, schoolId, teacherId, onSelect }) {
                         color={SEMANTIC.error.icon}
                       />
                       <Text style={sv.rejectionText} numberOfLines={2}>
-                        {sub.rejectionReason}
+                        {sub.rejectReason}
                       </Text>
                     </View>
                   )}
