@@ -293,5 +293,7 @@ Pass `MONGODB_URI` with `read -rs MONGODB_URI && export MONGODB_URI` so the conn
 
 Branch `fix/mobile-parity-launch`: 13 mobile bugs, the sync progress bar
 removed, mobile fee reversal and reminders, term/annual results, past-day
-attendance, and class reactivation on web. What was fixed, what is deferred
-until after launch, and the phone tests: docs/22-release-readiness.md §13.
+attendance, and class reactivation on web; then the rest of the comparison
+(fees, finance, exams, admin, settings, students, teachers, announcements,
+gate, timetable on mobile; receipts and attendance reports on web). What was
+fixed, what is not done, and the phone tests: docs/22-release-readiness.md §13.

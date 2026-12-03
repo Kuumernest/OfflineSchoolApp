@@ -337,41 +337,56 @@ on a device):
 | `29e3cd9`, `7a72cb1` | Mobile: attendance for past days (admin and teacher registers); registers dated by the phone's local day; offline queue keyed by day and period |
 | `8686444` | Web: reactivate/deactivate a class (via `PUT /admin/classes/:id`; the old `toggle-active` route never existed) |
 
-**Deferred until after launch** (KNOWN LIMITATION — web only for now):
+**Second pass — the rest of the comparison** (IMPLEMENTED; full mobile
+`npm run check` exit 0, 63 suites, 0 lint errors; web `tsc -b`, eslint, 12
+checks and `vite build` pass; NOT TESTED on a device or in a browser). One
+commit per feature, `a527ee2`…`01eee71`:
 
-- *Fees:* late penalties; payment plans; note field, "waiver" and "other"
-  methods and waived totals on the student fee screen; class/year filters and
-  overdue figures on the fees list; late-penalty settings and French item
-  labels on fee structures.
-- *Finance:* payroll actions (generate, review, confirm, reverse — mobile is
-  read-only); salary structures; bursar finance dashboard; "My pay" for admins
-  and bursars; expense categories, "other" method and reference field; custom
-  date ranges on finance reports and exports.
-- *Exams and results:* draft save for marks; exam search, filters, CSV export;
-  server-side rankings with class/grade scope and search; ready-made report
-  layouts; teacher auto-fill on exam create; report-card roster limited to the
-  exam's classes and preview without issuing; timetable workload, free periods
-  and print.
-- *Admin:* approvals queue; students-to-watch list; portal access codes;
-  message audit; Messages for admins and bursars; promotion actions and
-  progression rules (mobile is read-only).
-- *Settings:* academic structure, calculation rules, report layout,
-  permissions, approval thresholds; editable grade bands; office accounts
-  (bursar role, password reset, delete).
-- *People:* student photo, overview and document verifications on student
-  detail; the six student fields mobile does not edit, change history and
-  phone validation; inactive/removed teachers and restore; teacher password
-  reset; editable staff number; class-subjects with no teacher.
-- *Announcements and messages:* edit, expiry date, mark all read, "parents"
-  audience; delete own message; conversation search.
-- *Gate:* grant/revoke authorization, in/out direction, server history, gate
-  for teachers on mobile.
-- *Insights:* class intelligence for admins and intervention follow-up;
-  intelligence review; student strengths.
-- *Other:* admin dashboard widgets and notifications panel; exports and
-  documents for teachers on mobile.
+| Area | Now on mobile (or web, where marked) |
+|---|---|
+| Fees | late fees (preview, add; `fees.penalize`); instalment plans (create, change, cancel with a reason; `fees.plan`); payment note, waiver/other methods, waived and voided charges; fees list with year, class, outstanding, overdue (per child, families counted), grouped by class; late-fee settings on new structures |
+| Finance | payroll generate, lines, exclude/include, discard, staff review, queries, confirm, adjustment, reverse (`payroll.process`); salaries screen (`payroll.setSalary`); bursar finance panel on the dashboard; My pay for school admins and bursars |
+| Exams | draft save on admin and teacher mark sheets (offline too); exam search, sort and filters; archive all completed |
+| Admin | approvals; students to watch; portal access codes (one code per family, flagged only with zero live children); message audit; Messages tile for every office role; promotion generate/decide/commit/reverse/discard and class progression |
+| Settings | academic structure, calculation rules, report card sections, permissions matrix, approval thresholds and payroll review period; editable grade bands; office accounts (bursar, password reset, remove, restore) |
+| Students, teachers | student photo, overview card, document verifications; all 18 edit fields offline with web's validation and change history; phone rules on add; teachers active/inactive/all, restore, password reset |
+| Announcements | edit (admin any, teacher own), expiry and live/scheduled/expired badge, mark all read, parents audience |
+| Gate | grant/revoke passes, in/out/auto direction, server history, gate for teachers with `gate.scan` |
+| Timetable | teacher load, unfilled periods, print |
+| Web | provisional receipts (preview, print, share/download); attendance reports by pupil and by teacher |
 
-**Phone tests for this branch** (add to §10):
+**Not done** (KNOWN LIMITATION or PRODUCT DECISION):
+
+- *Web pages for teacher homework, quizzes and notes* — PRODUCT DECISION
+  (owner, 2026-12-03): the console stays office-only (`StaffOnly.tsx`, commit
+  `933aff0`); these remain phone features for teachers.
+- *Exam results CSV export* — `GET /exams/reports/results` returns paginated
+  JSON (50 rows), not CSV. Web's own "Export CSV" saves that JSON under a
+  `.csv` name, so web's export is broken too. Needs a server CSV endpoint.
+- *Opening a removed teacher's details on mobile* — the detail screen reads
+  the local roster, which keeps no removed teachers; the list offers Restore.
+- *Timetable drag-to-move* — not part of this request.
+- *Changing which children an existing portal code covers* — web does not
+  offer it either.
+
+**Found along the way, not fixed** (outside this branch's scope):
+
+- The server drops quiz `available_from` / `available_until` (no such fields
+  on the quiz model), which mobile sends.
+- `PUT /quizzes/:id` checks the school but not the quiz's author.
+- Mobile notes upload lets a teacher pick several classes but uploads to the
+  first only (`content.service.js`).
+
+**Where mobile deliberately differs from web:** the fees list keeps settled
+pupils (it is the phone's way in to take a payment); new fee structures take a
+French label (the server stores it; web's form has no field); settings tabs
+and payroll actions are hidden without the capability, where web lets the
+server refuse; approve, withdraw and code revoke ask for confirmation; student
+phones are stored as +237… on save (the server normalises the same way); the
+photo hint states the server's 5 MB limit; timetable teacher load counts the
+phone's copy, including unsent lessons.
+
+**Phone tests for this branch** (add to §10). First pass:
 
 1. Teacher: send a class notice and a subject notice, online and offline;
    a pupil and a parent of that class see it, a pupil of another class does not.
@@ -397,3 +412,42 @@ on a device):
     two periods; both reach the server; near midnight the date is today's.
 12. Web: deactivate a class on the phone, reactivate it on web.
 13. Bottom status strip: no bar during a sync; offline/uploading states show.
+
+Second pass:
+
+14. Late fees: preview, add, reopen (nobody listed); without `fees.penalize`
+    the row is gone.
+15. Plan: agree a three-part plan with a reason; change it; cancel it.
+16. Offline payment with method Waiver and a note; it syncs with both.
+17. Fees list: year and class filters, overdue line matches web; a guardian
+    with three children gives three rows, one family.
+18. Payroll: generate, edit and exclude a line, send for review, answer a
+    teacher's query, confirm by bank, reverse with a reason; offline the
+    actions are disabled.
+19. Salaries: set and correct a salary; a bursar sees it read-only.
+20. Bursar dashboard figures match web; the approvals block opens Approvals.
+21. My pay as school admin and as bursar.
+22. Marks: save a draft with blanks (stays unsubmitted), offline too; then
+    submit.
+23. Exam list: search, filters and sort, online and offline; archive all
+    completed.
+24. Approvals: bursar raises, admin rejects (reason required) and approves.
+25. Portal codes: one code for three siblings; revoke; archive all of a code's
+    children and it shows "linked to no student".
+26. Message audit opens a thread; a bursar opens Messages and writes.
+27. Promotion: generate, change a decision, commit (blocked while undecided),
+    reverse with a reason; progression destinations and bars.
+28. Settings: academic structure weights must total 100; permissions matrix
+    save; grade band French remark on a French card; create a bursar account,
+    reset a password, remove and restore.
+29. Student: photo upload and removal; overview matches web; revoke and
+    restore a verification; edit national ID offline and see it in history.
+30. Teachers: inactive filter, restore (password shown), reset password.
+31. Announcements: edit offline, set and clear expiry, mark all read, post to
+    Parents and see it in the portal.
+32. Gate: issue and revoke a pass, force Out, server history; a teacher with
+    `gate.scan` scans from the teacher dashboard.
+33. Timetable: teacher load matches web; tap a gap to add a lesson; print.
+34. Web: desktop offline payment → provisional receipt preview, print,
+    download; after sync the official receipt. Attendance reports by pupil
+    and by teacher over each range.
