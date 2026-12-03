@@ -351,7 +351,62 @@ export const pullStudentAccount = async ({ schoolId, studentId, academicYear }) 
   return {
     charges:  (account.charges  ?? []).length,
     payments: (account.payments ?? []).length,
+    /*
+     * What only the server can say, handed back rather than mirrored: the
+     * active individual fee agreement and where the family stands against it
+     * (fees.routes.js:329-359). The standing is cumulative arithmetic in
+     * shared/arrears.js; doing it again here could disagree with the gate and
+     * the arrears list. `serverTotals` are the server's own figures, which the
+     * plan form must add up to (agreements.service.js basisFor) — unlike the
+     * mirror's totals, they do not include payments still queued here.
+     */
+    plan:         account.plan ?? null,
+    planStatus:   account.planStatus ?? null,
+    planApplies:  account.planApplies ?? true,
+    serverTotals: account.totals ?? null,
   };
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// INDIVIDUAL FEE AGREEMENTS (instalment plans) — online only
+// ─────────────────────────────────────────────────────────────────────────────
+//
+// The same three calls as web (web/src/services/fee.service.ts:162-199), all
+// gated by fees.plan on the server (fees.routes.js:92). Online only: the
+// server decides whether the instalments add up (agreements.service.js
+// basisFor) against its own ledger, and a refused write queued here would stop
+// the outbox behind it.
+
+/**
+ * Propose an agreement. POST /fees/plans (fees.routes.js:641). Created pending
+ * approval. `_id` is chosen by the caller so a retry after a lost reply is a
+ * replay (fees.routes.js:657), not a second agreement.
+ */
+export const createPlan = async ({
+  planId, schoolId, studentId, academicYear, term = null, reason, instalments,
+  effectiveFrom = null, expiresAt = null, notes = null,
+}) => {
+  const { data } = await api.post("/fees/plans", {
+    _id: planId, schoolId, studentId, academicYear, term,
+    reason, instalments, effectiveFrom, expiresAt, notes,
+  });
+  return data?.data ?? null;
+};
+
+/** Propose a change. PATCH /fees/plans/:id (fees.routes.js:672). */
+export const updatePlan = async (planId, {
+  schoolId, reason, instalments, effectiveFrom = null, expiresAt = null, notes = null,
+}) => {
+  const { data } = await api.patch(`/fees/plans/${planId}`, {
+    schoolId, reason, instalments, effectiveFrom, expiresAt, notes,
+  });
+  return data?.data ?? null;
+};
+
+/** Cancel, with the reason the server requires (fees.routes.js:696-703). */
+export const cancelPlan = async (planId, { schoolId, reason }) => {
+  const { data } = await api.post(`/fees/plans/${planId}/cancel`, { schoolId, reason });
+  return data?.data ?? null;
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -513,4 +568,7 @@ export default {
   sendReminders,
   fetchPenaltyCandidates,
   applyPenalties,
+  createPlan,
+  updatePlan,
+  cancelPlan,
 };

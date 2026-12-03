@@ -32,6 +32,7 @@ import { generateUUID } from "../../../src/utils/idHelpers";
 import { requireOnline, needsInternetFailureText } from "../../../src/hooks/useNeedsInternet";
 import { COLORS, ACCENT, SEMANTIC } from "../../../src/theme/colors";
 import { HeaderIcon, IconSquare } from "../../../src/components/Tinted";
+import PaymentPlanPanel from "../../../src/components/fees/PaymentPlanPanel";
 
 const C = {
   primary:   ACCENT.teal.solid,
@@ -73,6 +74,10 @@ export default function StudentFeeScreen() {
   const [loading, setLoading] = useState(true);
   const [saving,  setSaving]  = useState(false);
   const [printing, setPrinting] = useState(null);
+  // The agreement and the server's own totals, from the account pull. Null
+  // when the pull failed (offline): the plan panel needs the server, so it is
+  // not shown from a guess.
+  const [server, setServer] = useState(null);
 
   const [amount,    setAmount]    = useState("");
   const [method,    setMethod]    = useState("cash");
@@ -111,13 +116,16 @@ export default function StudentFeeScreen() {
        * The pull is allowed to fail. Offline, the mirror is all there is, and
        * showing yesterday's copy beats showing nothing.
        */
+      let pulled = null;
       if (schoolId) {
-        await FeeService.pullStudentAccount({
+        pulled = await FeeService.pullStudentAccount({
           schoolId, studentId: String(studentId), academicYear,
         }).catch((err) => {
           console.warn("[fees] account not refreshed:", err.message);
+          return null;
         });
       }
+      setServer(pulled?.serverTotals ? pulled : null);
 
       const [s, acct] = await Promise.all([
         getStudentById(String(studentId)).catch(() => null),
@@ -304,6 +312,24 @@ export default function StudentFeeScreen() {
             </Text>
           </View>
         </View>
+
+        {/* The agreement, directly under the balance it reschedules — as web
+            (student.tsx:212-222). Fed the SERVER's totals: billed is charged
+            minus waived, which is what the schedule must add up to. */}
+        {server && (
+          <PaymentPlanPanel
+            schoolId={schoolId}
+            studentId={String(studentId)}
+            academicYear={academicYear}
+            balance={server.serverTotals.balance ?? 0}
+            billed={(server.serverTotals.charged ?? 0) - (server.serverTotals.waived ?? 0)}
+            paid={server.serverTotals.paid ?? 0}
+            plan={server.plan}
+            status={server.planStatus}
+            applies={server.planApplies}
+            onChanged={load}
+          />
+        )}
 
         {account?.pending > 0 && (
           <View style={styles.pendingBanner}>
