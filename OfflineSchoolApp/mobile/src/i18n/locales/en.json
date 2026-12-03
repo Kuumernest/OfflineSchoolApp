@@ -8425,6 +8425,7 @@
     "planCancelBlurb": "From now on this family is measured against the original due date on their fee structure, which means reminders and late fees apply as normal. The plan stays on the record.",
     "planCancelPh": "Stopped paying, no contact since November",
     "planCancelled": "Plan cancelled",
-    "planCancelFailed": "The plan could not be cancelled"
+    "planCancelFailed": "The plan could not be cancelled",
+    "waivedOff": "Waived %{amount}"
   }
 }

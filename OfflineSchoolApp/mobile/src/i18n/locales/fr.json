@@ -8425,6 +8425,7 @@
     "planCancelBlurb": "À partir de maintenant, cette famille est évaluée selon l'échéance d'origine de sa grille tarifaire : rappels et pénalités s'appliquent normalement. L'échéancier reste au dossier.",
     "planCancelPh": "Paiements interrompus, sans nouvelles depuis novembre",
     "planCancelled": "Échéancier annulé",
-    "planCancelFailed": "L'échéancier n'a pas pu être annulé"
+    "planCancelFailed": "L'échéancier n'a pas pu être annulé",
+    "waivedOff": "Remise de %{amount}"
   }
 }

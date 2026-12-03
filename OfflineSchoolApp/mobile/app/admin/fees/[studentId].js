@@ -52,7 +52,10 @@ const C = {
   canvas:    COLORS.page,
 };
 
-const METHODS = ["cash", "mobile_money", "bank", "cheque"];
+// Web's list (web/src/pages/fees/student.tsx:45), which is the server's enum
+// (backend/src/db/models/FeePayment.js:52-54). "waiver" and "other" were
+// missing here; the outbox and backfill already carry `method` as chosen.
+const METHODS = ["cash", "mobile_money", "bank", "cheque", "waiver", "other"];
 
 /** Who held fees.manage before the permission list existed (FINANCE_ROLES). */
 const FINANCE_ROLES = ["super_admin", "school_admin", "bursar"];
@@ -82,6 +85,10 @@ export default function StudentFeeScreen() {
   const [amount,    setAmount]    = useState("");
   const [method,    setMethod]    = useState("cash");
   const [reference, setReference] = useState("");
+  // Free text kept on the payment (FeePayment.note, fees.routes.js:381), as
+  // web's Notes field (student.tsx:431). Written to the local row and sent in
+  // the queued POST and the backfill payload, so it survives being offline.
+  const [note,      setNote]      = useState("");
 
   // Reversing a payment: the row being reversed, the reason typed, and the id
   // the reversal will carry - fixed while the dialog is open, so pressing
@@ -243,9 +250,12 @@ export default function StudentFeeScreen() {
         amount:       value,
         method,
         reference:    reference.trim() || null,
+        note:         note.trim() || null,
       });
       setAmount("");
       setReference("");
+      setNote("");
+      setMethod("cash");
       await load();
       // Deliberately not "sent" — it is recorded here and will sync later.
       // A receipt can be handed over now: provisional, clearly marked.
@@ -303,9 +313,16 @@ export default function StudentFeeScreen() {
           <Text style={[styles.balanceValue, { color: owes ? C.danger : C.success }]}>
             {formatMoney(totals.balance)}
           </Text>
+          <Text style={styles.balanceMeta}>
+            {totals.balance > 0 ? t("fees.owes") : totals.balance < 0 ? t("fees.credit") : t("fees.settled")}
+          </Text>
+          {/* Charged, waived and paid, as web's three cards (student.tsx:226-229). */}
           <View style={styles.balanceRow}>
             <Text style={styles.balanceMeta}>
               {t("fees.charged")} {formatMoney(totals.charged)}
+            </Text>
+            <Text style={styles.balanceMeta}>
+              {t("fees.waived")} {formatMoney(totals.waived)}
             </Text>
             <Text style={[styles.balanceMeta, { color: C.success }]}>
               {t("fees.paid")} {formatMoney(totals.paid)}
@@ -383,6 +400,17 @@ export default function StudentFeeScreen() {
             placeholderTextColor={C.inkFaint}
             autoCapitalize="characters"
           />
+          <Text style={styles.hint}>{t("fees.referenceHint")}</Text>
+
+          <Text style={styles.label}>{t("common.notes")}</Text>
+          <TextInput
+            style={[styles.input, styles.noteInput]}
+            value={note}
+            onChangeText={setNote}
+            multiline
+            placeholderTextColor={C.inkFaint}
+            accessibilityLabel={t("common.notes")}
+          />
 
           <TouchableOpacity
             style={[styles.submit, (!amount || saving) && styles.submitOff]}
@@ -405,10 +433,30 @@ export default function StudentFeeScreen() {
           {(account?.charges?.length ?? 0) === 0 ? (
             <Text style={styles.empty}>{t("fees.noCharges")}</Text>
           ) : (
+            // As web (student.tsx:276-293): term, the amount, and what was
+            // waived off it; a voided charge stays listed, badged and struck
+            // through, and counts for nothing in the totals above.
             account.charges.map((c) => (
               <View key={c._id} style={styles.line}>
-                <Text style={styles.lineLabel} numberOfLines={1}>{c.label}</Text>
-                <Text style={styles.lineAmount}>{formatMoney(c.amount)}</Text>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={styles.lineLabel} numberOfLines={1}>{c.label}</Text>
+                  <Text style={styles.lineMeta}>{c.term || t("fees.wholeYear")}</Text>
+                  {c.waivedAmount > 0 && (
+                    <Text style={styles.lineMeta}>
+                      {t("feeMore.waivedOff", { amount: formatMoney(c.waivedAmount) })}
+                    </Text>
+                  )}
+                  {!!c.voidedAt && (
+                    <View style={styles.badgeRow}>
+                      <View style={styles.badgeDanger}>
+                        <Text style={styles.badgeDangerText}>{t("fees.reversed")}</Text>
+                      </View>
+                    </View>
+                  )}
+                </View>
+                <Text style={[styles.lineAmount, c.voidedAt && styles.lineAmountStruck]}>
+                  {formatMoney(c.amount)}
+                </Text>
               </View>
             ))
           )}
@@ -441,7 +489,11 @@ export default function StudentFeeScreen() {
                   )}
                   <Text style={styles.lineMeta}>
                     {formatDateShort(p.receivedAt)} · {t(`method.${p.method}`)}
+                    {p.reference ? ` · ${p.reference}` : ""}
                   </Text>
+                  {!!p.note && (
+                    <Text style={styles.lineMeta} numberOfLines={2}>{p.note}</Text>
+                  )}
                   {struck && (
                     <View style={styles.badgeRow}>
                       <View style={styles.badgeDanger}>
@@ -582,7 +634,7 @@ const styles = StyleSheet.create({
   balanceClear: { backgroundColor: C.successBg, borderColor: SEMANTIC.success.box },
   balanceLabel: { fontSize: 11, fontWeight: "600", color: C.inkMuted, textTransform: "uppercase", letterSpacing: 0.6 },
   balanceValue: { marginTop: 6, fontSize: 30, fontWeight: "700", fontVariant: ["tabular-nums"] },
-  balanceRow:   { flexDirection: "row", gap: 16, marginTop: 8 },
+  balanceRow:   { flexDirection: "row", flexWrap: "wrap", columnGap: 16, rowGap: 2, marginTop: 8 },
   balanceMeta:  { fontSize: 11, color: C.inkMuted, fontVariant: ["tabular-nums"] },
 
   pendingBanner: {
@@ -606,6 +658,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12, fontSize: 15, color: C.ink, backgroundColor: C.surface,
   },
   hint: { marginTop: 4, fontSize: 11, color: C.inkFaint },
+  noteInput: { height: 64, paddingTop: 10, textAlignVertical: "top" },
 
   methods: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   method: {
