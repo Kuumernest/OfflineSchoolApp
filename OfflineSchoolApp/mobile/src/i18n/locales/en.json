@@ -8786,6 +8786,69 @@
       "counts": "This year: %{published} published results (kept exactly as issued) and %{unpublished} unpublished (computed this way the next time they are processed).",
       "unavailable": "The year's rules could not be read."
     },
+    "layout": {
+      "title": "Report card sections",
+      "intro": "Choose which sections the school's report cards print. Hidden sections are still computed, stored and published — they are only not printed.",
+      "defaultLayout": "Default: every section",
+      "version": "Version %{version}",
+      "presentationOnly": "Each change is saved as a new version. Cards already issued keep the version they were issued with.",
+      "templatePrintsIt": "The school's own card template prints this section regardless; edit the template to hide it.",
+      "takesEffect": "Applies to cards printed or issued after saving.",
+      "confirmTitle": "Save the report card sections",
+      "confirmMessage": "This becomes version %{version}. Hidden: %{hidden}. Cards already issued keep their version; new cards use this one.",
+      "nothingHidden": "nothing",
+      "saved": "Report card sections saved as version %{version}",
+      "unchanged": "Nothing to change",
+      "saveFailed": "Could not save the report card sections",
+      "unavailable": "The report card sections could not be loaded.",
+      "history": "Versions",
+      "hiddenCount": {
+        "one": "%{count} section hidden",
+        "other": "%{count} sections hidden"
+      },
+      "section": {
+        "watermark": {
+          "label": "School logo behind the card",
+          "desc": "The school's logo printed faintly behind every card."
+        },
+        "header": {
+          "label": "Header",
+          "desc": "Ministry, school name, logo, motto, the card's title and the exam or year."
+        },
+        "studentInfo": {
+          "label": "Student details",
+          "desc": "Name, admission number, gender, date of birth, class and year."
+        },
+        "results": {
+          "label": "Academic results",
+          "desc": "The subject table: marks, coefficients, grades, remarks, positions and totals."
+        },
+        "performance": {
+          "label": "Performance",
+          "desc": "Rank, average, overall grade and, on the annual card, the decision."
+        },
+        "classProfile": {
+          "label": "Class profile",
+          "desc": "Class average, highest and lowest."
+        },
+        "conduct": {
+          "label": "Conduct",
+          "desc": "The work, behaviour and observation boxes filled in by hand."
+        },
+        "remarks": {
+          "label": "Remarks and signatures",
+          "desc": "The class teacher's and principal's remarks with signature lines."
+        },
+        "verification": {
+          "label": "Verification code",
+          "desc": "The QR code and verification code, when one exists."
+        },
+        "footer": {
+          "label": "Footer",
+          "desc": "Date of issue and school name."
+        }
+      }
+    },
     "noPermission": "Your account cannot change these settings."
   }
 }

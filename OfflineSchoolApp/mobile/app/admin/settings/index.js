@@ -30,6 +30,7 @@ import { useAuthStore }    from "../../../src/store/auth.store";
 import { hasPermission }   from "../../../src/utils/authHelpers";
 import AcademicStructureSection from "../../../src/components/settings/AcademicStructureSection";
 import CalculationRulesSection  from "../../../src/components/settings/CalculationRulesSection";
+import ReportLayoutSection      from "../../../src/components/settings/ReportLayoutSection";
 import DateField           from "../../../src/components/DateField";
 import {
   fetchProfile,
@@ -69,6 +70,7 @@ const SECTIONS = [
   // endpoint reads with (backend/src/config/permissions.js keys).
   { id: "academicStructure", labelKey: "settingsMore.tabs.secAcademicStructure", icon: "calendar-outline", accent: "teal", perm: "settings.view" },
   { id: "calculationRules",  labelKey: "settingsMore.tabs.secCalculationRules",  icon: "calculator-outline", accent: "slate", perm: "settings.view" },
+  { id: "reportLayout",      labelKey: "settingsMore.tabs.secReportLayout",      icon: "document-text-outline", accent: "sky", perm: "reports.manage" },
   { id: "admins",   labelKey: "adminSettings.secAdmins",    icon: "shield-outline",        accent: roleAccent("admin") },
   { id: "idcards",   labelKey: "adminSettings.secIdCards",   icon: "card-outline",          accent: "blue"   },
   { id: "analytics", labelKey: "adminSettings.secAnalytics", icon: "bar-chart-outline",     accent: "slate"  },
@@ -1725,6 +1727,9 @@ export default function AdminSettings() {
         )}
         {activeSection === "calculationRules" && (
           <CalculationRulesSection schoolId={schoolId} />
+        )}
+        {activeSection === "reportLayout" && (
+          <ReportLayoutSection schoolId={schoolId} />
         )}
         {activeSection === "admins" && (
           <AdminsSection

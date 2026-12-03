@@ -8786,6 +8786,69 @@
       "counts": "Cette année : %{published} résultats publiés (conservés tels qu'émis) et %{unpublished} non publiés (calculés ainsi au prochain traitement).",
       "unavailable": "Impossible de lire les règles de l'année."
     },
+    "layout": {
+      "title": "Rubriques du bulletin",
+      "intro": "Choisissez les rubriques que les bulletins de l'établissement impriment. Les rubriques masquées sont toujours calculées, enregistrées et publiées — elles ne sont simplement pas imprimées.",
+      "defaultLayout": "Par défaut : toutes les rubriques",
+      "version": "Version %{version}",
+      "presentationOnly": "Chaque modification est enregistrée comme une nouvelle version. Les bulletins déjà délivrés conservent leur version.",
+      "templatePrintsIt": "Le modèle de bulletin de l'établissement imprime cette rubrique quoi qu'il arrive ; modifiez le modèle pour la masquer.",
+      "takesEffect": "S'applique aux bulletins imprimés ou délivrés après l'enregistrement.",
+      "confirmTitle": "Enregistrer les rubriques du bulletin",
+      "confirmMessage": "Ceci devient la version %{version}. Masquées : %{hidden}. Les bulletins déjà délivrés conservent leur version ; les nouveaux utilisent celle-ci.",
+      "nothingHidden": "aucune",
+      "saved": "Rubriques du bulletin enregistrées (version %{version})",
+      "unchanged": "Rien à modifier",
+      "saveFailed": "Impossible d'enregistrer les rubriques du bulletin",
+      "unavailable": "Les rubriques du bulletin n'ont pas pu être chargées.",
+      "history": "Versions",
+      "hiddenCount": {
+        "one": "%{count} rubrique masquée",
+        "other": "%{count} rubriques masquées"
+      },
+      "section": {
+        "watermark": {
+          "label": "Logo en filigrane",
+          "desc": "Le logo de l'établissement imprimé en transparence derrière chaque bulletin."
+        },
+        "header": {
+          "label": "En-tête",
+          "desc": "Ministère, nom de l'établissement, logo, devise, titre du bulletin et examen ou année."
+        },
+        "studentInfo": {
+          "label": "Renseignements sur l'élève",
+          "desc": "Nom, matricule, sexe, date de naissance, classe et année."
+        },
+        "results": {
+          "label": "Résultats scolaires",
+          "desc": "Le tableau des matières : notes, coefficients, mentions, appréciations, rangs et totaux."
+        },
+        "performance": {
+          "label": "Performance",
+          "desc": "Rang, moyenne, mention générale et, sur le bulletin annuel, la décision."
+        },
+        "classProfile": {
+          "label": "Profil de la classe",
+          "desc": "Moyenne de la classe, plus forte et plus faible moyenne."
+        },
+        "conduct": {
+          "label": "Conduite",
+          "desc": "Les cases travail, conduite et observations remplies à la main."
+        },
+        "remarks": {
+          "label": "Appréciations et signatures",
+          "desc": "Les appréciations du professeur principal et du chef d'établissement, avec lignes de signature."
+        },
+        "verification": {
+          "label": "Code de vérification",
+          "desc": "Le code QR et le code de vérification, lorsqu'il existe."
+        },
+        "footer": {
+          "label": "Pied de page",
+          "desc": "Date de délivrance et nom de l'établissement."
+        }
+      }
+    },
     "noPermission": "Votre compte ne peut pas modifier ces paramètres."
   }
 }

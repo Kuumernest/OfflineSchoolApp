@@ -556,3 +556,42 @@ export const fetchCalculationRules = async (schoolId, academicYear) => {
   );
   return res.data ?? null;
 };
+
+// ═════════════════════════════════════════════════════════════════════════════
+// SECTION 11 — REPORT CARD LAYOUT
+//
+// backend template.routes.js (all behind reports.manage, :33); web
+// services/reportLayout.service.ts. Every call names the school.
+// ═════════════════════════════════════════════════════════════════════════════
+
+/** GET /api/templates/sections (template.routes.js:289): the printable sections. */
+export const fetchReportSections = async (schoolId) => {
+  const res = await api.get("/templates/sections", { params: { schoolId } });
+  return res.data?.sections ?? [];
+};
+
+/** GET /api/templates/layout (template.routes.js:296). */
+export const fetchReportLayout = async (schoolId) => {
+  const res = await api.get("/templates/layout", { params: { schoolId } });
+  return {
+    layout: res.data?.layout ?? null,
+    sectionsNotHiddenByTemplate: res.data?.sectionsNotHiddenByTemplate ?? [],
+  };
+};
+
+/** GET /api/templates/layout/versions (template.routes.js:329). */
+export const fetchReportLayoutVersions = async (schoolId) => {
+  const res = await api.get("/templates/layout/versions", { params: { schoolId } });
+  return res.data?.versions ?? [];
+};
+
+/** PUT /api/templates/layout { sections } (template.routes.js:309): a new version if anything changed. */
+export const saveReportLayout = async (schoolId, sections) => {
+  await requireNet();
+  const res = await api.put("/templates/layout", { sections }, { params: { schoolId } });
+  return {
+    changed: Boolean(res.data?.changed),
+    layout:  res.data?.layout ?? null,
+    sectionsNotHiddenByTemplate: res.data?.sectionsNotHiddenByTemplate ?? [],
+  };
+};
