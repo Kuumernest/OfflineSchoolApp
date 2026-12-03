@@ -8849,6 +8849,266 @@
         }
       }
     },
+    "perm": {
+      "title": "Qui peut faire quoi",
+      "intro": "Chaque rôle démarre avec les droits nécessaires à son travail. Ajustez-les ici si votre établissement fonctionne autrement : un économe qui tient aussi le portail, ou un enseignant qui ne doit pas imprimer les relevés.",
+      "lockedIntro": "Certains droits ne peuvent pas être modifiés. Ils portent un cadenas et leur motif, car ce sont eux qui maintiennent la séparation des rôles : la personne qui encaisse l'argent n'est jamais celle qui peut modifier une note.",
+      "locked": "Verrouillé",
+      "reset": "Annuler les modifications",
+      "saved": "Droits mis à jour",
+      "saveFailed": "Impossible d'enregistrer les droits",
+      "loadFailed": "Impossible de charger les droits",
+      "unavailable": "Les droits ne sont pas disponibles pour cet établissement.",
+      "takesEffect": "Effectif à la prochaine requête de chaque personne — personne n'a besoin de se reconnecter.",
+      "addedToDefault": "ajouté",
+      "removedFromDefault": "retiré",
+      "heldCount": "%{held} droits sur %{total}",
+      "role": {
+        "bursar": "Économe",
+        "teacher": "Enseignant"
+      },
+      "module": {
+        "platform": "La plateforme",
+        "fees": "Frais de scolarité",
+        "expenses": "Dépenses",
+        "payroll": "Paie",
+        "finance": "Rapports financiers",
+        "students": "Élèves",
+        "teachers": "Enseignants",
+        "users": "Comptes",
+        "classes": "Classes",
+        "school": "Informations de l'établissement",
+        "timetable": "Emploi du temps",
+        "periods": "Créneaux",
+        "attendance": "Présences",
+        "exams": "Examens",
+        "results": "Résultats",
+        "reports": "Bulletins",
+        "promotion": "Fin d'année",
+        "documents": "Impression",
+        "exports": "Exports",
+        "gate": "Portail",
+        "announcements": "Communiqués",
+        "messages": "Messages",
+        "insights": "Élèves à surveiller",
+        "interventions": "Accompagnement des élèves",
+        "homework": "Devoirs",
+        "quiz": "Quiz",
+        "permissions": "Droits",
+        "approvals": "Validations",
+        "subjects": "Matières",
+        "dashboard": "Tableau de bord",
+        "settings": "Paramètres de l'établissement"
+      },
+      "key": {
+        "platform": {
+          "schools": "Voir tous les établissements de la plateforme",
+          "manageSchools": "Créer, décrire, activer ou désactiver des établissements",
+          "dashboard": "Chiffres de tous les établissements",
+          "audit": "Lire le journal d'audit de la plateforme",
+          "manageAdmins": "Gérer les administrateurs de la plateforme"
+        },
+        "fees": {
+          "view": "Consulter le registre des frais",
+          "manage": "Définir les frais et enregistrer les paiements",
+          "refund": "Rembourser",
+          "waive": "Réduire ou annuler des frais",
+          "remind": "Envoyer des rappels de frais",
+          "penalize": "Ajouter des pénalités de retard",
+          "plan": "Convenir des échéanciers"
+        },
+        "expenses": {
+          "view": "Consulter les dépenses",
+          "manage": "Enregistrer et annuler des dépenses"
+        },
+        "payroll": {
+          "view": "Consulter la paie et les salaires",
+          "process": "Préparer et verser la paie",
+          "setSalary": "Fixer la rémunération du personnel"
+        },
+        "finance": {
+          "reports": "Consulter les rapports financiers"
+        },
+        "students": {
+          "view": "Consulter la liste des élèves",
+          "viewTaught": "Consulter mes propres élèves",
+          "manage": "Ajouter et modifier des élèves",
+          "admit": "Approuver ou refuser les candidatures",
+          "delete": "Supprimer un élève",
+          "viewFull": "Consulter le dossier complet d'un élève"
+        },
+        "teachers": {
+          "manage": "Gérer le personnel et les affectations",
+          "view": "Consulter la liste du personnel"
+        },
+        "users": {
+          "manage": "Consulter et gérer les comptes"
+        },
+        "classes": {
+          "view": "Consulter la liste des classes",
+          "manage": "Ajouter et supprimer des classes"
+        },
+        "school": {
+          "view": "Consulter l'en-tête de l'établissement"
+        },
+        "timetable": {
+          "view": "Consulter l'emploi du temps",
+          "manage": "Modifier l'emploi du temps"
+        },
+        "periods": {
+          "view": "Consulter les créneaux",
+          "manage": "Modifier la journée scolaire"
+        },
+        "attendance": {
+          "view": "Consulter les présences",
+          "mark": "Faire l'appel des élèves",
+          "markStaff": "Pointer le personnel"
+        },
+        "exams": {
+          "view": "Consulter les examens",
+          "manage": "Créer et verrouiller les examens"
+        },
+        "results": {
+          "view": "Consulter les résultats et les bulletins",
+          "edit": "Saisir et modifier les notes",
+          "publish": "Publier et rééditer les résultats"
+        },
+        "reports": {
+          "viewIssued": "Consulter les bulletins délivrés",
+          "manage": "Modifier les modèles de bulletin"
+        },
+        "promotion": {
+          "run": "Faire passer l'établissement en classe supérieure"
+        },
+        "documents": {
+          "print": "Imprimer listes de classe et relevés",
+          "manage": "Photos, vérification et codes parents"
+        },
+        "exports": {
+          "roster": "Exporter la liste des élèves",
+          "finance": "Exporter les données financières",
+          "academic": "Exporter l'historique des classes"
+        },
+        "gate": {
+          "scan": "Scanner au portail",
+          "manage": "Rééditer les cartes et envoyer les alertes",
+          "verify": "Voir la situation des frais au portail",
+          "authorize": "Autoriser un élève au portail"
+        },
+        "announcements": {
+          "view": "Voir les annonces",
+          "create": "Publier un communiqué",
+          "manage": "Gérer tous les communiqués"
+        },
+        "messages": {
+          "audit": "Lire les messages des autres"
+        },
+        "insights": {
+          "view": "Consulter la liste de surveillance",
+          "viewTaught": "Consulter les forces et les risques par matière pour vos classes",
+          "review": "Indiquer si une conclusion de l’intelligence correspond à ce que vous observez en classe",
+          "pilot": "Ouvrir, faire avancer et conclure un pilote de validation de l'intelligence pour l'établissement"
+        },
+        "interventions": {
+          "view": "Consulter les actions de soutien de tout l’établissement",
+          "viewTaught": "Consulter les actions de soutien de vos classes",
+          "create": "Enregistrer une action de soutien pour un élève que vous enseignez",
+          "manage": "Gérer les actions de soutien et enregistrer leurs résultats"
+        },
+        "homework": {
+          "view": "Consulter les devoirs",
+          "manage": "Donner et noter les devoirs"
+        },
+        "quiz": {
+          "author": "Rédiger quiz et questions"
+        },
+        "permissions": {
+          "manage": "Modifier ces droits"
+        },
+        "approvals": {
+          "view": "Voir les demandes en attente",
+          "decide": "Valider ou refuser une demande",
+          "configure": "Définir les seuils de validation"
+        },
+        "subjects": {
+          "view": "Consulter toutes les matières",
+          "manage": "Ajouter, modifier et supprimer des matières"
+        },
+        "dashboard": {
+          "view": "Consulter les chiffres du tableau de bord"
+        },
+        "settings": {
+          "view": "Consulter les paramètres",
+          "manage": "Modifier les paramètres"
+        }
+      },
+      "note": {
+        "platform": {
+          "schools": "Dépasse les murs de cet établissement. Seul l'opérateur de la plateforme le détient, et aucun établissement ne peut l'accorder.",
+          "manageSchools": "Crée des établissements et les désactive. Ce n'est la décision d'aucun établissement.",
+          "dashboard": "Lit les chiffres de tous les établissements côte à côte. Un établissement voit les siens.",
+          "audit": "Le registre de ce qui a été fait à quel établissement, et par qui. Un établissement ne le modifie pas.",
+          "manageAdmins": "Les comptes qui administrent tout le déploiement. Créés et désactivés uniquement depuis la plateforme, jamais par un établissement."
+        },
+        "payroll": {
+          "setSalary": "Jamais la personne qui verse la paie. Quelqu'un qui peut à la fois augmenter un salaire et le payer n'est pas réellement contrôlé."
+        },
+        "students": {
+          "admit": "Décider qui rejoint l'établissement ne se délègue pas.",
+          "delete": "Supprimer un dossier élève efface l'historique derrière chaque reçu remis à cette famille.",
+          "view": "Noms, matricules, classes et coordonnées des parents. Aucune note.",
+          "viewFull": "Le dossier complet dans la console d'admission, par opposition aux données d'identité dont le service financier a besoin."
+        },
+        "teachers": {
+          "manage": "Affecter un enseignant à une classe détermine qui peut saisir les notes de qui."
+        },
+        "users": {
+          "manage": "Coordonnées du personnel et état des comptes. Un rôle qui gère les comptes peut s'en créer un."
+        },
+        "exams": {
+          "manage": "Composer les épreuves et verrouiller les résultats relève de l'autorité pédagogique."
+        },
+        "results": {
+          "edit": "Le verrou le plus important. La personne qui encaisse les frais ne doit jamais pouvoir modifier la note de l'enfant qui les a payés.",
+          "publish": "Publier ou rééditer remplace un document que le parent détient peut-être déjà."
+        },
+        "reports": {
+          "manage": "Le modèle à partir duquel tous les bulletins de l'établissement sont générés."
+        },
+        "promotion": {
+          "run": "Réécrit la classe de chaque enfant — l'acte le plus lourd de conséquences du système."
+        },
+        "documents": {
+          "manage": "Comprend la remise des codes du portail parents, qui sont des identifiants."
+        },
+        "messages": {
+          "audit": "Lire une conversation dont on ne fait pas partie. Enregistré, et jamais accordé comme effet secondaire du droit d'écrire."
+        },
+        "permissions": {
+          "manage": "Un rôle qui peut s'attribuer des droits n'a plus de limite, ni les personnes qu'il nomme."
+        },
+        "gate": {
+          "scan": "Dans un petit établissement, la personne au portail à huit heures est celle qui est là.",
+          "authorize": "Un laissez-passer concerne de l'argent dû à l'établissement — seul un administrateur peut l'accorder."
+        },
+        "approvals": {
+          "decide": "Jamais la personne qui a soumis la demande — vérifié demande par demande, par utilisateur, y compris pour un super administrateur.",
+          "configure": "Les montants à partir desquels une seconde signature est requise."
+        },
+        "settings": {
+          "manage": "Notation, année scolaire, cartes d'identité. Ces réglages déterminent l'interprétation de toutes les notes de l'établissement."
+        },
+        "fees": {
+          "refund": "Au-delà du seuil de remboursement, cette action crée une demande au lieu de verser l'argent.",
+          "waive": "Au-delà du seuil d'exonération, cette action crée une demande au lieu de réduire la facture.",
+          "penalize": "Ajoute de l'argent à la facture d'une famille : jamais automatique, l'économe les crée depuis un aperçu.",
+          "plan": "Modifie la date d'exigibilité, jamais le montant dû. Une famille qui respecte son échéancier n'est ni relancée ni pénalisée."
+        },
+        "insights": {
+          "pilot": "Conclure un pilote est une décision sur des preuves — l'échantillon suffisait, ou non — et le chef d'établissement la signe. Personne à qui il délègue ne doit pouvoir déclarer le moteur calibré."
+        }
+      }
+    },
     "noPermission": "Votre compte ne peut pas modifier ces paramètres."
   }
 }

@@ -31,6 +31,7 @@ import { hasPermission }   from "../../../src/utils/authHelpers";
 import AcademicStructureSection from "../../../src/components/settings/AcademicStructureSection";
 import CalculationRulesSection  from "../../../src/components/settings/CalculationRulesSection";
 import ReportLayoutSection      from "../../../src/components/settings/ReportLayoutSection";
+import PermissionsSection       from "../../../src/components/settings/PermissionsSection";
 import DateField           from "../../../src/components/DateField";
 import {
   fetchProfile,
@@ -72,6 +73,7 @@ const SECTIONS = [
   { id: "calculationRules",  labelKey: "settingsMore.tabs.secCalculationRules",  icon: "calculator-outline", accent: "slate", perm: "settings.view" },
   { id: "reportLayout",      labelKey: "settingsMore.tabs.secReportLayout",      icon: "document-text-outline", accent: "sky", perm: "reports.manage" },
   { id: "admins",   labelKey: "adminSettings.secAdmins",    icon: "shield-outline",        accent: roleAccent("admin") },
+  { id: "permissions", labelKey: "settingsMore.tabs.secPermissions", icon: "shield-checkmark-outline", accent: "indigo", perm: "permissions.manage" },
   { id: "idcards",   labelKey: "adminSettings.secIdCards",   icon: "card-outline",          accent: "blue"   },
   { id: "analytics", labelKey: "adminSettings.secAnalytics", icon: "bar-chart-outline",     accent: "slate"  },
 ];
@@ -1736,6 +1738,9 @@ export default function AdminSettings() {
             schoolId={schoolId}
             currentUserId={currentUser?._id || currentUser?.id}
           />
+        )}
+        {activeSection === "permissions" && (
+          <PermissionsSection schoolId={schoolId} />
         )}
         {activeSection === "idcards" && (
           <IdCardSection schoolId={schoolId} />

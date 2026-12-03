@@ -595,3 +595,27 @@ export const saveReportLayout = async (schoolId, sections) => {
     sectionsNotHiddenByTemplate: res.data?.sectionsNotHiddenByTemplate ?? [],
   };
 };
+
+// ═════════════════════════════════════════════════════════════════════════════
+// SECTION 12 — PERMISSIONS (who may do what)
+//
+// backend permissions.routes.js, behind permissions.manage (:42), which is
+// itself non-delegable. Web: pages/settings/PermissionsSection.tsx.
+// ═════════════════════════════════════════════════════════════════════════════
+
+/** GET /api/admin/permissions (permissions.routes.js:49): { matrix, adjustableRoles, lockedKeys, effective }. */
+export const fetchPermissionMatrix = async (schoolId) => {
+  const res = await api.get("/admin/permissions", { params: { schoolId } });
+  return res.data?.data ?? null;
+};
+
+/**
+ * PUT /api/admin/permissions/:role { schoolId, permissions } (permissions.routes.js:87):
+ * the DESIRED set for the role. The server refuses a locked key or a role
+ * outside adjustableRoles.
+ */
+export const saveRolePermissions = async (schoolId, role, permissions) => {
+  await requireNet();
+  const res = await api.put(`/admin/permissions/${encodeURIComponent(role)}`, { schoolId, permissions });
+  return res.data?.data ?? null;
+};
