@@ -44,6 +44,8 @@ import { useAuthStore }   from "../../../src/store/auth.store";
 import { errorText } from "../../../src/utils/appError";
 import { COLORS, ACCENT, SEMANTIC } from "../../../src/theme/colors";
 import { HeaderIcon, IconSquare } from "../../../src/components/Tinted";
+import GateAuthorizationPanel from "../../../src/components/gate/GateAuthorizationPanel";
+import { canAuthorizeGate } from "../../../src/utils/gatePermissions";
 
 const C = {
   primary:   ACCENT.green.solid,
@@ -86,6 +88,13 @@ export default function GateScannerScreen() {
   // A selector, so the screen re-renders when the list changes.
   const verify = useAuthStore(() => GateSnapshot.canVerify());
   useEffect(() => { useAuthStore.getState().revalidateUser(); }, []);
+  // Gate passes: administrators, not delegable (web GatePage.tsx:104,
+  // utils/gatePermissions.js).
+  const canAuthorize = useAuthStore(() => canAuthorizeGate());
+  // While a gate-pass form is open the camera records nothing: a card passing
+  // the lens must not replace the pupil whose pass is being written.
+  const formOpen = useRef(false);
+  const onFormOpen = useCallback((open) => { formOpen.current = open; }, []);
   const [meta, setMeta]       = useState(null);
   // The verification card: stays until closed or replaced by the next scan.
   const [card, setCard]       = useState(null);
@@ -269,8 +278,14 @@ export default function GateScannerScreen() {
     }
   }, [card, recording, schoolId, refreshLog, t]);
 
+  /** After a pass is issued or revoked: fresh snapshot, fresh answer (web GatePage.tsx:325-340). */
+  const onAuthorizationChanged = useCallback(async (studentId) => {
+    try { await pullSnapshot(); } catch { /* the stored snapshot stands */ }
+    if (card && card.student?.student_id === studentId) upgradeFromServer(card.seq, studentId);
+  }, [pullSnapshot, card, upgradeFromServer]);
+
   const onScan = useCallback(async ({ data }) => {
-    if (busy.current) return;
+    if (busy.current || formOpen.current) return;
     busy.current = true;
 
     try {
@@ -462,6 +477,17 @@ export default function GateScannerScreen() {
               recordDisabled={card.next?.duplicate === true}
               recordNote={card.next?.duplicate ? t("gate.recordedRecently") : null}
               recording={recording}
+              footer={verify && canAuthorize && card.student?.student_id ? (
+                <GateAuthorizationPanel
+                  key={card.student.student_id}
+                  schoolId={schoolId}
+                  studentId={card.student.student_id}
+                  studentName={card.student.student_name ?? null}
+                  isOnline={isOnline}
+                  onChanged={onAuthorizationChanged}
+                  onEditingChange={onFormOpen}
+                />
+              ) : null}
             />
           </View>
         )}

@@ -9322,5 +9322,30 @@
     "audParentsShort": "Parents",
     "audParentsDesc": "Tous les parents et tuteurs, sur le portail parents",
     "filterToParents": "Aux parents"
+  },
+  "gateMore": {
+    "auth": {
+      "title": "Laissez-passer",
+      "authorize": "Autoriser le passage",
+      "none": "Aucun laissez-passer en vigueur.",
+      "loadFailed": "Impossible de charger les laissez-passer.",
+      "range": "%{from} – %{until}",
+      "revoke": "Révoquer",
+      "needsConnection": "Nécessite une connexion",
+      "grantTitle": "Autoriser le passage — %{name}",
+      "grantBlurb": "Laisse passer cet élève au portail quelle que soit sa situation, aux dates ci-dessous. Cela ne modifie en rien les frais.",
+      "validFrom": "Du",
+      "validFromHint": "Laissez vide pour commencer aujourd'hui.",
+      "validUntil": "Au",
+      "endBeforeStart": "La date de fin précède la date de début.",
+      "reason": "Motif",
+      "grant": "Autoriser",
+      "granted": "Laissez-passer délivré",
+      "grantFailed": "Impossible de délivrer le laissez-passer",
+      "revokeTitle": "Révoquer le laissez-passer",
+      "revokeBlurb": "Révoquer le laissez-passer de %{name} (%{from} – %{until}) ? Sa situation de frais s'applique de nouveau dès maintenant.",
+      "revoked": "Laissez-passer révoqué",
+      "revokeFailed": "Impossible de révoquer le laissez-passer"
+    }
   }
 }

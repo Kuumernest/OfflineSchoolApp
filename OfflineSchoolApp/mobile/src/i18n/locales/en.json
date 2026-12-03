@@ -9322,5 +9322,30 @@
     "audParentsShort": "Parents",
     "audParentsDesc": "Every parent and guardian, on the parent portal",
     "filterToParents": "To parents"
+  },
+  "gateMore": {
+    "auth": {
+      "title": "Gate passes",
+      "authorize": "Authorize passage",
+      "none": "No gate pass in force.",
+      "loadFailed": "Could not load gate passes.",
+      "range": "%{from} – %{until}",
+      "revoke": "Revoke",
+      "needsConnection": "Needs a connection",
+      "grantTitle": "Authorize passage — %{name}",
+      "grantBlurb": "Lets this pupil through the gate whatever they owe, for the dates below. It changes nothing about the fees.",
+      "validFrom": "From",
+      "validFromHint": "Leave empty to start today.",
+      "validUntil": "Until",
+      "endBeforeStart": "The end date is before the start date.",
+      "reason": "Reason",
+      "grant": "Authorize",
+      "granted": "Gate pass issued",
+      "grantFailed": "Could not issue the gate pass",
+      "revokeTitle": "Revoke gate pass",
+      "revokeBlurb": "Revoke %{name}'s gate pass (%{from} – %{until})? Their fee status applies again from now.",
+      "revoked": "Gate pass revoked",
+      "revokeFailed": "Could not revoke the gate pass"
+    }
   }
 }

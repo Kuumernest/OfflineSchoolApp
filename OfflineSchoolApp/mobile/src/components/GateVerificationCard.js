@@ -10,10 +10,12 @@
 // the gate; it must not vanish mid-sentence.
 //
 // Read-only. There is deliberately no button here that records a payment,
-// edits an agreement, waives a charge or issues a gate pass: the gate is the
-// wrong place, and the wrong person, for any of those. The one action is
-// "Record arrival / departure" on a manual lookup (onRecord), which is a
-// passage, not money.
+// edits an agreement or waives a charge: the gate is the wrong place, and the
+// wrong person, for any of those. The one action of its own is "Record
+// arrival / departure" on a manual lookup (onRecord), which is a passage, not
+// money. Gate passes come in through `footer` (GateAuthorizationPanel), and
+// only for a gate.authorize holder — administrators, as on web
+// (web/src/pages/gate/VerificationCard.tsx:293).
 //
 // The answer always says where it came from. Computed on this phone from a
 // synced snapshot, it says so and how old the data is; stale data and
@@ -80,10 +82,11 @@ function Note({ icon, tone, text }) {
  * @param {string}  [p.recordLabel]
  * @param {boolean} [p.recordDisabled]
  * @param {string}  [p.recordNote]
+ * @param {React.ReactNode} [p.footer]   below everything else (the gate-pass panel)
  */
 export default function GateVerificationCard({
   student, verification, canVerify, feeUnavailable = null, isOnline, academicYear, dataAsOf, method,
-  passage, verifying, onClose, onRecord, recordLabel, recordDisabled, recordNote, recording,
+  passage, verifying, onClose, onRecord, recordLabel, recordDisabled, recordNote, recording, footer = null,
 }) {
   const { t, language } = useTranslation();
   const money = (n) => formatFcfa(n, language);
@@ -241,6 +244,8 @@ export default function GateVerificationCard({
             </TouchableOpacity>
           </View>
         ) : null}
+
+        {footer}
       </ScrollView>
     </View>
   );

@@ -408,4 +408,45 @@ export const todayLocal = async () => {
   return { date: dayKey(), events, onSite, pending: events.filter((e) => !e.isSynced).length };
 };
 
-export default { syncRoster, scan, recordManual, nextDirection, todayLocal, dayKey, pruneOldScans, DEBOUNCE_SECONDS };
+// ── Gate passes (gate.authorize) ─────────────────────────────────────────────
+//
+// Online only, as on web (web/src/pages/gate/AuthorizationPanel.tsx: every
+// control disabled offline). A pass is an office decision about money owed;
+// it is not something to queue from a gate with no signal and have land
+// hours later.
+
+/** GET /gate/authorizations?current=1 — passes in force or ahead (gate.verify). */
+export const listAuthorizations = async ({ schoolId, studentId }) => {
+  const { data } = await api.get("/gate/authorizations", {
+    params: { schoolId, studentId, current: 1 }, timeout: 8000,
+  });
+  return Array.isArray(data?.data) ? data.data : [];
+};
+
+/**
+ * POST /gate/authorizations — gate.authorize (administrators, not delegable).
+ * Dates are "YYYY-MM-DD"; validFrom empty starts today (gate.service.js
+ * authorize). A reason is required.
+ */
+export const createAuthorization = async ({ schoolId, studentId, validFrom, validUntil, reason }) => {
+  const { data } = await api.post("/gate/authorizations", {
+    schoolId, studentId,
+    ...(validFrom ? { validFrom } : {}),
+    validUntil,
+    reason: String(reason ?? "").trim(),
+  });
+  return data?.data ?? null;
+};
+
+/** POST /gate/authorizations/:id/revoke { reason } — gate.authorize. */
+export const revokeAuthorization = async ({ schoolId, id, reason }) => {
+  const { data } = await api.post(`/gate/authorizations/${encodeURIComponent(id)}/revoke`, {
+    schoolId, reason: String(reason ?? "").trim(),
+  });
+  return data?.data ?? null;
+};
+
+export default {
+  syncRoster, scan, recordManual, nextDirection, todayLocal, dayKey, pruneOldScans, DEBOUNCE_SECONDS,
+  listAuthorizations, createAuthorization, revokeAuthorization,
+};
