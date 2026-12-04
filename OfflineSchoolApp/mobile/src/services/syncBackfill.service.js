@@ -595,10 +595,15 @@ const SPECS = [
       body:          row.body,
       audience:      row.audience,
       targetClasses: safeParse(row.target_classes, []),
-      priority:      row.priority,
+      // "important" (offered by older builds) is not in the server's enum
+      // and was refused on every retry; it is the same level as "high".
+      priority:      row.priority === "important" ? "high" : row.priority,
       isPinned:      row.is_pinned === 1,
       publishAt:     row.publish_at,
       expiresAt:     row.expires_at,
+      // Only sent when set: PUT treats a present subjectId as a change, and
+      // rows from before these columns existed have none to send.
+      ...(row.subject_id ? { subjectId: row.subject_id, subjectName: row.subject_name || null } : {}),
     }),
   },
 
@@ -1122,11 +1127,15 @@ export const registerReconcilers = () => {
    * already stored rather than a duplicate-key error, so a retry settles the
    * same way a first send does.
    */
-  registerReconciler("expense", async ({ args }) => {
+  registerReconciler("expense", async ({ response, args }) => {
     const db = await getDatabase();
+    // The server decides whether the expense needs approval
+    // (finance.routes.js: "pending" over the school's threshold), so its
+    // answer carries the status the ledger must show and count by.
+    const status = response?.data?.data?.status ?? null;
     await db.runAsync(
-      `UPDATE expenses SET _synced = 1, _synced_at = ? WHERE id = ?`,
-      [new Date().toISOString(), args.localId]
+      `UPDATE expenses SET _synced = 1, _synced_at = ?, status = COALESCE(?, status) WHERE id = ?`,
+      [new Date().toISOString(), status, args.localId]
     ).catch(() => {});
   });
 

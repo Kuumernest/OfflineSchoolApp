@@ -804,7 +804,9 @@
     "errEmailTaken": "This email is already registered. Check if the teacher already has an account or use a different email.",
     "errNameMax": "Name cannot exceed {{max}} characters.",
     "addedEmailed": "“{{name}}” has been added. A welcome email with login instructions has been sent to {{email}}.",
-    "addedEmailFailed": "Teacher created, but the welcome email failed. Share the credentials below manually."
+    "addedEmailFailed": "Teacher created, but the welcome email failed. Share the credentials below manually.",
+    "savedOfflineTitle": "Saved on this phone",
+    "savedOfflineBody": "%{name} will be created on the server when this phone is back online, and the welcome email with login details will be sent to %{email} then. If it does not arrive, reset their password from the web console."
   },
   "teachersEdit": {
     "title": "Edit teacher",
@@ -1182,7 +1184,9 @@
     "cancelTitle": "Cancel this expense?",
     "cancelBody": "It has not reached the server yet, so it can be removed outright rather than voided.",
     "cancelAction": "Remove",
-    "cancelTooLate": "It reached the server first — void it instead."
+    "cancelTooLate": "It reached the server first — void it instead.",
+    "awaitingApproval": "Awaiting approval",
+    "rejected": "Rejected"
   },
   "salaries": {
     "title": "Salaries",
@@ -1834,8 +1838,8 @@
     "feeUnavailable": {
       "title": "Fee status not shown.",
       "not_permitted": "Your account cannot see fee status at the gate. Ask an administrator, then reopen this screen.",
-      "no_offline_data": "No connection, and this pupil is not in the fee data saved on this phone. Reconnect once to download it.",
-      "server_missing": "The server could not load this pupil's fees. Try again; if it persists, check the pupil's fee account."
+      "no_offline_data": "No connection, and this student is not in the fee data saved on this phone. Reconnect once to download it.",
+      "server_missing": "The server could not load this student's fees. Try again; if it persists, check the student's fee account."
     }
   },
   "selectSchool": {
@@ -2203,7 +2207,19 @@
     "caSplitHint": "CA and Test must add up to 100%. The sequence mark is CA x its weight plus Test x its weight.",
     "caWeightSum": "CA and Test must add up to 100% (currently {{total}}%)",
     "caWeightNegative": "Weights cannot be negative",
-    "caWeightInvalid": "Weights must be numbers"
+    "caWeightInvalid": "Weights must be numbers",
+    "typeCollegeGeneral": "Collège – general",
+    "typeCollegeTechnical": "Collège – technical",
+    "typeLyceeGeneral": "Lycée – general",
+    "typeLyceeTechnical": "Lycée – technical",
+    "region": "Region",
+    "regionPh": "Printed on report cards, e.g. South West",
+    "division": "Division",
+    "divisionPh": "Printed on report cards, e.g. Fako",
+    "nextTermResumption": "Next term resumes",
+    "nextTermResumptionHint": "Printed at the foot of every report card.",
+    "cardLanguage": "Report card language",
+    "cardLanguageHint": "Every report card of the school prints in this language, whoever views or reissues it."
   },
   "examDetail": {
     "statusDraft": "Draft",
@@ -2319,7 +2335,9 @@
     "openDashboard": "Open advanced results dashboard",
     "resultsSummary": "Results summary",
     "noResults": "No results yet",
-    "noResultsSub": "Enter marks then tap \"Process results\""
+    "noResultsSub": "Enter marks then tap \"Process results\"",
+    "publishNotReady": "Enter all marks and process results first",
+    "processLocked": "Unpublish first to recalculate"
   },
   "examEdit": {
     "title": "Edit exam",
@@ -2485,7 +2503,11 @@
     "btnEnterMarks": "Enter Marks Now",
     "btnViewExam": "View Exam",
     "btnDone": "Done",
-    "errCreateFailed": "Failed to create exam"
+    "errCreateFailed": "Failed to create exam",
+    "labelSequence": "Sequence",
+    "sequenceN": "Sequence %{n}",
+    "errSequenceRequired": "Choose the sequence this exam belongs to",
+    "sequenceHint": "The sequence decides which report card this exam feeds."
   },
   "appsReview": {
     "title": "Applications",
@@ -3261,7 +3283,7 @@
     "error": "Error",
     "ok": "OK",
     "changePending": "Saved on this phone. The change is sent to the school automatically when there is a connection.",
-    "changeRefused": "The school did not accept a change to this pupil. Open Pending changes to see why, then retry or discard it."
+    "changeRefused": "The school did not accept a change to this student. Open Pending changes to see why, then retry or discard it."
   },
   "studentSettings": {
     "title": "Settings",
@@ -3555,7 +3577,13 @@
     "generateAll": {
       "one": "Generate {{count}} report",
       "other": "Generate all {{count}} reports"
-    }
+    },
+    "stepExam": "Exam",
+    "tapExam": "Tap to choose an exam",
+    "pickExam": "Choose the exam whose report cards you want.",
+    "pickerExam": "Choose an exam",
+    "noExams": "No completed or published exams yet.",
+    "pickStudentToPrint": "Choose a student to print one card. To print the whole class, use Generate."
   },
   "applyForm": {
     "title": "Apply",
@@ -4179,8 +4207,8 @@
     "tryAgain": "Please try again",
     "unenteredTitle": "Unentered Scores",
     "unenteredBody": {
-      "one": "%{count} student has no score — enter a mark or mark the student absent. Absent leaves the subject out of the pupil's average; 0 counts as a mark.",
-      "other": "%{count} students have no score — enter a mark or mark each student absent. Absent leaves the subject out of the pupil's average; 0 counts as a mark."
+      "one": "%{count} student has no score — enter a mark or mark the student absent. Absent leaves the subject out of the student's average; 0 counts as a mark.",
+      "other": "%{count} students have no score — enter a mark or mark each student absent. Absent leaves the subject out of the student's average; 0 counts as a mark."
     },
     "cancel": "Cancel",
     "saveAnyway": "Save Anyway",
@@ -4248,7 +4276,10 @@
     "performanceOverview": "Performance Overview",
     "students": "Students",
     "avgGpa": "Avg GPA",
-    "pctPass": "{{pct}}% pass"
+    "pctPass": "{{pct}}% pass",
+    "classPickerLabel": "Class",
+    "top5ClassNamed": "Top 5 — %{name}",
+    "classRankingsNamed": "Class Rankings — %{name}"
   },
   "studentResult": {
     "tabs": {
@@ -4305,7 +4336,7 @@
     "noReportCardSub": "Go to Setup and tap \"Calculate\" to generate",
     "goToSetup": "Go to Setup",
     "calcConfirmTitle": "Recalculate the class?",
-    "calcConfirmBody": "This recalculates every pupil of this class for this exam from the stored marks, with the school's coefficients and CA. It is refused if any result in the class is published.",
+    "calcConfirmBody": "This recalculates every student of this class for this exam from the stored marks, with the school's coefficients and CA. It is refused if any result in the class is published.",
     "calcConfirm": "Recalculate",
     "calcRefusedPublished": "Refused: a result in this class is published for this exam. Unpublish the class's results on the web console first (open the exam, choose Unpublish and give a reason), then recalculate.",
     "calcFixedHint": "Results are out of 20 with the school's pass mark, coefficients and CA. Nothing is set here: correct a mark in mark entry, then recalculate."
@@ -4698,7 +4729,11 @@
     "showingTeacherCount": {
       "one": "Showing {{count}} teacher announcement",
       "other": "Showing {{count}} teacher announcements"
-    }
+    },
+    "prioLow": "Low",
+    "prioHigh": "High",
+    "bannerLow": "LOW-PRIORITY ANNOUNCEMENT",
+    "bannerHigh": "HIGH-PRIORITY ANNOUNCEMENT"
   },
   "annTeacher": {
     "unreadCount": {
@@ -5088,8 +5123,8 @@
     "savedOffline": "Saved Offline",
     "savedOfflineNote": "Stored on this device — they will upload automatically when you're back online.",
     "unenteredBody": {
-      "one": "%{count} student has no score — enter a mark or mark the student absent. Absent leaves the subject out of the pupil's average; 0 counts as a mark.",
-      "other": "%{count} students have no score — enter a mark or mark each student absent. Absent leaves the subject out of the pupil's average; 0 counts as a mark."
+      "one": "%{count} student has no score — enter a mark or mark the student absent. Absent leaves the subject out of the student's average; 0 counts as a mark.",
+      "other": "%{count} students have no score — enter a mark or mark each student absent. Absent leaves the subject out of the student's average; 0 counts as a mark."
     },
     "noStudentsInClass": "No students found in this class",
     "noStudentsHint": "Make sure students are enrolled and assigned to this class",
@@ -6591,11 +6626,11 @@
       "INVALID_PERFORMANCE": "Rate only this activity's criteria.",
       "NO_PERFORMANCE_CRITERIA": "This activity has no rated output.",
       "NOT_SUBMITTED": "Rate after the student submits.",
-      "CLASS_NOT_ASSIGNED": "You are not assigned to this pupil's class.",
+      "CLASS_NOT_ASSIGNED": "You are not assigned to this student's class.",
       "EXPLORATION_NOT_FOUND": "This exploration no longer exists."
     },
     "pupilHeading": "{{name}}'s explorations",
-    "teacherBlurb": "What this pupil chose to explore. Record what you observed, and rate an output against the activity's own criteria.",
+    "teacherBlurb": "What this student chose to explore. Record what you observed, and rate an output against the activity's own criteria.",
     "queued": "Saved on this device; it reaches the school on the next sync.",
     "pending": "waiting to sync"
   },
@@ -7790,5 +7825,1602 @@
     "modTitle": "My pay",
     "modDesc": "Payslips and payroll queries",
     "settingsSub": "Your payslips and payroll queries"
+  },
+  "feeReverse": {
+    "action": "Reverse",
+    "title": "Reverse this payment?",
+    "body": "Payment {{receipt}} of {{amount}} stays on record, and a matching negative entry cancels it. The student's balance goes back up by {{amount}}.",
+    "reasonLabel": "Reason",
+    "reasonPh": "e.g. Entered on the wrong student",
+    "reasonHint": "Required. It is kept with the reversal.",
+    "confirm": "Reverse payment",
+    "done": "Payment reversed",
+    "doneBody": "The balance has been updated.",
+    "failed": "Could not reverse the payment",
+    "alreadyReversed": "This payment has already been reversed.",
+    "isReversal": "This entry is itself a reversal and cannot be reversed.",
+    "badgeReversed": "Reversed",
+    "badgeReversal": "Reversal"
+  },
+  "feeChase": {
+    "entry": "Fee reminders",
+    "entryHint": "Remind families what is outstanding",
+    "title": "Fee reminders",
+    "notAllowed": "Your account cannot send fee reminders.",
+    "mode_overdue": "Overdue",
+    "mode_dueSoon": "Due soon",
+    "mode_all": "Everyone who owes",
+    "modeHint": "Built on the due dates set on the fee structures. Each student is listed separately, so siblings each get their own reminder.",
+    "loadFailed": "Could not load the reminder list.",
+    "nobody": "Nobody to remind for this choice.",
+    "guardian": "Guardian: {{name}}",
+    "dueOn": "Due {{date}}",
+    "noDueDate": "No due date",
+    "overdue": "Overdue",
+    "daysLate": {
+      "one": "{{count}} day late",
+      "other": "{{count}} days late"
+    },
+    "undatedCharges": {
+      "one": "{{count}} charge has no due date",
+      "other": "{{count}} charges have no due date"
+    },
+    "noContact": "No phone or email on file",
+    "alreadyReminded": {
+      "one": "Already reminded in the last day",
+      "other": "Already reminded in the last {{count}} days"
+    },
+    "totalCandidates": {
+      "one": "{{count}} student",
+      "other": "{{count}} students"
+    },
+    "willSend": {
+      "one": "{{count}} will be reminded",
+      "other": "{{count}} will be reminded"
+    },
+    "unreachable": {
+      "one": "{{count}} cannot be reached",
+      "other": "{{count}} cannot be reached"
+    },
+    "recentlyReminded": {
+      "one": "{{count}} reminded recently",
+      "other": "{{count}} reminded recently"
+    },
+    "forceLabel": "Send again to families reminded recently",
+    "forceHint": {
+      "one": "Normally skipped if reminded in the last day.",
+      "other": "Normally skipped if reminded in the last {{count}} days."
+    },
+    "sendN": {
+      "one": "Send {{count}} reminder",
+      "other": "Send {{count}} reminders"
+    },
+    "send": "Send",
+    "confirmTitle": "Send reminders?",
+    "confirmBody": {
+      "one": "{{count}} family will be sent a reminder of what is outstanding.",
+      "other": "{{count}} families will be sent a reminder of what is outstanding."
+    },
+    "sendFailed": "Could not send the reminders",
+    "resultQueued": {
+      "one": "{{count}} reminder queued",
+      "other": "{{count}} reminders queued"
+    },
+    "resultSkippedRecent": {
+      "one": "{{count}} skipped: reminded recently",
+      "other": "{{count}} skipped: reminded recently"
+    },
+    "resultSkippedUnreachable": {
+      "one": "{{count}} skipped: no way to reach the family",
+      "other": "{{count}} skipped: no way to reach the family"
+    },
+    "resultFailed": {
+      "one": "{{count}} could not be queued",
+      "other": "{{count}} could not be queued"
+    },
+    "dismiss": "Dismiss"
+  },
+  "termResults": {
+    "titleTerm": "Term results",
+    "titleAnnual": "Annual results",
+    "subtitleTerm": "Compute, publish and print term averages",
+    "subtitleAnnual": "Compute, publish and print the year's averages",
+    "qaTerm": "Term results",
+    "qaTermSub": "Term averages, ranks and term report cards",
+    "qaAnnual": "Annual results",
+    "qaAnnualSub": "Year averages, promotion and annual report cards",
+    "academicYear": "Academic year",
+    "term": "Term",
+    "termN": "Term {{n}}",
+    "class": "Class",
+    "allClasses": "All classes",
+    "compute": "Compute",
+    "recompute": "Recompute",
+    "publish": "Publish",
+    "unpublish": "Unpublish…",
+    "printClass": "Print class cards",
+    "print": "Print",
+    "sharePdf": "Share PDF",
+    "shareTitle": "Share report cards",
+    "pdfSaved": "PDF saved",
+    "savedTo": "Saved to {{uri}}",
+    "statTotal": "Students",
+    "statAverage": "Class average",
+    "statPassed": "Passed",
+    "statPassRate": "Pass rate",
+    "statPromoted": "Promoted",
+    "average": "Average",
+    "seqShort": "Seq. {{n}}",
+    "pass": "Pass",
+    "fail": "Fail",
+    "published": "Published",
+    "notPublished": "Not published",
+    "promoPromoted": "Promoted",
+    "promoRepeated": "Repeats",
+    "promoConditional": "Conditional",
+    "promoGraduated": "Graduated",
+    "promoPending": "Pending",
+    "pupilFallback": "Student",
+    "rowHint": "Prints or shares this student's report card",
+    "tapToPrint": "Tap a student to print or share their report card.",
+    "pickClassToPrint": "Choose a class to print its report cards.",
+    "staleTitle": {
+      "one": "{{count}} result was computed before marks changed",
+      "other": "{{count}} results were computed before marks changed"
+    },
+    "staleBody": "These averages no longer match the marks behind them. Recompute to bring them up to date.",
+    "staleTag": "Needs recomputing",
+    "noResults": "No results yet",
+    "noResultsAdmin": "Nothing has been computed for this period. Press Compute to calculate the averages.",
+    "noResultsBody": "Nothing has been published for this period yet.",
+    "offlineTitle": "No internet connection",
+    "offlineBody": "Results are computed, published and printed on the server. Connect to the internet to see them.",
+    "errTitle": "Something went wrong",
+    "errLoad": "The results could not be loaded.",
+    "errCompute": "The results could not be computed.",
+    "errPublish": "The results could not be published.",
+    "errUnpublish": "The results could not be unpublished.",
+    "errPrint": "The report card could not be prepared.",
+    "errForbidden": "Your account is not allowed to do this.",
+    "retry": "Try again",
+    "computedTitle": "Compute finished",
+    "computedCount": {
+      "one": "{{count}} student's result computed.",
+      "other": "{{count}} students' results computed."
+    },
+    "computedNone": "Nothing was computed.",
+    "reasonNoSequence": "Nothing was computed: the exams of this term are not attached to any of its sequences. Set the sequence on each exam, then compute again.",
+    "reasonNoMarks": "Nothing was computed: no marks have been entered for this term's sequences yet.",
+    "reasonNoTerms": "Nothing was computed: there are no term results for this year yet. Compute the term results first.",
+    "refusedPublished": "Not recomputed, because their results are already published: {{classes}}. Unpublish them first to recompute.",
+    "publishConfirmTitle": "Publish results?",
+    "publishConfirmClass": "Publish these results for {{className}}? Students and parents will be able to see them.",
+    "publishConfirmAll": "Publish these results for every class? Students and parents will be able to see them.",
+    "publishDoneTitle": "Results published",
+    "publishDone": {
+      "one": "{{count}} result published.",
+      "other": "{{count}} results published."
+    },
+    "unpublishTitle": "Unpublish results",
+    "unpublishBodyTerm": "This class's term results will be hidden from students and parents until they are published again. The figures do not change.",
+    "unpublishBodyAnnual": "This class's annual results will be hidden from students and parents until they are published again. The figures do not change.",
+    "unpublishIssued": "Report cards already issued stay as issued.",
+    "unpublishClass": "Class",
+    "unpublishReasonPh": "Reason (recorded)",
+    "unpublishNeedBoth": "Choose a class and give a reason of at least 4 characters.",
+    "unpublishConfirm": "Unpublish",
+    "unpublishDoneTitle": "Results unpublished",
+    "unpublishDone": {
+      "one": "{{count}} result unpublished.",
+      "other": "{{count}} results unpublished."
+    },
+    "cardReadyTitle": "Report cards ready",
+    "preparing": "Preparing card {{done}} of {{total}}…",
+    "classCardsReady": {
+      "one": "{{count}} report card ready for {{className}}.",
+      "other": "{{count}} report cards ready for {{className}}."
+    },
+    "printSomeFailed": {
+      "one": "{{count}} card could not be prepared.",
+      "other": "{{count}} cards could not be prepared."
+    },
+    "printNone": "No report card could be prepared. Compute the results first.",
+    "previous": "Previous",
+    "next": "Next",
+    "pageOf": "Page {{page}} of {{total}}"
+  },
+  "attDate": {
+    "prevDay": "Previous day",
+    "nextDay": "Next day",
+    "today": "Today",
+    "pastDay": "Past day — correcting an earlier register",
+    "goToday": "Today",
+    "remainingColon": "Unmarked:",
+    "restPresent": "Rest present",
+    "restAbsent": "Rest absent",
+    "offlineOldDay": "Offline: this phone keeps only the last 30 days of registers, so marks already taken for this day may not show here. Saving will overwrite them.",
+    "discardTitle": "Discard unsaved marks?",
+    "discardBody": "Your marks for this day have not been saved. Switching day will discard them.",
+    "discard": "Discard",
+    "keepEditing": "Keep editing",
+    "markedOfTotalOn": "{{marked}} of {{total}} marked that day",
+    "myClassesOn": {
+      "one": "My classes – {{count}} class",
+      "other": "My classes – {{count}} classes"
+    },
+    "savedForDay": "Register dated {{date}}."
+  },
+  "examMore": {
+    "saveDraft": "Save draft",
+    "submit": "Submit",
+    "draftSavedTitle": "Draft saved",
+    "draftSavedOfflineTitle": "Draft saved offline",
+    "draftSavedBody": {
+      "one": "%{count} mark saved as a draft. The subject is not submitted yet — blank cells were left as they were.",
+      "other": "%{count} marks saved as a draft. The subject is not submitted yet — blank cells were left as they were."
+    },
+    "draftSavedOfflineBody": {
+      "one": "%{count} mark saved on this device as a draft. It will upload when you are back online; the subject is not submitted yet.",
+      "other": "%{count} marks saved on this device as a draft. They will upload when you are back online; the subject is not submitted yet."
+    },
+    "searchPh": "Search exams…",
+    "clearSearch": "Clear search",
+    "filtersTitle": "Filters and sort",
+    "close": "Close",
+    "sortBy": "Sort by",
+    "sortedBy": "Sorted: %{sort}",
+    "sortNewest": "Newest first",
+    "sortOldest": "Oldest first",
+    "sortNameAsc": "Name A–Z",
+    "sortNameDesc": "Name Z–A",
+    "sortDateAsc": "Date ↑",
+    "sortDateDesc": "Date ↓",
+    "term": "Term",
+    "term1": "Term 1",
+    "term2": "Term 2",
+    "term3": "Term 3",
+    "class": "Class",
+    "subject": "Subject",
+    "type": "Type",
+    "clearDates": "Clear dates",
+    "showResults": "Show exams",
+    "adjustFilters": "Try adjusting or clearing your filters",
+    "qaArchiveCompleted": "Archive completed exams",
+    "qaArchiveCompletedSub": "Move every completed exam in this list to Archived",
+    "archiving": "Archiving…",
+    "archiveTitle": "Archive completed exams",
+    "archiveAction": "Archive",
+    "noCompletedToArchive": "No completed exams to archive",
+    "archiveConfirm": {
+      "one": "Archive %{count} completed exam?",
+      "other": "Archive %{count} completed exams?"
+    },
+    "archivedCount": {
+      "one": "Archived %{count} exam",
+      "other": "Archived %{count} exams"
+    },
+    "archivedQueued": {
+      "one": "%{count} change is saved on this device and will upload when you are back online.",
+      "other": "%{count} changes are saved on this device and will upload when you are back online."
+    }
+  },
+  "promoMore": {
+    "actionFailed": "That did not work. Try again.",
+    "noPermission": "Only someone allowed to run the end-of-year rollover can start, change, commit or reverse one.",
+    "noResults": {
+      "one": "%{count} class has no published annual results for this year:",
+      "other": "%{count} classes have no published annual results for this year:"
+    },
+    "noResultsHint": "a run would propose every student there as needing a decision.",
+    "progBlurb": "Which class each one leads to, and the bar its students must reach. Destinations are stated here once, because they cannot be guessed from the names — nothing in \"Form 5\" says the next stop is \"Lower Sixth\".",
+    "year": "Academic year",
+    "schoolBar": "School bar (/20)",
+    "schoolBarHint": "For classes without their own bar. Empty: the pass mark (%{passMark}).",
+    "rule": "A student is promoted when the published annual average reaches the class's bar, repeats below it, and graduates from a final-year class. Without a published annual result for every term, the student needs a decision. Promotion exams do not count.",
+    "bar": "Bar (/20)",
+    "barDefault": "%{bar} (default)",
+    "oldAverage": "Old promotion average: %{value} (0–100, not used). Enter a bar out of 20 to confirm one for this year.",
+    "results": "Published annual results",
+    "publishedOf": "%{published} of %{pupils}",
+    "noneOf": "None of %{pupils}",
+    "noStructure": "This year has no academic structure yet; bars cannot be saved until it has one (Settings → Academic structure).",
+    "draftLocks": "A draft promotion run exists for this year. Commit or discard it before changing a bar.",
+    "graduates": "Graduates",
+    "reason": "Reason for changing the bars",
+    "reasonHint": "Recorded in the audit trail with the old and new bars.",
+    "noClasses": "No classes yet."
+  },
+  "ttMore": {
+    "unknownTeacher": "Unknown teacher",
+    "noGaps": "Every teaching period this week has a lesson.",
+    "gapsCount": {
+      "one": "%{count} teaching period still empty",
+      "other": "%{count} teaching periods still empty"
+    },
+    "gapsMore": "+%{count} more",
+    "printTitle": "Print this timetable",
+    "printBody": "Send it to a printer, or share it as a PDF.",
+    "sharePdf": "Share PDF",
+    "pdfSaved": "PDF saved",
+    "savedTo": "Saved to %{uri}",
+    "printFailed": "The timetable could not be prepared for printing."
+  },
+  "approvalsM": {
+    "entry": "Approvals",
+    "title": "Approvals",
+    "notAllowed": "Your account cannot see approval requests.",
+    "loadFailed": "Could not load the approval requests.",
+    "blurbDecider": "Requests waiting for your decision, and everything already decided.",
+    "blurbRequester": "Requests you have raised, and where each one stands.",
+    "waitingCount": {
+      "one": "%{count} waiting",
+      "other": "%{count} waiting"
+    },
+    "raisedOn": "Raised %{date}",
+    "reason": "Reason",
+    "reasonPlaceholder": "Why this is being refused",
+    "byYou": "by you",
+    "threshold": "Needed approval at %{amount} and above",
+    "note": "Note: %{note}",
+    "notApplied": "This was approved but could not be carried out: %{error}",
+    "approve": "Approve",
+    "reject": "Reject",
+    "withdraw": "Withdraw",
+    "approveTitle": "Approve this request?",
+    "approveBody": "%{what} — %{amount}.",
+    "withdrawTitle": "Withdraw this request?",
+    "withdrawBody": "%{what} — %{amount}. Nobody will be asked to decide it.",
+    "rejectTitle": "Reject this request",
+    "rejectBlurb": "%{what} — %{amount}. The person who raised it will see your reason.",
+    "approved": "Approved",
+    "rejected": "Rejected",
+    "withdrawn": "Request withdrawn",
+    "decisionFailed": "The decision could not be saved",
+    "withdrawFailed": "The request could not be withdrawn",
+    "recordedNotApplied": "Recorded, but it did not take effect",
+    "cannotDecideOwn": "You raised this, so somebody else has to decide it",
+    "awaitingOther": "Waiting for an administrator",
+    "noneWaiting": "Nothing is waiting for a decision",
+    "noneWaitingHint": "Requests appear here when an amount goes over one of your approval thresholds.",
+    "noneMatching": "Nothing to show",
+    "filter_pending": "Waiting",
+    "filter_approved": "Approved",
+    "filter_rejected": "Rejected",
+    "filter_all": "Everything",
+    "status_pending": "Waiting",
+    "status_approved": "Approved",
+    "status_rejected": "Rejected",
+    "status_cancelled": "Withdrawn",
+    "kind_expense": "Expense",
+    "kind_refund": "Refund",
+    "kind_waiver": "Fee waiver",
+    "kind_payroll": "Payroll",
+    "kind_agreement": "Fee agreement"
+  },
+  "watchM": {
+    "entry": "Students to watch",
+    "title": "Students to watch",
+    "notAllowed": "Your account cannot see the students to watch.",
+    "loadFailed": "Could not load the students to watch.",
+    "blurb": "Students whose recorded data over the last %{days} days says something may be going wrong — attendance, results, homework and fees, read together. Every flag shows its reasons.",
+    "window": "Window",
+    "lastDays": "Last %{days} days",
+    "allClasses": "All classes",
+    "searchPh": "Search by name or admission number",
+    "signals": "Why they are flagged",
+    "tier_high": "Act now",
+    "tier_medium": "Intervene",
+    "tier_low": "Monitor",
+    "highHint": "Several signals together — talk to the family this week.",
+    "mediumHint": "A clear pattern — the classmaster should follow up.",
+    "lowHint": "One early sign — keep an eye on it.",
+    "empty": "Nobody is flagged",
+    "emptyHint": "No student currently trips any signal. Flags appear as attendance, results, homework and fee records come in.",
+    "noMatch": "No flagged students match these filters",
+    "footnote": "Built only from records the school already keeps — nothing here asked anyone for extra data entry.",
+    "sig_absence": "Absent %{absent} of %{marked} marked days",
+    "sig_late": "Late %{late} times",
+    "sig_failed_exam": "Failed the last exam (%{average}/20, pass mark %{passMark})",
+    "sig_grade_drop": "Average fell %{from} → %{to} /20",
+    "sig_subjects_failed": {
+      "one": "%{count} subject failed",
+      "other": "%{count} subjects failed"
+    },
+    "sig_missing_homework": "%{missing} of %{assigned} assignments not handed in",
+    "sig_fees_outstanding": "Owes %{balance}, of which %{overdue} is overdue",
+    "sig_fees_outstanding_all": "Owes %{balance}, all of it overdue",
+    "sig_fees_owed": "Owes %{balance}",
+    "source_named": "%{exam}",
+    "source_dated": "%{exam}, %{date}",
+    "source_drop": "%{from} → %{exam}",
+    "source_dropDated": "%{from} → %{exam}, %{date}"
+  },
+  "portalCodesM": {
+    "entry": "Portal access",
+    "title": "Portal access",
+    "notAllowed": "Your account cannot issue guardian codes.",
+    "loadFailed": "Could not load the guardian codes.",
+    "studentsFailed": "Could not load the list of students.",
+    "blurb": "Give a guardian a code to see their children's fees, results and attendance. One code can cover several children. Codes are shown once — write it down before closing.",
+    "portalWhere": "Parents sign in with the code in the parent portal, from this app's sign-in screen or the school's website.",
+    "covers": "Covers",
+    "noStudent": "Linked to no student",
+    "noStudentCount": {
+      "one": "%{count} code is linked to no current student — revoke it or link it to a child.",
+      "other": "%{count} codes are linked to no current student — revoke them or link them to a child."
+    },
+    "hasAccess": "Has access",
+    "noAccess": "No access",
+    "revoked": "Revoked",
+    "endingIn": "ending %{hint}",
+    "lastOpened": "Last opened: %{date}",
+    "neverShort": "Never",
+    "issue": "Issue code",
+    "issueFailed": "The code could not be issued",
+    "reissue": "Issue a new code",
+    "reissueTitle": "Issue a new code?",
+    "reissueBody": "The old code stops working and the guardian is signed out. The new code covers the same children.",
+    "revoke": "Revoke",
+    "revokeTitle": "Revoke portal access?",
+    "revokeBody": "The guardian is signed out immediately and the code stops working.",
+    "revokeFailed": "The access could not be revoked",
+    "newAccess": "New guardian code",
+    "newShort": "New",
+    "guardianLabel": "Who is this for?",
+    "guardianHint": "A name the office will recognise — \"Mrs Tem (672 44 79 79)\".",
+    "guardianPh": "Mrs Tem (672 44 79 79)",
+    "pickChildren": "Choose the children this code covers",
+    "childrenHint": "One code covers a whole family, so a parent signs in once. Tick each brother and sister.",
+    "searchChild": "Search by name or admission number",
+    "guardianOf": "Guardian: %{name}",
+    "selectedCount": {
+      "one": "%{count} child selected",
+      "other": "%{count} children selected"
+    },
+    "noAccess2": "No guardian codes yet",
+    "noAccessHint": "Issue one so a parent can see their children's fees, results and attendance.",
+    "newCodeTitle": "Write this code down",
+    "newCodeBody": "This is the only time it will be shown. If it is lost, issue a new one.",
+    "copy": "Copy",
+    "copied": "Copied"
+  },
+  "msgAuditM": {
+    "entry": "Message audit",
+    "title": "Message audit",
+    "blurb": "Find conversations across the school. Reading one is recorded.",
+    "adminOnly": "Message auditing is limited to administrators.",
+    "loadFailed": "Could not search the conversations.",
+    "threadFailed": "Could not open this conversation.",
+    "searchPh": "Search by name — staff, student, or a student's parent",
+    "noneFound": "No conversations found.",
+    "directConversation": "Direct conversation",
+    "conversationOf": "%{kind} conversation",
+    "andMore": {
+      "one": "%{names} and %{count} more",
+      "other": "%{names} and %{count} more"
+    },
+    "people": {
+      "one": "%{count} person",
+      "other": "%{count} people"
+    },
+    "lastActivity": "last activity %{date}",
+    "read": "Read",
+    "openedAsAudit": {
+      "one": "%{count} participant · audit view",
+      "other": "%{count} participants · audit view"
+    },
+    "auditNotice": "This read is recorded. Deleted messages are shown in full here — that is the point of an audit — and are not visible to participants.",
+    "unknownSender": "Unknown",
+    "composed": "composed %{date}",
+    "deleted": "DELETED",
+    "noText": "(no text)",
+    "noMessages": "This conversation has no messages.",
+    "kind_direct": "Direct",
+    "kind_class": "Class",
+    "kind_subject": "Subject",
+    "kind_group": "Group",
+    "role_super_admin": "Administration",
+    "role_school_admin": "Administration",
+    "role_admin": "Administration",
+    "role_bursar": "Bursary",
+    "role_teacher": "Teacher",
+    "role_student": "Student",
+    "role_guardian": "Parent/Guardian"
+  },
+  "feeMore": {
+    "penEntry": "Late fees",
+    "penEntryHint": "Preview and add the late fee your fee structures define",
+    "penTitle": "Add late fees",
+    "penNotAllowed": "Your account cannot add late fees.",
+    "penWarning": "This adds a charge to each family's bill. It cannot be undone from here — a late fee raised in error has to be voided on the student's account.",
+    "penLoadFailed": "Could not load the late-fee list.",
+    "penOwesSince": {
+      "one": "Owes %{amount}, %{count} day late",
+      "other": "Owes %{amount}, %{count} days late"
+    },
+    "penRulePercent": "%{rate}% of what is owed",
+    "penRuleFixed": "%{amount} fixed",
+    "penNobody": "No late fees to add",
+    "penNobodyHint": "A late fee appears here once a fee structure with a late-fee rule has passed its due date and its grace period.",
+    "penTotal": "Total %{amount}",
+    "penRaiseN": {
+      "one": "Add %{count} late fee",
+      "other": "Add %{count} late fees"
+    },
+    "penConfirmTitle": "Add late fees?",
+    "penConfirmBody": {
+      "one": "%{count} late fee, %{amount} in total, will be added to the student's bill.",
+      "other": "%{count} late fees, %{amount} in total, will be added to the students' bills."
+    },
+    "penConfirm": "Add",
+    "penRaised": {
+      "one": "%{count} late fee added",
+      "other": "%{count} late fees added"
+    },
+    "penFailed": "The late fees could not be added",
+    "planTitle": "Instalment plan",
+    "planNone": "This family pays the whole balance by the due date on their fee structure.",
+    "planAgree": "Agree a plan",
+    "planAgreeTitle": "Agree an instalment plan",
+    "planChangeTitle": "Propose a change to this agreement",
+    "planBlurb": "A schedule for this student that replaces the general fee structure's dates once an administrator approves it. It changes when fees are due, never how much — use a waiver to reduce a bill.",
+    "planCovers": "The schedule covers",
+    "planCoversTotal": "The year's fees (%{amount})",
+    "planCoversBalance": "What is outstanding (%{amount})",
+    "planSplit": "Split into",
+    "planInstalmentAmount": "Instalment %{n} amount",
+    "planInstalmentDate": "Instalment %{n} due date",
+    "planAddInstalment": "Add an instalment",
+    "planTotalMatches": "The instalments add up to the amount the schedule covers",
+    "planTotalMismatch": "The instalments come to %{planned}, but must add up to %{target}",
+    "planDatesOutOfOrder": "Each instalment must be due on or after the one before it.",
+    "planEffectiveFrom": "In force from",
+    "planEffectiveFromHint": "Optional — from approval if left empty.",
+    "planExpiresAt": "Expires on",
+    "planExpiresAtHint": "Optional — after this day the general schedule applies again.",
+    "planClearDate": "Clear this date",
+    "planDatesBackwards": "The agreement would expire before it starts.",
+    "planReason": "Why the school agreed to this",
+    "planReasonHint": "Asked about a year later by an auditor, or by the next bursar deciding whether to grant another.",
+    "planReasonPh": "Hardship — father lost work, agreed with the principal",
+    "planNotes": "Notes",
+    "planNotesHint": "Optional — where the signed agreement is kept, conditions, contacts.",
+    "planApprovalNote": "Sent to the approvals queue. Until an administrator other than you approves it, the general schedule still applies — at the gate, in reminders and for late fees.",
+    "planProposeChange": "Propose a change",
+    "planSentForApproval": "Agreement sent for approval",
+    "planChangeSent": "Change sent for approval",
+    "planSaveFailed": "The plan could not be saved",
+    "planPendingApproval": "Awaiting approval",
+    "planPendingApprovalHint": "Not in force until an administrator approves it. Until then this student is measured against the general schedule.",
+    "planNotInForce": "Not in force",
+    "planNotInForceHint": "Outside its dates, so the general schedule applies today.",
+    "planOnTrack": "On track",
+    "planOnTrackHint": "While this family keeps to the plan they are not sent reminders and not charged late fees.",
+    "planBehind": "%{amount} behind",
+    "planBehindHint": "They have fallen behind the agreed schedule, so reminders and late fees apply again.",
+    "planChangePending": "Change awaiting approval",
+    "planChangePendingHint": "Proposed change — the schedule above applies until it is approved:",
+    "planSummary": {
+      "one": "%{count} instalment, %{total} in total",
+      "other": "%{count} instalments, %{total} in total"
+    },
+    "planBasisBalance": "covers what was outstanding when agreed",
+    "planInForce": "In force %{from} – %{until}",
+    "planNoExpiry": "no expiry",
+    "planCovered": "Covered",
+    "planHistory": {
+      "one": "History (%{count} entry)",
+      "other": "History (%{count} entries)"
+    },
+    "planAction_created": "Proposed",
+    "planAction_change_proposed": "Change proposed",
+    "planAction_approved": "Approved",
+    "planAction_rejected": "Rejected",
+    "planAction_change_approved": "Change approved",
+    "planAction_change_rejected": "Change rejected",
+    "planAction_cancelled": "Cancelled",
+    "planAction_completed": "Completed",
+    "planCancel": "Cancel the plan",
+    "planCancelTitle": "Cancel this instalment plan",
+    "planCancelBlurb": "From now on this family is measured against the original due date on their fee structure, which means reminders and late fees apply as normal. The plan stays on the record.",
+    "planCancelPh": "Stopped paying, no contact since November",
+    "planCancelled": "Plan cancelled",
+    "planCancelFailed": "The plan could not be cancelled",
+    "waivedOff": "Waived %{amount}",
+    "studentsOwing": {
+      "one": "%{count} student owes fees",
+      "other": "%{count} students owe fees"
+    },
+    "overdueOfIt": "%{amount} of it overdue",
+    "overduePupils": {
+      "one": "%{count} student late (%{families})",
+      "other": "%{count} students late (%{families})"
+    },
+    "families": {
+      "one": "%{count} family",
+      "other": "%{count} families"
+    },
+    "noneOverdue": "Nothing overdue yet",
+    "offlineFigures": "Figures from this phone. Overdue amounts need a connection.",
+    "noClass": "No class",
+    "owingCount": {
+      "one": "%{count} owing",
+      "other": "%{count} owing"
+    },
+    "overdueCount": {
+      "one": "%{count} overdue",
+      "other": "%{count} overdue"
+    },
+    "overdueAmount": "%{amount} overdue",
+    "penaltyTitle": "Late fee",
+    "penaltyMode": "Charge for paying late",
+    "penaltyMode_none": "No late fee",
+    "penaltyMode_fixed": "A fixed amount",
+    "penaltyMode_percent": "A percentage of what is owed",
+    "penaltyAmount": "Amount (XAF)",
+    "penaltyRate": "Percentage",
+    "penaltyRateHint": "Of whatever is still unpaid when it is applied",
+    "penaltyGrace": "Grace period (days)",
+    "penaltyGraceHint": "Days after the due date before a late fee may be added",
+    "itemLabelFrPh": "Frais de scolarité",
+    "errPenaltyMode": "The late fee must be none, a fixed amount or a percentage.",
+    "errPenaltyAmount": "The late fee must be a whole number.",
+    "errPenaltyPercent": "A percentage late fee cannot exceed 100.",
+    "errPenaltyGrace": "The grace period must be a whole number of days from 0 to 365."
+  },
+  "financeMore": {
+    "payroll": {
+      "blurb": "Generate a month, check it, then confirm. Nobody is paid until you confirm.",
+      "readOnlyNote": "You can see the payroll. Preparing and paying it needs the payroll permission.",
+      "generate": "Generate month",
+      "month": "Month",
+      "prevMonth": "Previous month",
+      "nextMonth": "Next month",
+      "draftNotice": "These are drafts. Nobody has been paid yet.",
+      "generated": "Draft payslips generated.",
+      "review": "Review",
+      "back": "All runs",
+      "staffLabel": "Staff",
+      "base": "Base pay",
+      "allowances": "Allowances",
+      "deductions": "Deductions",
+      "gross": "Gross",
+      "net": "Net",
+      "payslipNo": "Payslip no. %{no}",
+      "pendingNumber": "Number assigned on confirmation",
+      "noLines": "No lines yet.",
+      "detailFailed": "Payslips need a connection. Pull down to try again.",
+      "confirmRun": "Confirm and pay",
+      "confirmTitle": "Confirm this payroll?",
+      "confirmBody": "Every draft payslip becomes a payment and is given a payslip number. Reversing afterwards is possible but leaves both entries on the record.",
+      "confirmTotals": "This run will pay:",
+      "confirmExcluded": {
+        "one": "%{count} line excluded and will not be paid.",
+        "other": "%{count} lines excluded and will not be paid."
+      },
+      "method": "Payment method",
+      "confirmedToast": "Payroll confirmed.",
+      "reverseRun": "Reverse run",
+      "reverseTitle": "Reverse this payroll run?",
+      "reverseBody": "A mirror payslip is added for every row. The originals stay exactly as issued.",
+      "reverseReason": "Why is this being reversed?",
+      "reversedToast": "Payroll reversed.",
+      "reversedNotice": "Reversed on %{date}. Reason: %{reason}",
+      "adjustmentBadge": "Adjustment %{n}",
+      "adjustmentNotice": "This adjustment holds only differences against the confirmed month. Use negative amounts to reduce what was paid.",
+      "addAdjustment": "Add adjustment",
+      "adjustmentTitle": "Open an adjustment?",
+      "adjustmentBody": "Creates a supplementary run for this month that holds only the differences — for example an underpaid teacher — without reversing the payslips already issued.",
+      "adjustmentCreated": "Adjustment opened. Add the lines that need correcting.",
+      "editLine": "Edit",
+      "editLineTitle": "Edit payslip line",
+      "editLineHint": "This change applies to this payslip only. The staff member's salary record is not changed.",
+      "deltaHint": "Enter the difference only — a negative amount reduces what was paid.",
+      "editedBadge": "Edited",
+      "excludedBadge": "Excluded",
+      "exclude": "Exclude",
+      "include": "Include",
+      "hoursWorked": "Hours worked",
+      "periodsTaught": "Periods taught",
+      "periodsHint": "Each period is paid as one hour × %{rate}",
+      "hoursHint": "× %{rate}/h",
+      "hoursLine": "%{hours} h × %{rate}/h",
+      "periodsLine": {
+        "one": "%{count} period × %{rate}",
+        "other": "%{count} periods × %{rate}"
+      },
+      "note": "Note",
+      "notePlaceholder": "Why was this changed?",
+      "addLine": "Add line",
+      "addLineTitle": "Add a payslip line",
+      "addAllowance": "Add allowance",
+      "addDeduction": "Add deduction",
+      "lineLabel": "Label",
+      "amount": "Amount",
+      "staffMember": "Staff member",
+      "noStaffLeft": "Everybody on the staff list already has a line on this run.",
+      "staffFailed": "The staff list could not be loaded.",
+      "lineSaved": "Line saved.",
+      "regenerate": "Regenerate draft",
+      "regenerateTitle": "Regenerate this draft?",
+      "regenerateBody": "Lines you have not edited are rebuilt from the current salary records. Edited lines are kept as they are, and exclusions stay.",
+      "regeneratedToast": "Draft regenerated: %{recomputed} recomputed, %{kept} kept, %{added} added, %{removed} removed.",
+      "discard": "Discard draft",
+      "discardTitle": "Discard this draft?",
+      "discardBody": "The draft and all its lines are deleted. Nobody has been paid from it, and the month can be generated again.",
+      "discardedToast": "Draft discarded."
+    },
+    "review": {
+      "send": "Send to staff for review",
+      "sendAgain": "Send for review again",
+      "sendTitle": "Send this payroll to staff for review?",
+      "sendBody": "Each person on this run will see only their own line under My pay and can raise queries until the review period ends. You can keep editing lines; they always see the current figures. The run cannot be approved or paid until the review is over and every query is answered.",
+      "sentToast": {
+        "one": "Sent to %{count} staff member for %{days} days.",
+        "other": "Sent to %{count} staff members for %{days} days."
+      },
+      "closeEarly": "Close review early",
+      "closeTitle": "Close the review now?",
+      "closeBody": "Staff will no longer be able to raise queries on this run, and it can then be approved or paid.",
+      "closedToast": "Review closed.",
+      "holdOpen": "With staff for review until %{date}",
+      "holdQueries": {
+        "one": "%{count} staff query is still unanswered",
+        "other": "%{count} staff queries are still unanswered"
+      },
+      "openNotice": "With staff for review until %{date}.",
+      "closedNotice": "Staff review closed on %{date}.",
+      "openQueries": {
+        "one": "%{count} open query",
+        "other": "%{count} open queries"
+      },
+      "allAnswered": "Every query has been answered.",
+      "noQueries": "No queries raised.",
+      "inReviewBadge": "In review"
+    },
+    "query": {
+      "kind": {
+        "marked_absent": "Marked absent but taught",
+        "replacement": "Replaced a colleague",
+        "other": "Other"
+      },
+      "periodCount": {
+        "one": "%{count} period",
+        "other": "%{count} periods"
+      },
+      "replacedWho": "for %{name}",
+      "status": {
+        "open": "Open",
+        "accepted": "Accepted",
+        "rejected": "Rejected",
+        "withdrawn": "Withdrawn"
+      },
+      "periodsAdded": {
+        "one": "+%{count} period added",
+        "other": "+%{count} periods added"
+      },
+      "response": "Answer",
+      "accept": "Accept",
+      "reject": "Reject",
+      "acceptTitle": "Accept this query?",
+      "rejectTitle": "Reject this query?",
+      "acceptAddsHint": "The periods below are added to this teacher's line at their hourly rate (one period is paid as one hour). You can still edit the line afterwards.",
+      "acceptNoPayHint": "Accepting records your answer only. Edit the line if the pay needs to change.",
+      "periodsToAdd": "Periods to add (0 to 20)",
+      "rejectReason": "Why is it rejected? The staff member will see this.",
+      "responseOptional": "Answer (optional)",
+      "answeredToast": "Query answered.",
+      "openBadge": "Query"
+    },
+    "shared": {
+      "searchStaff": "Search staff…",
+      "noStaff": "No staff member matches.",
+      "code": "Code"
+    },
+    "salaries": {
+      "title": "Salaries",
+      "blurb": "What each staff member is owed. A raise closes the old figure, so past payslips stay true.",
+      "readOnlyNote": "You can see salaries in order to prepare the payroll. Setting what somebody is paid is an administrator's decision.",
+      "setSalary": "Set salary",
+      "editSalary": "Correct this salary",
+      "none": "No salaries set",
+      "noneHint": "Set a salary for a staff member before running payroll.",
+      "failed": "Salaries need a connection. Pull down to try again.",
+      "staff": "Staff member",
+      "effectiveFrom": "Effective from",
+      "effectiveOn": "From %{date}",
+      "replaceWarning": "This replaces the current salary from that date. The old figure is kept for past payslips.",
+      "editHint": "Corrects the salary in force rather than replacing it. Only possible until a payslip has been paid against it.",
+      "payType": "Pay type",
+      "payTypeMonthly": "Fixed monthly salary",
+      "payTypeHourly": "Paid by the hour",
+      "baseMonthly": "Monthly base pay",
+      "baseHourly": "Hourly rate",
+      "amountHint": "Whole francs only — XAF has no centimes.",
+      "hourlyHint": "Whole XAF per hour. Each month, every timetabled period the teacher taught counts as one hour: their periods on days the staff register marks them present, or on a late day the periods starting after check-in.",
+      "hourlyPreviewNote": "Hourly pay: these totals depend on the periods taught. The payslip's base is the rate × the timetabled periods on the days the teacher was marked present that month.",
+      "perHour": "/h",
+      "base": "Base pay",
+      "allowances": "Allowances",
+      "deductions": "Deductions",
+      "gross": "Gross",
+      "net": "Net",
+      "addAllowance": "Add allowance",
+      "addDeduction": "Add deduction",
+      "label": "Label",
+      "amount": "Amount",
+      "saved": "Salary saved.",
+      "modTitle": "Salaries",
+      "modDesc": "What each staff member is owed"
+    },
+    "bursar": {
+      "title": "Finance",
+      "subtitle": "What is owed, what came in, and what went out.",
+      "academicYear": "Academic year %{year}",
+      "reportFailed": "The financial summary could not be loaded. The figures below may be incomplete.",
+      "stale": "No signal — showing the figures this phone last fetched (%{date}).",
+      "expected": "Expected",
+      "expectedNote": "Billed this year, less waivers",
+      "collected": "Collected",
+      "rate": "%{rate}% of what was billed",
+      "rateUnknown": "Nothing billed yet",
+      "outstanding": "Outstanding",
+      "owingStudents": {
+        "one": "%{count} student still owes",
+        "other": "%{count} students still owe"
+      },
+      "waived": "Waived",
+      "waivedNote": "Reduced or written off",
+      "approvalsTitle": "Approvals",
+      "approvalsWaiting": "waiting for a decision",
+      "approvalsMine": "%{total} raised by you",
+      "todayTitle": "Today",
+      "todayNote": "Money that moved today. The figures above are the position for the whole year, and the two are not comparable.",
+      "fullReport": "Full report",
+      "collectedToday": "Collected today",
+      "payments": {
+        "one": "%{count} payment",
+        "other": "%{count} payments"
+      },
+      "spentToday": "Spent today",
+      "spentBreakdown": "%{expenses} expenses, %{payroll} payroll",
+      "netToday": "Net today",
+      "arrearsTitle": "Who owes",
+      "seeAll": "See all %{total}",
+      "nobodyOwes": "Nothing outstanding",
+      "arrearsOffline": "The list of who owes needs a connection.",
+      "loading": "Loading…",
+      "expensesTitle": "Recent spending",
+      "recordExpense": "Record an expense",
+      "noExpenses": "No expenses recorded yet",
+      "untitledExpense": "Expense",
+      "payrollTitle": "Payroll",
+      "openPayroll": "Open payroll",
+      "staffCount": {
+        "one": "%{count} member of staff",
+        "other": "%{count} staff"
+      },
+      "noPayroll": "No payroll has been run yet",
+      "runStatus": {
+        "draft": "Draft",
+        "approved": "Approved",
+        "confirmed": "Confirmed",
+        "reversed": "Reversed"
+      }
+    }
+  },
+  "settingsMore": {
+    "tabs": {
+      "secAcademicStructure": "Academic structure",
+      "secCalculationRules": "Calculation rules",
+      "secReportLayout": "Report card sections",
+      "secPermissions": "Permissions",
+      "secApprovals": "Approvals"
+    },
+    "common": {
+      "save": "Save",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "confirm": "Confirm",
+      "remove": "Remove",
+      "done": "Done",
+      "copy": "Copy",
+      "copied": "Copied",
+      "email": "Email address",
+      "fullName": "Full name",
+      "role": "Role",
+      "loadFailed": "Could not load settings",
+      "saveFailed": "Could not save",
+      "somethingWrong": "Something went wrong",
+      "failed": "Failed"
+    },
+    "grading": {
+      "minOf20": "Min (/20)",
+      "maxOf20": "Max (/20)",
+      "remarkEn": "Remark (English)",
+      "remarkFr": "Remark (French)",
+      "gradeBands": "Grade bands",
+      "bandInvalid": "Each band's min and max must be numbers from 0 to 20.",
+      "bandsHint": "Edit each band's range out of 20 and both remarks. A report card prints the remark in the reader's language; an empty French remark uses the English one."
+    },
+    "admins": {
+      "adminUsers": {
+        "one": "Account (%{count})",
+        "other": "Accounts (%{count})"
+      },
+      "addAdmin": "Add account",
+      "resetPasswordConfirm": "Issue a new temporary password for %{name}? Their current one stops working immediately.",
+      "restoreConfirm": "Restore %{name}'s account? Their records come back with it, and a new temporary password is issued.",
+      "cannotRemoveSelf": "You cannot remove yourself",
+      "removeAdminConfirm": "Remove %{name}?",
+      "adminRemoved": "Account removed",
+      "you": "(You)",
+      "removed": "Removed",
+      "restore": "Restore",
+      "resetPassword": "Reset password",
+      "removeAccount": "Remove account",
+      "noAdmins": "No admin or bursar accounts yet.",
+      "accountRestored": "Account restored",
+      "credentials": "Sign-in details",
+      "accountRestoredBody": "%{name} is active again as %{role}, with everything previously recorded against their account. Give them the password below — the old one no longer works.",
+      "accountReadyBody": "%{name} can now sign in as %{role}. These are their sign-in details.",
+      "signsInWithEmail": "This is what they sign in with.",
+      "tempPassword": "Temporary password",
+      "mustChangeOnFirstSignIn": "They will be asked to choose their own on first sign-in.",
+      "emailSentTo": "Their details have also been emailed to %{email}.",
+      "emailNotSent": "No email was sent, so this password is the only copy — write it down or copy it before closing. Recovering it means resetting the account.",
+      "addAnother": "Add another",
+      "adminName": "Full name",
+      "adminEmailPh": "admin@school.com",
+      "schoolAdmin": "School Admin",
+      "roleBursar": "Bursar",
+      "roleBursarHint": "Runs the school finances: fees, payments, receipts, expenses, payroll and financial reports. Cannot change grades, classes, results or these settings.",
+      "roleAdminHint": "Runs the school: staff and student accounts, classes, subjects, grading, results and every setting on this page.",
+      "creating": "Creating…",
+      "createAdmin": "Create account",
+      "nameEmailRequired": "Name and email are required"
+    },
+    "structure": {
+      "title": "Academic Structure",
+      "description": "Configure the term and sequence layout for your academic year. Each term has 2 sequences with configurable weights and assessment types.",
+      "academicYear": "Academic year",
+      "term": "Term",
+      "termName": "Term name",
+      "weightPct": "Weight",
+      "sequences": "Sequences",
+      "assessmentType": "Assessment type",
+      "promoYes": "Promo",
+      "promoNo": "Promo",
+      "globalSettings": "Global Settings",
+      "passMark": "Pass mark",
+      "maxAbsences": "Max absences",
+      "noLimit": "No limit",
+      "weightsMustSum": "Term weights sum to %{sum}% — they should total 100%.",
+      "saved": "Academic structure saved",
+      "loadFailed": "Could not load academic structure.",
+      "type_test": "Test",
+      "type_practical": "Practical",
+      "type_promotion_exam": "Promotion Exam",
+      "termComputed": "Term results computed",
+      "termPublished": "Term results published",
+      "annualComputed": "Annual results computed",
+      "annualPublished": "Annual results published",
+      "addTerm": "Add a term",
+      "removeTerm": "Remove this term",
+      "addSequence": "Add a sequence",
+      "removeSequence": "Remove this sequence",
+      "newTermName": "Term %{n}",
+      "newSequenceName": "Sequence %{n}",
+      "shapeHint": "A year has 1 to %{terms} terms (for example semesters) and up to %{sequences} sequences in all; every term needs at least one. A term or sequence that already has exams cannot be removed or moved.",
+      "promoNotUsed": "Not used to decide promotion. Promotion uses the annual average and the class bar.",
+      "seqShort": "Seq %{n}"
+    },
+    "rules": {
+      "title": "How results are calculated",
+      "intro": "The same for every school. Nothing here is a setting: a school sets its promotion bars, on Promotion → Progression.",
+      "year": "Academic year",
+      "statement": {
+        "sequence": "Sequence average: each subject's mark out of 20 (CA blended in by the school's CA/paper split when CA is on; the paper alone when CA is off), weighted by the subject's coefficient.",
+        "absent": "A subject marked absent or exempt, or with no paper mark, is left out — mark and coefficient. A 0 entered by a teacher is a real 0 and counts. A student with no paper mark in any subject has no sequence result.",
+        "grading": "Term and annual results carry the school's own grade bands, the same bands the report card prints under them.",
+        "promotion": "Promotion: the published annual average, out of 20, against the class's bar for the year. At or above the bar: promoted. Below: repeats. Final-year class: graduates. No published annual result, or a term of the year not published: needs a decision. Promotion exams do not count.",
+        "published": "A published result is never recomputed. To correct one, unpublish it first; the change is then computed the same way."
+      },
+      "defaultBarSchool": "A class without its own bar is judged against the school's bar: %{bar}/20.",
+      "defaultBarPassMark": "A class without its own bar is judged against the pass mark: %{bar}/20.",
+      "editBars": "Set the bars on Promotion → Progression.",
+      "counts": "This year: %{published} published results (kept exactly as issued) and %{unpublished} unpublished (computed this way the next time they are processed).",
+      "unavailable": "The year's rules could not be read."
+    },
+    "layout": {
+      "title": "Report card sections",
+      "intro": "Choose which sections the school's report cards print. Hidden sections are still computed, stored and published — they are only not printed.",
+      "defaultLayout": "Default: every section",
+      "version": "Version %{version}",
+      "presentationOnly": "Each change is saved as a new version. Cards already issued keep the version they were issued with.",
+      "templatePrintsIt": "The school's own card template prints this section regardless; edit the template to hide it.",
+      "takesEffect": "Applies to cards printed or issued after saving.",
+      "confirmTitle": "Save the report card sections",
+      "confirmMessage": "This becomes version %{version}. Hidden: %{hidden}. Cards already issued keep their version; new cards use this one.",
+      "nothingHidden": "nothing",
+      "saved": "Report card sections saved as version %{version}",
+      "unchanged": "Nothing to change",
+      "saveFailed": "Could not save the report card sections",
+      "unavailable": "The report card sections could not be loaded.",
+      "history": "Versions",
+      "hiddenCount": {
+        "one": "%{count} section hidden",
+        "other": "%{count} sections hidden"
+      },
+      "section": {
+        "watermark": {
+          "label": "School logo behind the card",
+          "desc": "The school's logo printed faintly behind every card."
+        },
+        "header": {
+          "label": "Header",
+          "desc": "Ministry, school name, logo, motto, the card's title and the exam or year."
+        },
+        "studentInfo": {
+          "label": "Student details",
+          "desc": "Name, admission number, gender, date of birth, class and year."
+        },
+        "results": {
+          "label": "Academic results",
+          "desc": "The subject table: marks, coefficients, grades, remarks, positions and totals."
+        },
+        "performance": {
+          "label": "Performance",
+          "desc": "Rank, average, overall grade and, on the annual card, the decision."
+        },
+        "classProfile": {
+          "label": "Class profile",
+          "desc": "Class average, highest and lowest."
+        },
+        "conduct": {
+          "label": "Conduct",
+          "desc": "The work, behaviour and observation boxes filled in by hand."
+        },
+        "remarks": {
+          "label": "Remarks and signatures",
+          "desc": "The class teacher's and principal's remarks with signature lines."
+        },
+        "verification": {
+          "label": "Verification code",
+          "desc": "The QR code and verification code, when one exists."
+        },
+        "footer": {
+          "label": "Footer",
+          "desc": "Date of issue and school name."
+        }
+      }
+    },
+    "perm": {
+      "title": "Who may do what",
+      "intro": "Each role starts with the capabilities its job needs. Adjust them here when your school works differently — a bursar who also runs the gate, or a teacher who should not print transcripts.",
+      "lockedIntro": "Some capabilities cannot be changed. They are shown with a lock and the reason, because they are what keeps the roles separate: the person who collects the money is never the person who can change a grade.",
+      "locked": "Locked",
+      "reset": "Discard changes",
+      "saved": "Permissions updated",
+      "saveFailed": "Could not save permissions",
+      "loadFailed": "Could not load permissions",
+      "unavailable": "Permissions are not available for this school.",
+      "takesEffect": "Takes effect on each person's next request — nobody needs to sign in again.",
+      "addedToDefault": "added",
+      "removedFromDefault": "removed",
+      "heldCount": "%{held} of %{total} capabilities",
+      "role": {
+        "bursar": "Bursar",
+        "teacher": "Teacher"
+      },
+      "module": {
+        "platform": "The platform",
+        "fees": "Student fees",
+        "expenses": "Expenses",
+        "payroll": "Payroll",
+        "finance": "Financial reports",
+        "students": "Students",
+        "teachers": "Teachers",
+        "users": "Accounts",
+        "classes": "Classes",
+        "school": "School details",
+        "timetable": "Timetable",
+        "periods": "Periods",
+        "attendance": "Attendance",
+        "exams": "Exams",
+        "results": "Results",
+        "reports": "Report cards",
+        "promotion": "End of year",
+        "documents": "Printing",
+        "exports": "Exports",
+        "gate": "Gate",
+        "announcements": "Announcements",
+        "messages": "Messages",
+        "insights": "Students to watch",
+        "interventions": "Student support",
+        "homework": "Homework",
+        "quiz": "Quizzes",
+        "permissions": "Permissions",
+        "approvals": "Approvals",
+        "subjects": "Subjects",
+        "dashboard": "Dashboard",
+        "settings": "School settings"
+      },
+      "key": {
+        "platform": {
+          "schools": "See every school on the platform",
+          "manageSchools": "Create, describe and switch schools on or off",
+          "dashboard": "Figures across all schools",
+          "audit": "Read the platform audit log",
+          "manageAdmins": "Manage the platform's own administrators"
+        },
+        "fees": {
+          "view": "See the fee ledger",
+          "manage": "Set fees and record payments",
+          "refund": "Give money back",
+          "waive": "Reduce or write off a charge",
+          "remind": "Send fee reminders",
+          "penalize": "Add late fees",
+          "plan": "Agree instalment plans"
+        },
+        "expenses": {
+          "view": "See expenses",
+          "manage": "Record and void expenses"
+        },
+        "payroll": {
+          "view": "See payroll and salaries",
+          "process": "Prepare and pay payroll",
+          "setSalary": "Set what staff are paid"
+        },
+        "finance": {
+          "reports": "See financial reports"
+        },
+        "students": {
+          "view": "See the student roster",
+          "viewTaught": "See my own students",
+          "manage": "Add and edit students",
+          "admit": "Approve or reject applications",
+          "delete": "Delete a student",
+          "viewFull": "See a full student record"
+        },
+        "teachers": {
+          "manage": "Manage staff and assignments",
+          "view": "See the staff list"
+        },
+        "users": {
+          "manage": "See and manage accounts"
+        },
+        "classes": {
+          "view": "See the class list",
+          "manage": "Add and remove classes"
+        },
+        "school": {
+          "view": "See the school letterhead"
+        },
+        "timetable": {
+          "view": "See the timetable",
+          "manage": "Change the timetable"
+        },
+        "periods": {
+          "view": "See the periods",
+          "manage": "Change the school day"
+        },
+        "attendance": {
+          "view": "See attendance",
+          "mark": "Mark the student register",
+          "markStaff": "Mark the staff register"
+        },
+        "exams": {
+          "view": "See exams",
+          "manage": "Create and lock exams"
+        },
+        "results": {
+          "view": "See results and report cards",
+          "edit": "Enter and change marks",
+          "publish": "Publish and reissue results"
+        },
+        "reports": {
+          "viewIssued": "See issued report cards",
+          "manage": "Change report-card templates"
+        },
+        "promotion": {
+          "run": "Promote the school"
+        },
+        "documents": {
+          "print": "Print class lists and transcripts",
+          "manage": "Photos, verification and guardian codes"
+        },
+        "exports": {
+          "roster": "Export the student roster",
+          "finance": "Export financial records",
+          "academic": "Export class history"
+        },
+        "gate": {
+          "scan": "Scan at the gate",
+          "manage": "Reissue cards and send alerts",
+          "verify": "See fee compliance at the gate",
+          "authorize": "Authorize a student past the gate"
+        },
+        "announcements": {
+          "view": "See announcements",
+          "create": "Post an announcement",
+          "manage": "Manage all announcements"
+        },
+        "messages": {
+          "audit": "Read other people's messages"
+        },
+        "insights": {
+          "view": "See the watch list",
+          "viewTaught": "See subject strengths and risks for the classes you teach",
+          "review": "Record whether an intelligence conclusion matches what you see in class",
+          "pilot": "Open, advance and conclude an intelligence validation pilot for the school"
+        },
+        "interventions": {
+          "view": "See student support actions across the school",
+          "viewTaught": "See support actions for the classes you teach",
+          "create": "Record a support action for a student you teach",
+          "manage": "Manage support actions and record their outcomes"
+        },
+        "homework": {
+          "view": "See homework",
+          "manage": "Set and grade homework"
+        },
+        "quiz": {
+          "author": "Write quizzes and questions"
+        },
+        "permissions": {
+          "manage": "Change these permissions"
+        },
+        "approvals": {
+          "view": "See what is waiting for a decision",
+          "decide": "Approve or reject a request",
+          "configure": "Set the approval thresholds"
+        },
+        "subjects": {
+          "view": "See all subjects",
+          "manage": "Add, edit and remove subjects"
+        },
+        "dashboard": {
+          "view": "See the dashboard figures"
+        },
+        "settings": {
+          "view": "See school settings",
+          "manage": "Change school settings"
+        }
+      },
+      "note": {
+        "platform": {
+          "schools": "Reaches past this school's walls. Only the operator of the deployment holds it, and no school can grant it.",
+          "manageSchools": "Brings schools into existence and switches them off. Not a decision any one school takes.",
+          "dashboard": "Reads every school's figures side by side. A school sees its own.",
+          "audit": "The record of what was done to which school, by whom. Not something a school edits.",
+          "manageAdmins": "The accounts that run the whole deployment. Made and switched off only from the platform, never by a school."
+        },
+        "payroll": {
+          "setSalary": "Never the person who pays it. Somebody who can both raise a salary and pay it is not meaningfully supervised."
+        },
+        "students": {
+          "admit": "Who joins the school is not a decision that gets delegated.",
+          "delete": "Erasing a student record removes the history behind every receipt issued to that family.",
+          "view": "Names, admission numbers, classes and guardian contacts. No marks.",
+          "viewFull": "The whole record in the admission console, as opposed to the roster fields the fee desk needs."
+        },
+        "teachers": {
+          "manage": "Assigning a teacher to a class decides who may enter marks for whom."
+        },
+        "users": {
+          "manage": "Staff contact details and account state. A role that can manage accounts can create one for itself."
+        },
+        "exams": {
+          "manage": "Setting papers and locking results is academic authority."
+        },
+        "results": {
+          "edit": "The most important lock here. The person who collects the fees must never be able to move the grade of the child who paid them.",
+          "publish": "Publishing or reissuing supersedes a document a parent may already be holding."
+        },
+        "reports": {
+          "manage": "The template every report card in the school is rendered from."
+        },
+        "promotion": {
+          "run": "Rewrites which class every child belongs to — the most consequential act in the system."
+        },
+        "documents": {
+          "manage": "Includes handing out guardian portal codes, which are credentials."
+        },
+        "messages": {
+          "audit": "Reading a conversation you are not part of. Recorded, and never granted as a side effect of being able to send one."
+        },
+        "permissions": {
+          "manage": "A role that can grant itself capabilities has no ceiling, and neither does anybody it appoints."
+        },
+        "gate": {
+          "scan": "In a small school the person on the gate at eight in the morning is whoever is standing there.",
+          "authorize": "A gate pass is a decision about money owed to the school — only an administrator may issue one."
+        },
+        "approvals": {
+          "decide": "Never the person who raised the request — that is enforced per request, by user, and holds for a super admin too.",
+          "configure": "The amounts above which a second signature is required."
+        },
+        "settings": {
+          "manage": "Grading, the academic year, ID cards. These decide how every mark in the school is interpreted."
+        },
+        "fees": {
+          "refund": "Above the school's refund threshold this raises a request instead of paying the money out.",
+          "waive": "Above the waiver threshold this raises a request instead of reducing the bill.",
+          "penalize": "Adds money to a family's bill, so it is never automatic — the bursar raises them from a preview.",
+          "plan": "Changes when fees are due, never how much is owed. A family keeping to a plan is not chased and not charged late fees."
+        },
+        "insights": {
+          "pilot": "Concluding a pilot is a decision about evidence — that the sample was enough, or was not — and the principal signs it. Nobody the principal delegates to should be able to declare the engine calibrated."
+        }
+      }
+    },
+    "appr": {
+      "title": "When a second signature is needed",
+      "intro": "Set the amount above which an expense, a refund or a fee waiver has to be approved by somebody else before it takes effect. Leave a field empty to never require approval for it.",
+      "fourEyes": "Whoever raises a request can never be the one to approve it — not even an administrator approving their own. That rule is what the thresholds are for.",
+      "allOff": "No approvals are required at the moment. Anybody who can record an expense, refund or waiver can do it alone, and nothing is held for a second signature.",
+      "amounts": "Amounts",
+      "expenseThreshold": "Expenses at or above",
+      "refundThreshold": "Refunds at or above",
+      "waiverThreshold": "Fee waivers at or above",
+      "never": "Never requires approval",
+      "always": "Always requires approval",
+      "atOrAbove": "%{amount} and above needs approval",
+      "neverPlaceholder": "Leave empty for never",
+      "invalid": "Enter a whole number of XAF, or leave it empty",
+      "recommendation": "A useful starting point is roughly one term of fees for one student: large enough that day-to-day spending is not held up, small enough that anything unusual is seen. Enter 0 to require approval every time.",
+      "payroll": "Payroll",
+      "payrollRequired": "A payroll run must be approved before it can be paid",
+      "payrollHint": "The person who prepares the payroll then cannot also be the one who releases it. Without this, whoever generates a run can confirm it alone.",
+      "saved": "Approval settings saved",
+      "saveFailed": "Could not save approval settings",
+      "unavailable": "Approval settings are not available for this school.",
+      "takesEffect": "Applies to requests raised from now on. Anything already waiting keeps the rule it was raised under."
+    },
+    "payrollReview": {
+      "settingTitle": "Payroll review by staff",
+      "settingHint": "When the bursar sends a payroll to staff for review, each person can raise queries on their own line for this many days. The payroll cannot be approved or paid until the period ends (or the review is closed early) and every query is answered.",
+      "settingLabel": "Review period (days)",
+      "settingRange": "Whole days from 1 to 14",
+      "settingSaved": "Review period saved"
+    },
+    "noPermission": "Your account cannot change these settings."
+  },
+  "studentMore": {
+    "tryAgain": "Please try again.",
+    "photoTitle": "ID card photo",
+    "photoHint": "A clear head-and-shoulders picture. This is what prints on the student's ID card. JPEG, PNG or WebP, up to 5 MB.",
+    "photoAdd": "Add photo",
+    "photoChange": "Change photo",
+    "photoSaved": "Photo saved",
+    "photoFailed": "Could not save the photo",
+    "photoRemoveTitle": "Remove this photo?",
+    "photoRemoveBody": "The ID card will print with a blank photo box instead.",
+    "photoTooLarge": "This picture is larger than 5 MB. Choose a smaller one.",
+    "photoWrongType": "Choose a JPEG, PNG or WebP picture.",
+    "photoPermTitle": "Access to photos needed",
+    "photoPermBody": "Allow access to your photos in the phone's settings to choose the student's picture.",
+    "overviewResults": "Latest results",
+    "overviewNoResults": "No published results yet.",
+    "overviewPosition": "%{position} of %{outOf}",
+    "overviewAttendance": "Attendance — last %{days} days",
+    "overviewAttendanceBreakdown": "%{present} present, %{late} late, %{absent} absent, %{excused} excused",
+    "overviewNotMarked": "Not marked on any register in this period.",
+    "overviewFees": "Fees %{year}",
+    "overviewOpenAccount": "Open account",
+    "overviewSettled": "Settled",
+    "overviewFeesBreakdown": "Billed %{charged} · paid %{paid}",
+    "overviewGuardian": "Guardian",
+    "overviewNoGuardian": "No guardian contact recorded.",
+    "overviewUnavailable": "The summary could not be loaded.",
+    "verifTitle": "Verifiable documents",
+    "verifHint": "Verification codes printed on this student's transcripts and report cards. Anyone holding the paper can check it at the public verify page; revoking a code makes that page answer \"withdrawn by the school\".",
+    "verifNone": "No codes issued yet — one is created the first time a transcript or report card is printed.",
+    "verifTranscript": "Transcript",
+    "verifReportCard": "Report card",
+    "verifLastPrinted": "Last printed %{date}",
+    "verifPrints": {
+      "one": "%{count} print",
+      "other": "%{count} prints"
+    },
+    "verifActive": "Active",
+    "verifRevoked": "Revoked",
+    "verifRevoke": "Revoke",
+    "verifRestore": "Restore",
+    "verifReasonPh": "Reason (optional — shown to whoever checks the code)",
+    "verifConfirm": "Confirm revoke",
+    "verifRevokedOk": "Code revoked",
+    "verifRestoredOk": "Code restored",
+    "verifFailed": "Could not update the code",
+    "state": "Region",
+    "nationalId": "National ID",
+    "guardianEmail": "Guardian's email",
+    "guardianRelation": "Relationship",
+    "bloodGroup": "Blood group",
+    "medicalConditions": "Medical notes",
+    "welfare": "Welfare",
+    "reasonHint": "Optional. Recorded with the change.",
+    "lockedElsewhere": "Change the class from the student's page, and the status from Admissions.",
+    "history": "Correction history",
+    "historyEmpty": "This record has not been corrected.",
+    "historyWas": "was",
+    "historyEmptyValue": "(empty)",
+    "historyBy": "by %{name}",
+    "dobFuture": "The date of birth cannot be in the future.",
+    "phoneInvalid": "A Cameroon number has 9 digits starting with 6 or 2 (e.g. 677 12 34 56).",
+    "phoneHint": "Saved as +237 and 9 digits.",
+    "emailInvalid": "This is not a valid email address.",
+    "ageUnusual": "Age %{age} is outside the usual %{min}–%{max} for %{className}. Check the date — it will still be saved."
+  },
+  "teacherMore": {
+    "statusActive": "Active only",
+    "statusInactive": "Inactive only",
+    "statusAll": "All teachers",
+    "inactiveBadge": "Inactive",
+    "activeBadge": "Active",
+    "serverListNote": "Removed teachers are read from the school's server.",
+    "noneInactive": "No removed teachers.",
+    "noneInactiveHint": "A teacher you remove is listed here and can be restored.",
+    "loadFailed": "Could not load the teachers.",
+    "restore": "Restore",
+    "restoreConfirm": "Restore this teacher?",
+    "restoreBody": "%{name} will be able to sign in again, with their subjects, marks and attendance intact. A new temporary password is issued.",
+    "restored": "Teacher restored",
+    "restoredEmailed": "A new password has been emailed to them.",
+    "restoredPassword": "Temporary password: %{password}",
+    "restoredNoPassword": "They must set a new password at next sign-in.",
+    "errRestore": "Could not restore this teacher",
+    "resetPassword": "Reset password",
+    "resetTitle": "Reset this teacher's password?",
+    "resetBody": "%{name} will be signed out and must choose a new password the next time they sign in.",
+    "passwordReset": "Password reset",
+    "resetEmailed": "A new password has been emailed to the teacher.",
+    "resetPasswordShown": "Temporary password: %{password}",
+    "resetNoPassword": "The teacher must set a new password at next sign-in.",
+    "errResetPassword": "Could not reset password",
+    "copyPassword": "Copy password",
+    "tryAgain": "Please try again."
+  },
+  "annMore": {
+    "edit": "Edit",
+    "editTitle": "Edit announcement",
+    "save": "Save",
+    "saveChanges": "Save changes",
+    "updatedTitle": "Announcement updated",
+    "updatedBody": "Your changes are saved. They reach everyone once this phone has synced.",
+    "errUpdateTitle": "Could not save",
+    "errUpdate": "The changes could not be saved. Please try again.",
+    "editRefused": "The server refused this change, so the announcement was put back as it was.",
+    "ok": "OK",
+    "priorityHigh": "High",
+    "editSubjectFixed": "A subject notice keeps its class and subject. You can change the wording, the priority and the expiry.",
+    "editAudienceFixed": "This announcement keeps its audience. You can change the wording, the priority and the expiry.",
+    "expiry": "Expiry",
+    "expiryOn": "Expires on (optional)",
+    "expiryHint": "Shown as expired after the end of this day. Leave empty for no expiry.",
+    "expiryClear": "Remove the expiry date",
+    "lifecycle": {
+      "live": "Live",
+      "scheduled": "Scheduled",
+      "expired": "Expired",
+      "inactive": "Inactive"
+    },
+    "markAllRead": "Mark all read",
+    "markedRead": "Marked as read",
+    "markedCount": {
+      "one": "%{count} announcement marked as read.",
+      "other": "%{count} announcements marked as read."
+    },
+    "markedQueued": {
+      "one": "%{count} announcement marked as read on this phone. It will be sent when the phone is online.",
+      "other": "%{count} announcements marked as read on this phone. They will be sent when the phone is online."
+    },
+    "nothingUnread": "Nothing was unread.",
+    "errMarkRead": "Could not mark the announcements as read.",
+    "audParents": "Parents",
+    "audParentsShort": "Parents",
+    "audParentsDesc": "Every parent and guardian, on the parent portal",
+    "filterToParents": "To parents"
+  },
+  "gateMore": {
+    "auth": {
+      "title": "Gate passes",
+      "authorize": "Authorize passage",
+      "none": "No gate pass in force.",
+      "loadFailed": "Could not load gate passes.",
+      "range": "%{from} – %{until}",
+      "revoke": "Revoke",
+      "needsConnection": "Needs a connection",
+      "grantTitle": "Authorize passage — %{name}",
+      "grantBlurb": "Lets this student through the gate whatever they owe, for the dates below. It changes nothing about the fees.",
+      "validFrom": "From",
+      "validFromHint": "Leave empty to start today.",
+      "validUntil": "Until",
+      "endBeforeStart": "The end date is before the start date.",
+      "reason": "Reason",
+      "grant": "Authorize",
+      "granted": "Gate pass issued",
+      "grantFailed": "Could not issue the gate pass",
+      "revokeTitle": "Revoke gate pass",
+      "revokeBlurb": "Revoke %{name}'s gate pass (%{from} – %{until})? Their fee status applies again from now.",
+      "revoked": "Gate pass revoked",
+      "revokeFailed": "Could not revoke the gate pass"
+    },
+    "directionLabel": "Direction",
+    "direction": {
+      "auto": "Automatic",
+      "in": "In",
+      "out": "Out"
+    },
+    "dirIn": "In",
+    "dirOut": "Out",
+    "dirLater": "Direction set on upload",
+    "history": {
+      "title": "Server",
+      "empty": "No passages yet.",
+      "offline": "Could not load the server's list — showing what this phone holds.",
+      "waiting": "Waiting to upload",
+      "synced": "Recorded",
+      "voided": "Voided"
+    },
+    "noAccessTitle": "No access to the gate",
+    "noAccess": "Recording passages at the gate needs the \"Scan at the gate\" permission. Ask your school administrator.",
+    "teacherModTitle": "Gate",
+    "teacherModDesc": "Scan students in and out on gate duty"
+  },
+  "dashMore": {
+    "approvalsDesc": "Requests waiting for a decision",
+    "watchDesc": "Students whose results, attendance or fees need attention",
+    "portalCodesDesc": "Parent portal codes, one code for all of a family’s children",
+    "msgAuditDesc": "Read conversations for safeguarding",
+    "messagesDesc": "Conversations with staff, students and parents",
+    "progressionTitle": "Class progression",
+    "progressionDesc": "Where each class moves next year, and the promotion bars"
+  },
+  "navM": {
+    "group": {
+      "platform": "Platform",
+      "overview": "Overview",
+      "people": "People",
+      "academics": "Academics",
+      "money": "Money",
+      "documents": "Documents",
+      "communication": "Communication",
+      "administration": "Administration"
+    },
+    "platform": "Platform dashboard",
+    "schools": "Schools",
+    "platformPerformance": "Cross-school performance",
+    "platformReports": "Platform reports",
+    "platformAudit": "Audit log",
+    "platformSettings": "Platform settings",
+    "intelligenceReview": "Intelligence review",
+    "termResults": "Term Results",
+    "annualResults": "Annual Results",
+    "pages": {
+      "one": "%{count} page",
+      "other": "%{count} pages"
+    },
+    "menuLabel": "Menu",
+    "teacherAssignments": "All of this teacher's assignments"
+  },
+  "fixes4": {
+    "exportResultsTitle": "Export results (CSV)",
+    "exportResultsSub": "Every student's result, as a spreadsheet file to share",
+    "exportResultsBusy": "Preparing the file…",
+    "exportResultsFailed": "Could not export the results",
+    "uploadClassUploaded": "Uploaded",
+    "uploadClassQueued": "Queued, it will upload when the phone is online",
+    "uploadClassFailed": "Not uploaded: %{reason}",
+    "uploadPartialTitle": "Not every class got it",
+    "uploadPartialBody": "Uploaded to %{done} of %{total} classes. The others were refused; the reason is shown under each class.",
+    "uploadRetryFailed": "Try again for the classes that failed",
+    "quizWindowTitle": "Availability",
+    "quizOpens": "Opens on",
+    "quizCloses": "Closes after",
+    "quizWindowHint": "Leave empty for no limit. Students can start the quiz from the start of the first day until the end of the last.",
+    "quizWindowInvalid": "The closing date must be on or after the opening date.",
+    "quizClearDate": "Clear (no limit)"
   }
 }

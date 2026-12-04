@@ -18,7 +18,7 @@
  * lives on its own instead.
  */
 
-const { formatDeviceReceipt } = require("../../../../shared/receipts");
+const { formatDeviceReceipt, normalizeAcademicYear } = require("../../../../shared/receipts");
 
 /**
  * The next receipt number for this school and year, on this installation.
@@ -32,8 +32,16 @@ const { formatDeviceReceipt } = require("../../../../shared/receipts");
  * same sequence, so a day's numbers run consecutively whatever the row is.
  */
 const nextReceipt = (meta, { schoolId, academicYear }) => {
-  const key = `receiptSeq:${schoolId}:${academicYear}`;
-  const seq = Number(meta.get(key) ?? 0) + 1;
+  const year = normalizeAcademicYear(academicYear);
+  const key = `receiptSeq:${schoolId}:${year}`;
+  const legacyYear = year.replace(/^(\d{4})-(\d{4})$/, "$1/$2");
+  const legacyKey = `receiptSeq:${schoolId}:${legacyYear}`;
+  const rawKey = `receiptSeq:${schoolId}:${academicYear}`;
+  const seq = Math.max(
+    Number(meta.get(key) ?? 0),
+    Number(meta.get(legacyKey) ?? 0),
+    Number(meta.get(rawKey) ?? 0),
+  ) + 1;
   meta.set(key, seq);
   return formatDeviceReceipt(academicYear, meta.deviceCode(), seq);
 };

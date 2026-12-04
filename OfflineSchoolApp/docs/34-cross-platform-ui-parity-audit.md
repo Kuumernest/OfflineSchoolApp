@@ -150,7 +150,7 @@ mobile) that never looked at the field, and one endpoint that returned nothing.
 | Strength 1.2.0 | own, explore | — | student strengths page | yes: a strengths reading is the student's and the staff's |
 | Exploration 1.0.0 | own catalog, activities, reflections | — (? observation/rating only on web for staff) | staff section | ? |
 | Learning evidence / integration 1.0.0 | in own summary | — | strengths page | yes |
-| Development 1.0.0 | own | guidance per pupil | development pages | yes |
+| Development 1.0.0 | own | guidance per student | development pages | yes |
 | Guidance / Intervention 1.0.0 | own, accept/decline | record, review | full | yes |
 | Planning / Adaptive 1.0.0 | own plans, reflect | review (web) | full | yes |
 | Advanced 1.0.0 | ask / explain, bounded | — | explain (staff) | yes; provider server-side only |

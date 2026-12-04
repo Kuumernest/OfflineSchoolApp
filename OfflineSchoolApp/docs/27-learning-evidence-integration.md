@@ -17,7 +17,7 @@ versioned decision that follows: the independent learning evidence is set
 beside each dimension's academic reading and the relationship between the two
 is reported, per dimension, with counts, sources, dates, limits and reasons.
 The question it answers is *"what independent evidence supports, qualifies or
-contradicts this reading?"* — not *"what is the pupil's combined score?"*.
+contradicts this reading?"* — not *"what is the student's combined score?"*.
 
 ## 2. Where it lives
 
@@ -119,7 +119,7 @@ academic, exploration or learning layers changed.
 
 `MODALITIES` = ASSIGNMENT, QUIZ, COURSEWORK, PRACTICAL, EXPLORATION,
 TEACHER_OBSERVATION, INTEREST, REFLECTION, ATTENDANCE. A modality with no record
-for the pupil is **unavailable** and listed in `context.missingModalities`;
+for the student is **unavailable** and listed in `context.missingModalities`;
 it is never read as weak and never lowers anything. A learning reading that is
 absent altogether (`learningEvidence: null`) still builds a profile, with
 `learningIntegration.available: false` and the limitation
@@ -208,14 +208,14 @@ consistency route diffs the two and names the class of any difference:
 | `GET …/student/:id/consistency` | `strengths.summary` and `strengths.versions` |
 | `POST …/profile/rebuild`, `…/profile/snapshot` | unchanged; snapshots carry the new versions; the server's versions, never the request's |
 
-Authorisation is unchanged: a pupil reads their own (`me`), a teacher within
+Authorisation is unchanged: a student reads their own (`me`), a teacher within
 `mayReadClass`, a school admin their school, the operator only with an
 explicit `schoolId`, the bursar never. The guardian's view (`forGuardian`)
 adds the versions only.
 
 ## 16. Presentation
 
-**Pupil** (web `student-strengths`, mobile Explore): *Your strengths* —
+**Student** (web `student-strengths`, mobile Explore): *Your strengths* —
 each established or emerging dimension with *How we know* (the academic
 reading and the relationship), *What supports this* (independent events by
 family, current / earlier / too old), *What is still unclear* (quality,
@@ -235,7 +235,7 @@ under `strengths.integration` in EN and FR, web and mobile.
 - No LLM in the decision path; no manufactured teacher feedback.
 - No threshold of the academic, exploration or learning layers changed.
 - The exploration engine is untouched (`EXPLORATION_ENGINE_VERSION` 1.0.0).
-- No real pupil has been through the integrated reading. **Real-world
+- No real student has been through the integrated reading. **Real-world
   validation is still pending**; real evidence enters through the Stage 8
   pilot and nothing else.
 

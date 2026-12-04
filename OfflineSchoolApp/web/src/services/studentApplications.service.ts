@@ -42,7 +42,6 @@ export interface StudentApplication {
 
 export interface ApproveApplicationResult {
   success:       boolean;
-  synced?:       boolean;
   emailSent?:    boolean;
   tempPassword?: string | null;
   warning?:      string | null;
@@ -262,9 +261,15 @@ export async function approveApplication(
     { classId }
   );
 
+  if (data?.synced === false) {
+    throw new Error("Admission approval requires an internet connection and was not completed.");
+  }
+  if (data?.success !== true) {
+    throw new Error(data?.message || "Admission approval was not completed.");
+  }
+
   return {
     success:      true,
-    synced:       data?.synced       ?? true,
     emailSent:    data?.emailSent    ?? false,
     tempPassword: data?.tempPassword ?? null,
     warning:      data?.warning      ?? null,

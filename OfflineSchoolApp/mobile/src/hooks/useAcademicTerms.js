@@ -7,9 +7,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-import { fetchAcademicTerms } from "../services/academicPeriods.service";
+import { fetchAcademicTerms, fallbackSequencesOf } from "../services/academicPeriods.service";
 
-const FALLBACK = [1, 2, 3].map((number) => ({ number, name: "" }));
+const FALLBACK = [1, 2, 3].map((number) => ({ number, name: "", sequences: [] }));
 
 /**
  * @param {string|null} schoolId
@@ -31,6 +31,9 @@ export const useAcademicTerms = (schoolId, academicYear, fallbackLabel) => {
   const options = useMemo(() => (terms ?? FALLBACK).map((term) => ({
     value: String(term.number),
     label: term.name || fallbackLabel(term.number),
+    // The term's own sequences, or the fixed two when it names none (and for
+    // a term list kept from before sequences were stored).
+    sequences: term.sequences?.length ? term.sequences : fallbackSequencesOf(term.number),
   })), [terms, fallbackLabel]);
 
   return { options, fromStructure: Boolean(terms) };

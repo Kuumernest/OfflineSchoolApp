@@ -29,12 +29,11 @@
  * — which means guessing at them — the queue is a single line in the order the
  * user did things, which is an order that is correct by construction.
  *
- * The cost is head-of-line blocking, and it is accepted knowingly. When the
- * server refuses something in a way retrying will not fix, the queue STOPS and
- * says so. It does not skip ahead. Skipping means a later request landing
- * without the earlier one it assumed, and for financial records a stalled queue
- * somebody has to look at is much better than a queue that quietly applied
- * three of your four changes.
+ * A permanent refusal holds later work that touches the same document or
+ * references a document the held work would create. Independent work may pass;
+ * references that cannot be identified are treated as dependent. Transient
+ * failures still hold the line because the server may have applied the request
+ * before the connection failed.
  */
 
 const { randomUUID } = require("crypto");
@@ -59,6 +58,9 @@ const BACKOFF_SECONDS = [5, 15, 60, 300, 600];
  *   other 4xx      the server understood and refused. Retrying an identical
  *                  request will be refused identically, so this needs a person.
  *
+ * When a retryable response includes Retry-After, it is a minimum wait on top
+ * of the local backoff, in either delta-seconds or HTTP-date form.
+ *
  * A replay landing on something already stored must NOT reach here as a 409:
  * the endpoints that accept client-generated ids answer 200 with replay:true
  * for exactly that reason (see POST /api/fees/payments), and everything else is
@@ -80,6 +82,17 @@ const isRetryable = (status, code = null) => {
   return status >= 500;
 };
 
+const retryAfterDelayMs = (value, now = Date.now()) => {
+  if (typeof value !== "string" || !value.trim()) return null;
+  const header = value.trim();
+  if (/^\d+$/.test(header)) {
+    const seconds = Number(header);
+    return Number.isFinite(seconds * 1000) ? seconds * 1000 : null;
+  }
+  const at = Date.parse(header);
+  return Number.isFinite(at) ? Math.max(0, at - now) : null;
+};
+
 /**
  * Whose an entry is, as the signed-in account sees it.
  *
@@ -94,8 +107,11 @@ const ownerFor = (rowUserId, userId) => {
   return userId && String(rowUserId) === String(userId) ? "mine" : "other";
 };
 
-const outbox = (db) => {
+const outbox = (db, { serverUrl = null } = {}) => {
   const nowIso = () => new Date().toISOString();
+  const activeServer = () => typeof serverUrl === "function"
+    ? String(serverUrl() ?? "").replace(/\/+$/, "")
+    : null;
 
   return {
     /**
@@ -124,6 +140,7 @@ const outbox = (db) => {
     add({
       method, path, body = null, collection = null, docId = null,
       idemKey = null, dedupeKey = null, extraDocs = null, userId = null,
+      ifMatch = null, serverUrl: requestServer = activeServer(),
     }) {
       // Never derived from the document: two operations on one document are two
       // operations, and the server must be able to tell them apart.
@@ -132,9 +149,17 @@ const outbox = (db) => {
       if (dedupeKey) {
         // Only against what is still queued. Once an intent has drained, doing
         // the same thing again is a person's decision, not a stray click.
+        const filters = ["dedupe_key = ?"];
+        const params = [dedupeKey];
+        if (userId) { filters.push("user_id = ?"); params.push(String(userId)); }
+        else filters.push("user_id IS NULL");
+        if (requestServer !== null) {
+          filters.push("server_url = ?");
+          params.push(String(requestServer).replace(/\/+$/, ""));
+        }
         const pending = db.prepare(
-          "SELECT seq, status FROM outbox WHERE dedupe_key = ?"
-        ).get(dedupeKey);
+          `SELECT seq, status FROM outbox WHERE ${filters.join(" AND ")}`
+        ).get(...params);
         if (pending) return { seq: Number(pending.seq), duplicate: true };
       }
 
@@ -147,15 +172,17 @@ const outbox = (db) => {
       const res = db.prepare(`
         INSERT INTO outbox
           (idem_key, dedupe_key, method, path, body, collection, doc_id,
-           extra_docs, created_at, next_try_at, user_id)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           extra_docs, created_at, next_try_at, user_id, if_match, server_url)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         key, dedupeKey, method.toUpperCase(), path,
         body === null ? null : JSON.stringify(body),
         collection, docId,
         extraDocs?.length ? JSON.stringify(extraDocs) : null,
         nowIso(), nowIso(),
-        userId ? String(userId) : null
+        userId ? String(userId) : null,
+        ifMatch ? String(ifMatch) : null,
+        requestServer === null ? null : String(requestServer).replace(/\/+$/, "")
       );
 
       return { seq: Number(res.lastInsertRowid), duplicate: false };
@@ -164,11 +191,11 @@ const outbox = (db) => {
     /**
      * The next requests to try, oldest first.
      *
-     * Stops at a blocked entry rather than looking past it — see the note on
-     * strict ordering above. Also stops at anything not yet due, because the
-     * queue is a line: if the head is backing off, the rest waits with it.
+     * Permanent refusals hold work that writes the same document or references
+     * an entity the refused work would write. Other requests may pass them.
+     * Transient backoff remains a line-wide stop: its outcome may be unknown.
      */
-    nextBatch(limit = 25, { userId = null } = {}) {
+    nextBatch(limit = 25, { userId = null, serverUrl: requestedServer = activeServer() } = {}) {
       // With an account named, only that account's line. Another account's
       // rows are not this queue's business and are left untouched — and so is
       // a row with no owner at all (queued before migration 4): nobody can say
@@ -176,35 +203,111 @@ const outbox = (db) => {
       // OWNERLESS QUEUED MUTATIONS MUST NEVER BE EXECUTED UNDER A DIFFERENT
       // ACCOUNT. Without an account named (tests, tooling) the line is read as
       // it always was.
-      const rows = userId
-        ? db.prepare(
-            "SELECT * FROM outbox WHERE user_id = ? ORDER BY seq ASC LIMIT ?"
-          ).all(String(userId), limit)
-        : db.prepare("SELECT * FROM outbox ORDER BY seq ASC LIMIT ?").all(limit);
-
+      const pageSize = Math.max(100, limit);
+      const filters = [];
+      const params = [];
+      if (userId) { filters.push("user_id = ?"); params.push(String(userId)); }
+      if (requestedServer !== null) {
+        filters.push("server_url = ?");
+        params.push(String(requestedServer).replace(/\/+$/, ""));
+      }
+      const where = filters.length ? `${filters.join(" AND ")} AND ` : "";
+      const readPage = (after) => db.prepare(
+        `SELECT * FROM outbox WHERE ${where}seq > ? ORDER BY seq ASC LIMIT ?`
+      ).all(...params, after, pageSize);
       const due = [];
-      for (const row of rows) {
-        if (row.status === "blocked") break;
-        if (row.next_try_at && row.next_try_at > nowIso()) break;
-        let body, extraDocs;
-        try {
-          body      = row.body ? JSON.parse(row.body) : null;
-          // Parsed here rather than in the engine: the engine's job is to decide
-          // what to do with them, not to know how they are stored.
-          extraDocs = row.extra_docs ? JSON.parse(row.extra_docs) : [];
-        } catch (err) {
-          // A row whose body cannot be read cannot be sent, ever. Parked as
-          // blocked with the reason, and the queue stops behind it as it does
-          // for any refusal — a person can discard it. Throwing here instead
-          // ended every cycle at this row, and nothing behind it ever moved.
-          db.prepare(
-            "UPDATE outbox SET status='blocked', last_error=?, next_try_at=NULL WHERE seq=?"
-          ).run(`Malformed request body could not be parsed: ${err.message}`.slice(0, 500), row.seq);
-          break;
+      const heldIds = new Set();
+      let blockedSeen = false;
+      let unknownDependency = false;
+      let after = 0;
+      const affectedIds = (row, body, extraDocs) => [
+        row.doc_id,
+        body && typeof body === "object" && !Array.isArray(body) ? body._id ?? body.id : null,
+        ...extraDocs.map((extra) => extra?.docId),
+      ].filter((id) => id !== null && id !== undefined && String(id) !== "").map(String);
+      const addHeld = (ids) => {
+        if (!ids.length) unknownDependency = true;
+        for (const id of ids) heldIds.add(id);
+      };
+      const references = (value, found = new Set()) => {
+        if (typeof value === "string") {
+          found.add(value);
+        } else if (Array.isArray(value)) {
+          for (const item of value) references(item, found);
+        } else if (value && typeof value === "object") {
+          for (const item of Object.values(value)) {
+            references(item, found);
+          }
         }
-        due.push({ ...row, seq: Number(row.seq), body, extraDocs });
+        return found;
+      };
+
+      for (;;) {
+        const rows = readPage(after);
+        if (!rows.length) break;
+
+        for (const row of rows) {
+          after = Number(row.seq);
+          let body, extraDocs;
+          try {
+            body      = row.body ? JSON.parse(row.body) : null;
+            extraDocs = row.extra_docs ? JSON.parse(row.extra_docs) : [];
+            if (!Array.isArray(extraDocs)) throw new Error("extra_docs is not an array");
+            if (extraDocs.some((extra) => !extra?.collection || !extra?.docId)) {
+              throw new Error("extra_docs contains an incomplete document reference");
+            }
+          } catch (err) {
+            if (row.status !== "blocked") {
+              db.prepare(
+                "UPDATE outbox SET status='blocked', last_error=?, next_try_at=NULL WHERE seq=?"
+              ).run(`Malformed request body could not be parsed: ${err.message}`.slice(0, 500), row.seq);
+            }
+            addHeld(affectedIds(row, null, []));
+            unknownDependency = true;
+            blockedSeen = true;
+            continue;
+          }
+
+          if (row.status === "blocked") {
+            addHeld(affectedIds(row, body, extraDocs));
+            blockedSeen = true;
+            continue;
+          }
+          if (row.next_try_at && row.next_try_at > nowIso()) return due;
+
+          const ids = affectedIds(row, body, extraDocs);
+          const pathIds = String(row.path ?? "").split(/[/?#&=]/).filter(Boolean);
+          const refs = references(body);
+          for (const id of pathIds) refs.add(id);
+          const dependent = unknownDependency || ids.some((id) => heldIds.has(id)) ||
+            [...refs].some((id) => heldIds.has(String(id)));
+          if (dependent) {
+            addHeld(ids);
+            continue;
+          }
+          due.push({ ...row, seq: Number(row.seq), body, extraDocs });
+          if (blockedSeen) addHeld(ids);
+          if (due.length >= limit) return due;
+        }
+
+        if (rows.length < pageSize) break;
       }
       return due;
+    },
+
+    /** Whether this account still has a permanently refused request. */
+    hasBlocked({ userId = null, serverUrl: requestedServer = activeServer() } = {}) {
+      const filters = ["status='blocked'"];
+      const params = [];
+      if (userId) { filters.push("user_id = ?"); params.push(String(userId)); }
+      if (requestedServer !== null) {
+        filters.push("server_url = ?");
+        params.push(String(requestedServer).replace(/\/+$/, ""));
+      }
+      const row = db.prepare(
+        `SELECT 1 FROM outbox WHERE ${filters.join(" AND ")} LIMIT 1`
+      ).get(...params);
+      return Boolean(row);
     },
 
     /** It reached the server. Nothing local needs to remember it any more. */
@@ -213,11 +316,29 @@ const outbox = (db) => {
     },
 
     /**
+     * After one queued write succeeds, rebase later writes to that same
+     * document onto the server version it returned. This keeps intentional
+     * sequential offline edits from conflicting with their own predecessor.
+     */
+    advanceIfMatch(seq, { collection, docId, userId, serverUrl: requestServer = activeServer(), updatedAt }) {
+      if (!collection || !docId || !userId || !updatedAt || !Number.isFinite(Date.parse(updatedAt))) return 0;
+      const serverClause = requestServer === null ? "" : "AND server_url = ?";
+      const params = requestServer === null
+        ? [String(updatedAt), seq, collection, String(docId), String(userId)]
+        : [String(updatedAt), seq, collection, String(docId), String(userId), String(requestServer).replace(/\/+$/, "")];
+      return Number(db.prepare(`
+        UPDATE outbox SET if_match = ?
+        WHERE seq > ? AND collection = ? AND doc_id = ? AND user_id = ? AND status = 'pending'
+        ${serverClause}
+      `).run(...params).changes);
+    },
+
+    /**
      * It failed. Decide between trying again and asking a person.
      *
      * @returns {"retry"|"blocked"} what was decided, so the caller can stop.
      */
-    markFailed(seq, { status = null, message = "", code = null } = {}) {
+    markFailed(seq, { status = null, message = "", code = null, retryAfter = null } = {}) {
       const row = db.prepare("SELECT attempts FROM outbox WHERE seq = ?").get(seq);
       if (!row) return "retry";
 
@@ -225,19 +346,24 @@ const outbox = (db) => {
 
       if (!isRetryable(status, code)) {
         db.prepare(`
-          UPDATE outbox SET status='blocked', attempts=?, last_error=?, last_status=?, next_try_at=NULL
+          UPDATE outbox SET status='blocked', attempts=?, last_error=?, last_status=?, last_code=?, next_try_at=NULL
           WHERE seq = ?
-        `).run(attempts, message.slice(0, 500), status, seq);
+        `).run(attempts, message.slice(0, 500), status, code, seq);
         return "blocked";
       }
 
-      const wait = BACKOFF_SECONDS[Math.min(attempts - 1, BACKOFF_SECONDS.length - 1)];
+      const backoffMs = BACKOFF_SECONDS[Math.min(attempts - 1, BACKOFF_SECONDS.length - 1)] * 1000;
+      const waitMs = Math.max(backoffMs, retryAfterDelayMs(retryAfter) ?? 0);
+      const retryAt = new Date(Date.now() + waitMs);
+      const nextTryAt = Number.isFinite(retryAt.getTime())
+        ? retryAt.toISOString()
+        : new Date(Date.now() + backoffMs).toISOString();
       db.prepare(`
-        UPDATE outbox SET status='pending', attempts=?, last_error=?, last_status=?, next_try_at=?
+        UPDATE outbox SET status='pending', attempts=?, last_error=?, last_status=?, last_code=?, next_try_at=?
         WHERE seq = ?
       `).run(
-        attempts, message.slice(0, 500), status,
-        new Date(Date.now() + wait * 1000).toISOString(), seq
+        attempts, message.slice(0, 500), status, code,
+        nextTryAt, seq
       );
       return "retry";
     },
@@ -256,13 +382,25 @@ const outbox = (db) => {
      *
      * @returns how many entries were brought forward
      */
-    retryNetworkNow() {
+    retryNetworkNow({ userId = null, serverUrl: requestedServer = activeServer() } = {}) {
       const now = nowIso();
+      const filters = [
+        "status = 'pending'",
+        "attempts > 0",
+        "last_status IS NULL",
+        "next_try_at IS NOT NULL",
+        "next_try_at > ?",
+      ];
+      const params = [now, now];
+      if (userId) { filters.push("user_id = ?"); params.push(String(userId)); }
+      if (requestedServer !== null) {
+        filters.push("server_url = ?");
+        params.push(String(requestedServer).replace(/\/+$/, ""));
+      }
       return Number(db.prepare(`
         UPDATE outbox SET next_try_at = ?
-        WHERE status = 'pending' AND attempts > 0 AND last_status IS NULL
-          AND next_try_at IS NOT NULL AND next_try_at > ?
-      `).run(now, now).changes);
+        WHERE ${filters.join(" AND ")}
+      `).run(...params).changes);
     },
 
     /**
@@ -272,15 +410,21 @@ const outbox = (db) => {
      * local change with the server's older copy.
      */
     queuedFor(collection, docId) {
+      const server = activeServer();
+      const serverClause = server === null ? "" : "AND server_url = ?";
       return Boolean(db.prepare(`
         SELECT 1 FROM outbox
-        WHERE (collection = ? AND doc_id = ?)
+        WHERE ((collection = ? AND doc_id = ?)
            OR (extra_docs IS NOT NULL AND EXISTS (
                 SELECT 1 FROM json_each(CASE WHEN json_valid(extra_docs) THEN extra_docs ELSE '[]' END) AS e
                 WHERE json_extract(e.value, '$.collection') = ?
-                  AND CAST(json_extract(e.value, '$.docId') AS TEXT) = ?))
+                  AND CAST(json_extract(e.value, '$.docId') AS TEXT) = ?)))
+          ${serverClause}
         LIMIT 1
-      `).get(collection, String(docId), collection, String(docId)));
+      `).get(
+        collection, String(docId), collection, String(docId),
+        ...(server === null ? [] : [server])
+      ));
     },
 
     /**
@@ -297,7 +441,7 @@ const outbox = (db) => {
       const row = db.prepare("SELECT last_status FROM outbox WHERE seq = ?").get(seq);
       const refused = row && Number(row.last_status) >= 400 && Number(row.last_status) < 500;
       db.prepare(
-        `UPDATE outbox SET status='pending', attempts=0, next_try_at=?, last_error=NULL
+        `UPDATE outbox SET status='pending', attempts=0, next_try_at=?, last_error=NULL, last_code=NULL
            ${refused ? ", idem_key=?" : ""} WHERE seq=?`
       ).run(...(refused ? [nowIso(), randomUUID(), seq] : [nowIso(), seq]));
     },
@@ -327,29 +471,44 @@ const outbox = (db) => {
      * named — so the panel offers Discard, Try again and Save a copy only on
      * that account's own. The account id itself is not handed to the window.
      */
-    summary({ userId = null } = {}) {
+    summary({ userId = null, serverUrl: requestedServer = activeServer() } = {}) {
+      const currentWhere = requestedServer === null ? "" : "WHERE server_url = ?";
+      const currentParams = requestedServer === null
+        ? []
+        : [String(requestedServer).replace(/\/+$/, "")];
       const counts = db.prepare(
-        "SELECT status, COUNT(*) AS n FROM outbox GROUP BY status"
-      ).all();
+        `SELECT status, COUNT(*) AS n FROM outbox ${currentWhere} GROUP BY status`
+      ).all(...currentParams);
 
       const blocked = db.prepare(
-        "SELECT seq, method, path, last_status, last_error, user_id FROM outbox WHERE status='blocked' ORDER BY seq"
-      ).all().map(({ user_id: rowUser, ...r }) => ({
+        `SELECT seq, method, path, last_status, last_code, last_error, user_id FROM outbox
+         ${requestedServer === null ? "WHERE" : "WHERE server_url = ? AND"} status='blocked' ORDER BY seq`
+      ).all(...currentParams).map(({ user_id: rowUser, ...r }) => ({
         ...r, seq: Number(r.seq), owner: ownerFor(rowUser, userId),
       }));
+      const serverClause = requestedServer === null ? "" : "WHERE server_url = ?";
+      const ownerless = db.prepare(
+        `SELECT COUNT(*) AS n FROM outbox ${serverClause}${serverClause ? " AND" : "WHERE"} user_id IS NULL`
+      ).get(...currentParams)?.n ?? 0;
+      const otherServers = requestedServer === null ? 0 : db.prepare(
+        "SELECT COUNT(*) AS n FROM outbox WHERE server_url IS NOT NULL AND server_url <> '' AND server_url <> ?"
+      ).get(String(requestedServer).replace(/\/+$/, ""))?.n ?? 0;
+      const unknownServer = db.prepare(
+        "SELECT COUNT(*) AS n FROM outbox WHERE server_url IS NULL OR server_url = ''"
+      ).get()?.n ?? 0;
 
       return {
         pending: counts.find((c) => c.status === "pending")?.n ?? 0,
         blocked: blocked.length,
-        // Rows from before ownership was recorded. No account will ever send
-        // them; a person recovers or discards them from the sync screen.
-        ownerless: db.prepare("SELECT COUNT(*) AS n FROM outbox WHERE user_id IS NULL").get()?.n ?? 0,
+        // Rows from before ownership was recorded, pinned to this server.
+        ownerless,
+        otherServers,
+        unknownServer,
         // Named, not just counted. "3 changes could not be saved" is not
         // something a bursar can act on; "the payment for Ada Nkeng was
         // refused because the fee structure was deactivated" is.
         stuck: blocked,
-        // The head of the queue, because when it is blocked, nothing behind it
-        // is moving either and that is the thing to explain.
+        // The oldest refused request, which is the first item needing action.
         head: blocked[0] ?? null,
       };
     },
@@ -363,13 +522,34 @@ const outbox = (db) => {
     hasOwnPending(userId, prefixes = []) {
       if (!userId || !prefixes.length) return false;
       const where = prefixes.map(() => "path LIKE ?").join(" OR ");
+      const server = activeServer();
+      const serverClause = server === null ? "" : "AND server_url = ?";
       return Boolean(db.prepare(
-        `SELECT 1 FROM outbox WHERE user_id = ? AND (${where}) LIMIT 1`
-      ).get(String(userId), ...prefixes.map((p) => `${p}%`)));
+        `SELECT 1 FROM outbox WHERE user_id = ? AND (${where}) ${serverClause} LIMIT 1`
+      ).get(
+        String(userId), ...prefixes.map((p) => `${p}%`),
+        ...(server === null ? [] : [server])
+      ));
     },
 
-    all() {
-      return db.prepare("SELECT * FROM outbox ORDER BY seq").all()
+    pinUnassignedToServer(server) {
+      const target = String(server ?? "").replace(/\/+$/, "");
+      if (!target) return 0;
+      return Number(db.prepare(
+        "UPDATE outbox SET server_url = ? WHERE server_url IS NULL OR server_url = ''"
+      ).run(target).changes);
+    },
+
+    all({ userId = null, serverUrl: requestedServer = activeServer() } = {}) {
+      const filters = [];
+      const params = [];
+      if (userId) { filters.push("user_id = ?"); params.push(String(userId)); }
+      if (requestedServer !== null) {
+        filters.push("server_url = ?");
+        params.push(String(requestedServer).replace(/\/+$/, ""));
+      }
+      const where = filters.length ? `WHERE ${filters.join(" AND ")}` : "";
+      return db.prepare(`SELECT * FROM outbox ${where} ORDER BY seq`).all(...params)
         .map((r) => ({ ...r, seq: Number(r.seq) }));
     },
 
@@ -381,7 +561,11 @@ const outbox = (db) => {
 
     /** Whose this entry is for `userId` (ownerFor), or null if there is none. */
     ownership(seq, userId) {
-      const r = db.prepare("SELECT user_id FROM outbox WHERE seq = ?").get(seq);
+      const r = db.prepare("SELECT user_id, server_url FROM outbox WHERE seq = ?").get(seq);
+      const server = activeServer();
+      if (r && server !== null && r.server_url !== server) {
+        return r.server_url === null || r.server_url === "" ? "unknownServer" : "otherServer";
+      }
       return r ? ownerFor(r.user_id, userId) : null;
     },
   };
@@ -400,6 +584,10 @@ class OutboxRefusal extends Error {
 
 const REFUSALS = {
   NOT_SIGNED_IN: "Sign in to act on a change waiting on this computer.",
+  OUTBOX_OTHER_SERVER:
+    "This change belongs to another server. Switch back to that server before acting on it.",
+  OUTBOX_UNKNOWN_SERVER:
+    "This change has no recorded server address. Configure its original server before acting on it.",
   OUTBOX_OTHER_ACCOUNT:
     "This change was recorded by another account on this computer. Only that " +
     "account can discard it, retry it or save a copy; it is sent when they sign in here.",
@@ -436,6 +624,12 @@ const ownOutboxActions = ({ queue, docs = null, state = null, currentUser }) => 
     const owner  = queue.ownership(seq, userId);
     if (owner === null) return null;   // already sent or discarded: nothing to alter
     if (owner === "mine") return queue.get(seq);
+    if (owner === "otherServer") {
+      throw new OutboxRefusal("OUTBOX_OTHER_SERVER", REFUSALS.OUTBOX_OTHER_SERVER);
+    }
+    if (owner === "unknownServer") {
+      throw new OutboxRefusal("OUTBOX_UNKNOWN_SERVER", REFUSALS.OUTBOX_UNKNOWN_SERVER);
+    }
     // Ownerless first: it is read-only whoever is signed in, and saying so is
     // more use than "sign in".
     if (owner === "none") throw new OutboxRefusal("OUTBOX_OWNERLESS", REFUSALS.OUTBOX_OWNERLESS);

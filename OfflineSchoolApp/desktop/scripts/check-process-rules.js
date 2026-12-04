@@ -40,7 +40,7 @@ const fresh = (rules, summaries = [], gradingConfig = []) => ({
 const run = async (rows) => {
   let queued = 0;
   const ctx = {
-    session: { userId: "adm-1", role: "school_admin", schoolId: "S1" },
+    session: { userId: "adm-1", role: "school_admin", schoolId: "S1", permissions: ["exams.manage"] },
     docs: {
       find: (c, q = {}) => (rows[c] || []).filter((r) => Object.entries(q).every(([k, v]) => String(r[k] ?? null) === String(v))),
       get:  (c, id) => (rows[c] || []).find((r) => String(r._id) === String(id)),
@@ -77,7 +77,7 @@ const run = async (rows) => {
   {
     const rows = { exam: [], class: [{ _id: "c1", schoolId: "S1", name: "Form 1" }] };
     const ctx = {
-      session: { userId: "adm-1", role: "school_admin", schoolId: "S1" },
+      session: { userId: "adm-1", role: "school_admin", schoolId: "S1", permissions: ["exams.manage"] },
       docs: {
         find: (c, q = {}) => (rows[c] || []).filter((r) => Object.entries(q).every(([k, v]) => String(r[k] ?? null) === String(v))),
         get:  (c, id) => (rows[c] || []).find((r) => String(r._id) === String(id)),

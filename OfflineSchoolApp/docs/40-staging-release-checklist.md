@@ -176,7 +176,7 @@ In the order to do them; 0.20 is on the day.
 **0.13 A full school year on staging** — *school head and a teacher, with the operator*
 - **Do:** on web and on mobile, in English and again in French, as a real
   school would:
-  1. create a school, its admin, classes, subjects and pupils;
+  1. create a school, its admin, classes, subjects and students;
   2. an exam with continuous assessment (CA); enter marks, process,
      publish, print the sequence cards;
   3. compute and publish the term results and print their cards; the same
@@ -257,7 +257,7 @@ In the order to do them; 0.20 is on the day.
 - **How:**
   - Measure the server's own memory on the host (for example
     `docker stats` at rest).
-  - Add about 130 MB for a 5,000-pupil run; that is the server heap growth
+  - Add about 130 MB for a 5,000-student run; that is the server heap growth
     measured in docs/38 §8, in a Codespace.
   - The worker heap figure is a cap. Its real use at your size was never
     measured.
@@ -396,11 +396,11 @@ production school.
 | 3.4 | Settings → Calculation rules | school head | Read-only: five statements of how results are calculated, the default bar with a link to Progression, and the year's published and unpublished counts. No choices, no Save. | docs/39 §20.0 ("Agreed calculation") |
 | 3.5 | Promotion → Progression | school head | A year selector and a school bar field showing the pass mark as placeholder. Each class has a /20 bar; where none is confirmed for the year, the old 0–100 value shows beneath it, marked "not used". Each class shows its published annual count, with a warning for classes with none. Bars are locked while a draft run exists. Saving a bar change asks for a reason. The "New run" dialog warns about classes with no published annual result. | docs/39 §20.0 |
 | 3.6 | Settings → Academic structure | school head | No "annual average method" and no promotion threshold field (removed; the year's bars are on Progression). Each sequence's "Promo" toggle has the tooltip "Not used to decide promotion. Promotion uses the annual average and the class bar.", in English and French. | docs/39 §20.0 ("Follow-up"; owner's answers) |
-| 3.7 | An annual report card printed in French, for a final-year pupil and for a pupil who repeats | school head | The council's decision prints in French: DIPLÔMÉ(E) for the final-year pupil, REDOUBLANT for the repeat, ADMIS(E) EN … for a promotion, ADMIS(E) SOUS CONDITION for a conditional one; the card says "Année scolaire". The English card says GRADUATED for the final-year pupil. Average, grade and rank are as before. | docs/39 §20.0 ("Follow-up") |
+| 3.7 | An annual report card printed in French, for a final-year student and for a student who repeats | school head | The council's decision prints in French: DIPLÔMÉ(E) for the final-year student, REDOUBLANT for the repeat, ADMIS(E) EN … for a promotion, ADMIS(E) SOUS CONDITION for a conditional one; the card says "Année scolaire". The English card says GRADUATED for the final-year student. Average, grade and rank are as before. | docs/39 §20.0 ("Follow-up") |
 | 3.8 | Mark entry: web exam marks page; mobile teacher marks screen | teacher | Web: the "A" toggle's tooltip says absent leaves the subject out of the average and 0 counts; saving with a blank mark is blocked with the same explanation. Mobile: the blank-mark message says the same. In English and French. | docs/39 §20.0 ("Agreed calculation") |
-| 3.9 | Mobile: admin pupil result → Calculate & Generate Report Card | school head | Nothing on the screen is editable. Pressing the button first asks to confirm that the whole class is recalculated from the stored marks, and that it is refused if any result in the class is published. With a published result in the class, the refusal says so. | docs/39 §20.0 ("Mobile Calculate & save screen") |
+| 3.9 | Mobile: admin student result → Calculate & Generate Report Card | school head | Nothing on the screen is editable. Pressing the button first asks to confirm that the whole class is recalculated from the stored marks, and that it is refused if any result in the class is published. With a published result in the class, the refusal says so. | docs/39 §20.0 ("Mobile Calculate & save screen") |
 | 3.10 | Mobile: create and edit an exam | school head | The term picker offers the school's own terms by name (for example two semesters). Offline it offers the last terms it saw, and the three fixed terms if it never saw any. | docs/39 §20.0 (validation and defect-closure passes) |
-| 3.11 | Mobile messages, staff and pupil: list, thread, new conversation; at 360 px, on Android and on iOS | teacher, pupil | The header and the send button sit clear of the status bar and the navigation bar (or home indicator). With the keyboard open, the input and the send button stay visible. The list's unread badge counts messages not yet read and clears after reading. Times are in the app's language (a French app on an English phone shows French). A read-only conversation has no reply box. | docs/41 §5 |
+| 3.11 | Mobile messages, staff and student: list, thread, new conversation; at 360 px, on Android and on iOS | teacher, student | The header and the send button sit clear of the status bar and the navigation bar (or home indicator). With the keyboard open, the input and the send button stay visible. The list's unread badge counts messages not yet read and clears after reading. Times are in the app's language (a French app on an English phone shows French). A read-only conversation has no reply box. | docs/41 §5 |
 | 3.12 | Mobile messages: a refused message | teacher | Send a message the server refuses (for example, in a read-only conversation reached before the screen knew it was read-only, or with the server blocking it). The bubble turns red, "Not sent — tap to retry"; a tap puts it back to queued and it is sent when the server accepts it. | docs/41 §5 |
 | 3.13 | Mobile parent portal: Messages tab and a thread; at 360 px, on Android and on iOS | parent | The six tabs fit or scroll sideways without breaking a word. The thread's header and send button clear the system bars; the keyboard does not cover the input. A send that times out and is retried does not appear twice. Times in the app's language. | docs/41 §5 |
 | 3.14 | Web messages at phone width (360 px) | teacher | The list fills the screen; choosing a conversation shows the thread with a Back link; the composer and bubbles are readable. | docs/41 §5 |
@@ -411,7 +411,7 @@ production school.
 | 3.19 | Mobile admin exams list, in a school with more than 50 exams | school head | Every exam is listed, the older ones included, and the list scrolls smoothly. | docs/41 §6 |
 | 3.20 | Mobile thread after the phone was offline while more than 50 messages arrived | teacher | Every message is there in order, none missing between the newest and the ones seen before going offline. | docs/41 §6 |
 | 3.21 | A new year's academic structure, for a school whose language is French | school head | Its terms and sequences are named "1er trimestre", "Séquence 1" and so on; an existing year keeps its names. | docs/41 §6 |
-| 3.22 | Pupil ID cards for a class, printed from the web console and from the mobile app, for a school set to English and again set to French | school head | The head's signature space is clean (no placeholder text) for a signature and the school's stamp, with the head's title ("Principal" / "Chef d'établissement") as the label under the line. The card shows the school's name, logo, address and phone; the pupil's photo (or the framed "affix photo" blank), full name, matricule, class, sex and date of birth; the academic year and "valid until"; an emergency contact (guardian's name and phone); the gate QR. Labels are in the school's language whoever prints it. A long name and a long French label stay on the card (no text cut off at the edge or overlapping); no health information is printed. | docs/41 §6 |
+| 3.22 | Student ID cards for a class, printed from the web console and from the mobile app, for a school set to English and again set to French | school head | The head's signature space is clean (no placeholder text) for a signature and the school's stamp, with the head's title ("Principal" / "Chef d'établissement") as the label under the line. The card shows the school's name, logo, address and phone; the student's photo (or the framed "affix photo" blank), full name, matricule, class, sex and date of birth; the academic year and "valid until"; an emergency contact (guardian's name and phone); the gate QR. Labels are in the school's language whoever prints it. A long name and a long French label stay on the card (no text cut off at the edge or overlapping); no health information is printed. | docs/41 §6 |
 
 For each: **if it fails**, note the screen, the account and what was seen,
 and give it to the developer. Do not accept the release with a failing
@@ -529,7 +529,7 @@ blocks this release.
 - **The term and annual card and QR lifecycle:** when a term or annual card
   counts as issued, and what its QR page shows. The options are in docs/39
   §20.0 (defect-closure pass).
-- **A bulk-decision control on the promotion screen**, now that pupils
+- **A bulk-decision control on the promotion screen**, now that students
   without a published annual result each need a decision (docs/39 Current
   status).
 - **A retention rule for analysis run records:** records are kept

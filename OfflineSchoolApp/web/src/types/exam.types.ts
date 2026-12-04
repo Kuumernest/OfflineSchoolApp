@@ -406,6 +406,8 @@ export interface CreateExamForm {
  * that does not care lets the server mint one.
  */
 _id?: string;
+/** Stable id for the companion CA exam, so an offline sequence replays identically. */
+caExamId?: string;
 name: string;
 type: ExamType;
 sequenceNumber: SequenceNumber | null;

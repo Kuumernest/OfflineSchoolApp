@@ -45,6 +45,16 @@ const ctx = {
   session: { userId: "u-admin", schoolId: "S1", role: "school_admin" },
   queue: { add: (r) => ({ seq: 1, duplicate: false }) },
 };
+ctx.docs.put("school", {
+  _id: "S1",
+  name: "Lycée Test",
+  defaultLanguage: "fr",
+  settings: {
+    academicYear: "2026/2027",
+    studentAgeRanges: { form1: { min: 9, max: 14 } },
+  },
+  logo: "data:image/png;base64,abc",
+});
 
 const now = Date.now();
 const sixMonthsAgo = () => {
@@ -110,6 +120,20 @@ const check = (what, got, want) => {
 const call = (method, path, body = {}, query = {}) =>
   api.handle({ method, path, query, body }, ctx);
 
+const schoolInfo = call("GET", "/api/admin/school-info", {}, { schoolId: "S1", includeLogo: "1" });
+check("school-info keeps the French report-card language, settings, and opted-in logo",
+  [
+    schoolInfo?.data?.school?.defaultLanguage,
+    schoolInfo?.data?.school?.settings?.academicYear,
+    schoolInfo?.data?.school?.settings?.studentAgeRanges?.form1?.max,
+    schoolInfo?.data?.school?.logo,
+  ],
+  ["fr", "2026/2027", 14, "data:image/png;base64,abc"]);
+const schoolInfoWithoutLogo = call("GET", "/api/admin/school-info", {}, { schoolId: "S1" });
+check("school-info withholds the logo unless includeLogo is requested",
+  [schoolInfoWithoutLogo?.data?.school?.logo, schoolInfoWithoutLogo?.data?.school?.logoLen],
+  [null, "data:image/png;base64,abc".length]);
+
 const a = call("GET", "/api/admin/settings/analytics", {}, { schoolId: "S1" });
 check("analytics is answered locally", a !== null, true);
 
@@ -162,6 +186,10 @@ check("DELETE /admin/settings/admins/:id declines",
   call("DELETE", "/api/admin/settings/admins/u1", {}), null);
 check("PUT /admin/settings/profile declines",
   call("PUT", "/api/admin/settings/profile", { name: "N", email: "n@x.com" }), null);
+ctx.session.permissions = ["settings.manage"];
+check("a school-info update carrying a logo falls through to the server",
+  call("PUT", "/api/admin/school-info", { schoolId: "S1", name: "Updated", logoBase64: "data:image/png;base64,new" }),
+  null);
 
 console.log(failed === 0 ? "\nALL PASS" : `\n${failed} FAILURE(S)`);
 process.exit(failed === 0 ? 0 : 1);

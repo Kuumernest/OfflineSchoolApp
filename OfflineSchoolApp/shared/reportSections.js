@@ -45,7 +45,7 @@ const SECTIONS = Object.freeze([
   { id: "results",      label: "Academic results",
     description: "The subject table: marks, coefficients, grades, remarks, subject positions, totals and the pass/decision rows under it." },
   { id: "performance",  label: "Performance summary",
-    description: "The pupil's rank, average, overall grade and (annual card only) the council's decision." },
+    description: "The student's rank, average, overall grade and (annual card only) the council's decision." },
   { id: "classProfile", label: "Class profile",
     description: "The class average, best and lowest." },
   { id: "conduct",      label: "Conduct",

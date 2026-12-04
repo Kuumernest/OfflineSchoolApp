@@ -83,6 +83,12 @@ const ensureSchema = async (db) => {
       _synced       INTEGER NOT NULL DEFAULT 0,
       _synced_at    TEXT
     )`);
+    // The server's approval state (Expense.status: approved | pending |
+    // rejected). NULL until the server has answered, and for rows from
+    // before approvals existed, both of which count, as on the server.
+    await database.execAsync(
+      `ALTER TABLE ${EXPENSES} ADD COLUMN status TEXT`
+    ).catch(() => { /* already there */ });
     await database.execAsync(
       `CREATE INDEX IF NOT EXISTS idx_expenses_incurred ON ${EXPENSES}(incurred_at)`
     ).catch(() => {});
@@ -236,6 +242,10 @@ export const voidExpense = async ({ schoolId, id, reason }) => {
 // READING
 // ─────────────────────────────────────────────────────────────────────────────
 
+/** Voided, awaiting approval or rejected: listed, but not in any total. */
+export const isOutsideAccounts = (e) =>
+  Boolean(e?.voidedAt) || e?.status === "pending" || e?.status === "rejected";
+
 const mapExpense = (row) => ({
   _id:          row.id,
   categoryId:   row.category_id,
@@ -248,6 +258,7 @@ const mapExpense = (row) => ({
   incurredAt:   row.incurred_at,
   voidedAt:     row.voided_at,
   voidReason:   row.void_reason,
+  status:       row.status ?? null,
   /** False until the server has it — the UI shows this as "pending". */
   isSynced:     row._synced === 1 && row._void_pending === 0,
 });
@@ -283,7 +294,12 @@ export const listExpenses = async ({ limit = 200 } = {}) => {
     `SELECT * FROM ${EXPENSES} ORDER BY incurred_at DESC LIMIT ?`, [limit]
   );
   const list  = (rows ?? []).map(mapExpense);
-  const total = list.filter((e) => !e.voidedAt).reduce((s, e) => s + e.amount, 0);
+  // As the server counts (finance reports filter status $nin pending,
+  // rejected): an expense awaiting approval, or refused, is outside the
+  // accounts. A missing status counts.
+  const total = list
+    .filter((e) => !isOutsideAccounts(e))
+    .reduce((s, e) => s + e.amount, 0);
 
   return { expenses: list, total, pending: list.filter((e) => !e.isSynced).length };
 };
@@ -342,12 +358,12 @@ export const pullExpenses = async ({ schoolId }) => {
       `INSERT OR REPLACE INTO ${EXPENSES}
          (id, school_id, category_id, academic_year, amount, description,
           vendor, method, reference, incurred_at, voided_at, void_reason,
-          _void_pending, _synced, _synced_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 1, ?)`,
+          status, _void_pending, _synced, _synced_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 1, ?)`,
       [e._id, schoolId, e.categoryId, e.academicYear ?? null, e.amount,
        e.description ?? null, e.vendor ?? null, e.method ?? "cash",
        e.reference ?? null, e.incurredAt ?? nowIso(), e.voidedAt ?? null,
-       e.voidReason ?? null, nowIso()]
+       e.voidReason ?? null, e.status ?? null, nowIso()]
     ).catch(() => {});
   }
 

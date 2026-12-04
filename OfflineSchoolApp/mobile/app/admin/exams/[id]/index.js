@@ -21,6 +21,7 @@ import { useTranslation } from "../../../../src/i18n/useTranslation";
 // Results, report cards and PDFs are online-only: a failure for want of a
 // connection says so rather than "Network Error".
 import { needsInternetErrorText } from "../../../../src/hooks/useNeedsInternet";
+import { nextStatuses } from "../../../../src/utils/examStatus";
 import { COLORS, ACCENT, SEMANTIC, accentBadge, statusBadge } from "../../../../src/theme/colors";
 import { HeaderIcon, IconSquare, EmptyState } from "../../../../src/components/Tinted";
 
@@ -990,7 +991,7 @@ const rc = StyleSheet.create({
 
 const QuickActions = ({
   exam, subjects, onEnterMarks, onProcess, onPublish,
-  processing, router, id, t,
+  processing, processLocked, canPublish, router, id, t,
 }) => (
   <View style={qa.wrap}>
     <View style={qa.titleRow}>
@@ -1021,10 +1022,12 @@ const QuickActions = ({
         style={[
           qa.btn,
           { backgroundColor: ACCENT.green.wash },
-          processing && { opacity: 0.6 },
+          (processing || processLocked) && { opacity: 0.6 },
         ]}
         onPress={onProcess}
-        disabled={processing}
+        // As the Results tab's button: a published result is never
+        // recomputed, so the server refuses while any class is published.
+        disabled={processing || processLocked}
         activeOpacity={0.8}
       >
         <View style={[qa.icon, { backgroundColor: ACCENT.green.solid }]}>
@@ -1036,7 +1039,9 @@ const QuickActions = ({
         <Text style={[qa.btnLabel, { color: ACCENT.green.deep }]}>
           {t("examDetail.process")}
         </Text>
-        <Text style={qa.btnSub}>{t("examDetail.processSub")}</Text>
+        <Text style={qa.btnSub}>
+          {processLocked ? t("examDetail.processLocked") : t("examDetail.processSub")}
+        </Text>
       </TouchableOpacity>
 
       <TouchableOpacity
@@ -1060,8 +1065,12 @@ const QuickActions = ({
 
       {exam.status === "completed" && (
         <TouchableOpacity
-          style={[qa.btn, { backgroundColor: ACCENT.violet.wash }]}
+          style={[qa.btn, { backgroundColor: ACCENT.violet.wash }, !canPublish && { opacity: 0.6 }]}
           onPress={onPublish}
+          // As on web: only once every subject's marks are in and results
+          // have been processed. Publishing with no results published
+          // nothing a family could see.
+          disabled={!canPublish}
           activeOpacity={0.8}
         >
           <View style={[qa.icon, { backgroundColor: ACCENT.violet.solid }]}>
@@ -1070,7 +1079,9 @@ const QuickActions = ({
           <Text style={[qa.btnLabel, { color: ACCENT.violet.deep }]}>
             {t("examDetail.publish")}
           </Text>
-          <Text style={qa.btnSub}>{t("examDetail.publishSub")}</Text>
+          <Text style={qa.btnSub}>
+            {canPublish ? t("examDetail.publishSub") : t("examDetail.publishNotReady")}
+          </Text>
         </TouchableOpacity>
       )}
 
@@ -1268,6 +1279,14 @@ export default function ExamDetailScreen() {
     [resultGroups]
   );
 
+  // Web's rule (exams/[id]/index.tsx allMarksEntered, resultsProcessed):
+  // every subject approved or fully marked, and results processed.
+  const allMarksEntered = subjects.length > 0 && subjects.every(
+    (s) => s.submissionStatus === "approved" ||
+      (s.totalScoresEntered ?? 0) === (s.totalStudents ?? 0)
+  );
+  const canPublish = allMarksEntered && results.length > 0;
+
   // ── Mark entry navigation ─────────────────────────────────
 
   const navigateToMarks = useCallback((classId, subject = null) => {
@@ -1312,9 +1331,10 @@ export default function ExamDetailScreen() {
   // ── Status change ─────────────────────────────────────────
 
   const handleStatusChange = useCallback(() => {
-    const options = Object.entries(STATUS_META).filter(
-      ([s]) => s !== exam?.status
-    );
+    // Only the moves web allows (src/utils/examStatus.js).
+    const options = nextStatuses(exam?.status)
+      .filter((s) => STATUS_META[s])
+      .map((s) => [s, STATUS_META[s]]);
     Alert.alert(
       t("examDetail.statusTitle"),
       t("examDetail.statusCurrent", {
@@ -1700,6 +1720,8 @@ export default function ExamDetailScreen() {
               onProcess={handleProcess}
               onPublish={handlePublish}
               processing={processing}
+              processLocked={publishedClasses.length > 0}
+              canPublish={canPublish}
               router={router}
               id={id}
               t={t}

@@ -197,11 +197,21 @@ const pushQueuedScans = () => {
 };
 
 /**
+ * The operator's direction choice: "in" or "out" forces it, anything else
+ * ("auto") derives it — web's picker (web/src/pages/gate/GatePage.tsx:154,
+ * 194, 420-440). The server accepts a sent "in"/"out" as given and derives
+ * only when none is sent (backend gate.service.js scan: `given`).
+ */
+const forcedDirection = (d) => (d === "in" || d === "out" ? d : null);
+
+/**
  * Record a scan.
  *
+ * @param {{schoolId, token, station?, direction?: "auto"|"in"|"out"}} p
  * @returns {Promise<{ok, student, direction, at, duplicate, reason}>}
  */
-export const scan = async ({ schoolId, token, station = null }) => {
+export const scan = async ({ schoolId, token, station = null, direction = "auto" }) => {
+  const forced = forcedDirection(direction);
   const value = String(token ?? "").trim();
   if (!value) return { ok: false, reason: "empty" };
 
@@ -232,13 +242,18 @@ export const scan = async ({ schoolId, token, station = null }) => {
       entityKey: `gateScan:${id}`,
       method:    "POST",
       endpoint:  "/gate/scan",
-      payload:   { _id: id, schoolId, token: value, at: new Date().toISOString(), station },
+      // A forced direction goes with it, as web sends one (GatePage.tsx:194);
+      // "auto" sends none and the server derives it.
+      payload:   {
+        _id: id, schoolId, token: value, at: new Date().toISOString(), station,
+        ...(forced ? { direction: forced } : {}),
+      },
     });
     pushQueuedScans();
     return { ok: false, reason: "unknown", queued: true, token: value };
   }
 
-  return recordPassage(db, { schoolId, student: known, token: value, method: "card", station });
+  return recordPassage(db, { schoolId, student: known, token: value, method: "card", station, direction: forced });
 };
 
 /**
@@ -248,11 +263,14 @@ export const scan = async ({ schoolId, token, station = null }) => {
  *
  * @param {{schoolId, student: {student_id, student_name?, admission_no?, class_name?, photo_url?}, station?, verification?}} p
  */
-export const recordManual = async ({ schoolId, student, station = null, verification }) => {
+export const recordManual = async ({ schoolId, student, station = null, verification, direction = "auto" }) => {
   if (!student?.student_id) return { ok: false, reason: "empty" };
   const db = await getDatabase();
   await ensureSchema(db);
-  return recordPassage(db, { schoolId, student, token: null, method: "manual", station, verification });
+  return recordPassage(db, {
+    schoolId, student, token: null, method: "manual", station, verification,
+    direction: forcedDirection(direction),
+  });
 };
 
 /**
@@ -263,7 +281,8 @@ export const recordManual = async ({ schoolId, student, station = null, verifica
  *
  * @returns {Promise<{direction: "in"|"out", duplicate: boolean}>}
  */
-export const nextDirection = async (studentId) => {
+export const nextDirection = async (studentId, choice = "auto") => {
+  const forced = forcedDirection(choice);
   try {
     const db = await getDatabase();
     await ensureSchema(db);
@@ -273,9 +292,9 @@ export const nextDirection = async (studentId) => {
     ).catch(() => null);
     const duplicate = Boolean(last && Math.abs(Date.now() - new Date(last.at)) < DEBOUNCE_SECONDS * 1000);
     if (duplicate) return { direction: last.direction, duplicate: true };
-    return { direction: last?.direction === "in" ? "out" : "in", duplicate: false };
+    return { direction: forced ?? (last?.direction === "in" ? "out" : "in"), duplicate: false };
   } catch {
-    return { direction: "in", duplicate: false };
+    return { direction: forced ?? "in", duplicate: false };
   }
 };
 
@@ -299,7 +318,7 @@ const deviceVerification = async (studentId) => {
  * manual card); otherwise it is computed here. Undefined → compute; null →
  * none.
  */
-const recordPassage = async (db, { schoolId, student: known, token, method, station, verification }) => {
+const recordPassage = async (db, { schoolId, student: known, token, method, station, verification, direction: forced = null }) => {
   const now  = new Date();
   const date = dayKey(now);
 
@@ -317,7 +336,10 @@ const recordPassage = async (db, { schoolId, student: known, token, method, stat
     };
   }
 
-  const direction = last?.direction === "in" ? "out" : "in";
+  // The debounce above holds whatever the choice, as on the server (it
+  // debounces before deciding direction). Then the operator's forced
+  // direction, or the one today's scans imply.
+  const direction = forced ?? (last?.direction === "in" ? "out" : "in");
   const id = generateUUID();
   const at = now.toISOString();
 
@@ -408,4 +430,45 @@ export const todayLocal = async () => {
   return { date: dayKey(), events, onSite, pending: events.filter((e) => !e.isSynced).length };
 };
 
-export default { syncRoster, scan, recordManual, nextDirection, todayLocal, dayKey, pruneOldScans, DEBOUNCE_SECONDS };
+// ── Gate passes (gate.authorize) ─────────────────────────────────────────────
+//
+// Online only, as on web (web/src/pages/gate/AuthorizationPanel.tsx: every
+// control disabled offline). A pass is an office decision about money owed;
+// it is not something to queue from a gate with no signal and have land
+// hours later.
+
+/** GET /gate/authorizations?current=1 — passes in force or ahead (gate.verify). */
+export const listAuthorizations = async ({ schoolId, studentId }) => {
+  const { data } = await api.get("/gate/authorizations", {
+    params: { schoolId, studentId, current: 1 }, timeout: 8000,
+  });
+  return Array.isArray(data?.data) ? data.data : [];
+};
+
+/**
+ * POST /gate/authorizations — gate.authorize (administrators, not delegable).
+ * Dates are "YYYY-MM-DD"; validFrom empty starts today (gate.service.js
+ * authorize). A reason is required.
+ */
+export const createAuthorization = async ({ schoolId, studentId, validFrom, validUntil, reason }) => {
+  const { data } = await api.post("/gate/authorizations", {
+    schoolId, studentId,
+    ...(validFrom ? { validFrom } : {}),
+    validUntil,
+    reason: String(reason ?? "").trim(),
+  });
+  return data?.data ?? null;
+};
+
+/** POST /gate/authorizations/:id/revoke { reason } — gate.authorize. */
+export const revokeAuthorization = async ({ schoolId, id, reason }) => {
+  const { data } = await api.post(`/gate/authorizations/${encodeURIComponent(id)}/revoke`, {
+    schoolId, reason: String(reason ?? "").trim(),
+  });
+  return data?.data ?? null;
+};
+
+export default {
+  syncRoster, scan, recordManual, nextDirection, todayLocal, dayKey, pruneOldScans, DEBOUNCE_SECONDS,
+  listAuthorizations, createAuthorization, revokeAuthorization,
+};

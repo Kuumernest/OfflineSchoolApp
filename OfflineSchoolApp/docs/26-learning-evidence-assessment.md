@@ -11,8 +11,8 @@ three moved because this layer reads them.
 
 | Data source | Model | Owner | Available fields | Published / final state | Offline support | Current intelligence use | Proposed evidence type | Limitations |
 |---|---|---|---|---|---|---|---|---|
-| **Assignments (homework)** | `Homework` (class-level) with embedded `submissions[]` | teacher | subjectId, classId, dueDate, maxScore, allowLate, isPublished; per pupil: submittedAt, score, gradedAt | `isPublished` = assigned; `gradedAt` = final mark; past due with no submission = not submitted | mirrored (`homework`, `homework.view`) | none | ACHIEVEMENT (marks) + ENGAGEMENT (completion, submission timing) + CONTEXT (pending, ungraded) | free-text feedback excluded; a homework without a due date has no lateness |
-| **Quizzes** | `QuizAttempt` / `Quiz` (`QuizModule.js`) | pupil (attempt), teacher (quiz) | quiz_id, user_id (the pupil's *User* id), status, raw_score, max_score, submitted_at, attempt_number; quiz: subject_id, class_id, is_published | `status` submitted / timed_out = final; in_progress / abandoned = context | quiz definitions deliberately not mirrored (answers); attempts are the phone's own until synced | none | ACHIEVEMENT + PERSISTENCE (retries) | attempts keyed by user id, joined to the pupil in the service |
+| **Assignments (homework)** | `Homework` (class-level) with embedded `submissions[]` | teacher | subjectId, classId, dueDate, maxScore, allowLate, isPublished; per student: submittedAt, score, gradedAt | `isPublished` = assigned; `gradedAt` = final mark; past due with no submission = not submitted | mirrored (`homework`, `homework.view`) | none | ACHIEVEMENT (marks) + ENGAGEMENT (completion, submission timing) + CONTEXT (pending, ungraded) | free-text feedback excluded; a homework without a due date has no lateness |
+| **Quizzes** | `QuizAttempt` / `Quiz` (`QuizModule.js`) | student (attempt), teacher (quiz) | quiz_id, user_id (the student's *User* id), status, raw_score, max_score, submitted_at, attempt_number; quiz: subject_id, class_id, is_published | `status` submitted / timed_out = final; in_progress / abandoned = context | quiz definitions deliberately not mirrored (answers); attempts are the phone's own until synced | none | ACHIEVEMENT + PERSISTENCE (retries) | attempts keyed by user id, joined to the student in the service |
 | **Class tests, exams** | `StudentScore` + `Exam` (type `test`, `promotion_exam`) | teacher / office | score, maxScore, isAbsent, isExempt; exam: type, academicYear, term, sequenceNumber, startDate, resultsPublished | `resultsPublished` | mirrored (`studentScore`, `exam`) | the academic engine reads the published `ResultSummary` built from these | ACHIEVEMENT, family *formal* | duplicates the academic engine's input by design; this layer never recomputes an average the academic engine owns |
 | **Continuous assessment (coursework)** | `StudentScore` + `Exam` type `ca` | teacher | as above | as above | mirrored | folded into the academic engine's subject mark | ACHIEVEMENT, family *continuous* | — |
 | **Practical / laboratory work** | `StudentScore` + `Exam` type `practical` | teacher | as above | as above | mirrored | none as a distinct kind | **SKILL**, family *practical* | rare; a pattern needs 3 practicals, a contradiction 2 |
@@ -117,7 +117,7 @@ learning-coverage | learning-changes`, `POST …/learning-evidence/rebuild`
 (staff), `GET …/learning-evidence/consistency` (staff),
 `GET /api/portal/children/:id/learning` (guardian). Teacher: assigned classes;
 school_admin: the school; super_admin: the school selected with `?schoolId`
-and nothing without one; pupil: their own, by role; bursar: nothing.
+and nothing without one; student: their own, by role; bursar: nothing.
 
 ## 11. Offline
 
@@ -131,7 +131,7 @@ own date parsing normalises it.
 
 ## 12. Snapshots
 
-`LearningEvidenceSnapshot`: numbered per pupil, the layer's version, `asOf`,
+`LearningEvidenceSnapshot`: numbered per student, the layer's version, `asOf`,
 a hash of exactly which events (with their states and values) it was made
 from, the reading without the events. Rebuild is idempotent on the hash; a
 corrected source record changes the next reading and never an old snapshot.
@@ -141,7 +141,7 @@ corrected source record changes the next reading and never an old snapshot.
 Personality, motivation, discipline, laziness, intelligence, ability from
 attendance, ability from participation, career, dropout risk, mental health,
 a student ranking, a student score. There is no weighted formula anywhere:
-no field is a score of the pupil, and coverage is never presented as one.
+no field is a score of the student, and coverage is never presented as one.
 
 ## 14. Stage 13 — the boundary, crossed by a versioned decision
 

@@ -76,13 +76,13 @@ as authoritative and must not invent alternative averages. Here is what
 ### 3.1 The hierarchy
 
 ```
-StudentScore        one mark, one pupil, one subject, one exam
+StudentScore        one mark, one student, one subject, one exam
       ↓  results.service.processResults()
-ResultSummary       one pupil's whole result for ONE exam (= one sequence)
+ResultSummary       one student's whole result for ONE exam (= one sequence)
       ↓  termGrading.service
-TermResult          one pupil's term average, from the term's sequence summaries
+TermResult          one student's term average, from the term's sequence summaries
       ↓  annualGrading.service
-AnnualResult        one pupil's annual average, from the three terms
+AnnualResult        one student's annual average, from the three terms
       ↓  promotion.service
 PromotionDecision   who moves up
 ```
@@ -194,11 +194,11 @@ has no evidence for. This table is that audit.
 | Declining term / sequence performance | `TermResult.termAverage`, `sequenceAverages[]` | **Supported** |
 | Attendance decline, lateness, clustering | `StudentAttendance` (`present`/`absent`/`late`/`excused`, one row **per period**, `date` as a `YYYY-MM-DD` string) | **Supported** — must reuse `attendanceSummary.service.js`, which already distinguishes *records* from *days* |
 | Attendance coinciding with academic decline | both of the above, on a common window | **Supported** as coincidence only; the brief's §6 wording rule is correct and the data cannot support more |
-| Missing / declining assignments | `Homework.submissions[]` — an embedded array on the homework, not a per-student record | **Partially supported.** "Assigned" is inferred class-wide, exactly as `earlyWarning` already does. A pupil who joined the class mid-term looks like a pupil who missed everything. Worth a stated caveat in any evidence string |
+| Missing / declining assignments | `Homework.submissions[]` — an embedded array on the homework, not a per-student record | **Partially supported.** "Assigned" is inferred class-wide, exactly as `earlyWarning` already does. A student who joined the class mid-term looks like a student who missed everything. Worth a stated caveat in any evidence string |
 | Subject-specific assignment difficulty | `Homework.subjectId` exists | **Supported**, and currently unused by `earlyWarning` |
 | Assignment *scores* | `submissions[].score`, `maxScore`, `gradedBy` | **Supported** where teachers grade in-app; coverage unknown |
 | Consistency / improvement trajectory | derived from the above | **Supported** |
-| Strong relative to own baseline | `ResultSummary` history per pupil | **Supported** |
+| Strong relative to own baseline | `ResultSummary` history per student | **Supported** |
 | Strong relative to class | `classStats.service.js` | **Supported** |
 | Teacher-identified strengths | `StudentScore.teacherRemark`, `ResultSummary.principalRemark` | **Weak.** Free text, unstructured, in two languages. Not a basis for a domain claim |
 | Extracurricular achievement | — | **No data.** No model, no field, nowhere |
@@ -524,7 +524,7 @@ Two honest gaps remain. The mobile write path (`mobile/src/services/
 intervention.service.js`) is correct against the outbox and helper APIs it uses
 but is not yet called by any screen — Stage 3 added no UI on purpose — and the
 mobile package has no test runner, so it is reviewed rather than tested. And no
-route exposes a school-wide or per-class intervention list; reads are per pupil,
+route exposes a school-wide or per-class intervention list; reads are per student,
 which is what the routes a teacher would use actually need, but a future
 dashboard will want more.
 
@@ -533,7 +533,7 @@ dashboard will want more.
 Stage 5 joins the layers into one workflow a teacher can actually run:
 
 ```
-class surface → the evidence behind one pupil → the teacher chooses an action
+class surface → the evidence behind one student → the teacher chooses an action
    → the action is recorded → moved along → closed with an outcome
    → the marks before and after it are shown
 ```
@@ -541,23 +541,23 @@ class surface → the evidence behind one pupil → the teacher chooses an actio
 ### The class surface
 
 `GET /api/insights/class/:classId` already existed from Stage 2 and was
-extended rather than replaced. It now carries, per pupil, a **guidance summary**
-(area, reason, priority, confidence — no evidence) and the pupil's **open
+extended rather than replaced. It now carries, per student, a **guidance summary**
+(area, reason, priority, confidence — no evidence) and the student's **open
 interventions**. "Open" is derived from the lifecycle table itself rather than
 restated, so a fifth state could not be silently left out of a teacher's list.
 
 The evidence deliberately stays on `GET /api/insights/student/:id/guidance`. A
-class list answers "who should I look at"; carrying forty pupils' evidence into
+class list answers "who should I look at"; carrying forty students' evidence into
 it would turn a scanning list into a record dump.
 
 The route costs a fixed number of queries regardless of class size — one bulk
 `analyse()` plus one `Intervention.find` over the class — and
-`check-teacher-intelligence.js` pins that by measuring a four-pupil class and a
-ten-pupil class and asserting the read count is identical.
+`check-teacher-intelligence.js` pins that by measuring a four-student class and a
+ten-student class and asserting the read count is identical.
 
 ### Guidance to intervention
 
-Nothing is created automatically. The check asserts that four pupils' guidance
+Nothing is created automatically. The check asserts that four students' guidance
 can be surfaced across two requests with the intervention collection still
 empty; a record appears only when a teacher posts one. The link back is the
 Stage 4 `sourceType` / `sourceCode` pair plus a new `subjectId`, and no guidance
@@ -566,17 +566,17 @@ published marks whenever anybody asks, so it cannot drift from the report card.
 
 `subjectId` is the one field Stage 5 added to `Intervention`. Without it the
 before/after comparison cannot be honest: comparing a Mathematics action against
-a pupil's whole average lets a good term in three other subjects read as a
+a student's whole average lets a good term in three other subjects read as a
 Mathematics recovery.
 
 ### Before and after — and what it does not mean
 
-`services/intelligence/interventionOutcome.service.js` splits the pupil's
+`services/intelligence/interventionOutcome.service.js` splits the student's
 published history at the moment the action started (`startedAt`, falling back to
 `createdAt`, and the payload says which) and averages the subject's marks on each
 side.
 
-**A before/after change is not causal proof.** The pupil also grew up a term, the
+**A before/after change is not causal proof.** The student also grew up a term, the
 syllabus moved, the paper was a different paper and the class may have changed
 teacher. The service therefore emits flat observation codes — `INCREASED_AFTER`,
 `DECREASED_AFTER`, `NO_CHANGE_OBSERVED` — never "improved by" or "worked", and
@@ -599,13 +599,13 @@ Every Stage 2.1 distinction is inherited rather than reimplemented, because the
 series is built by `subjectInsights.seriesFrom` over
 `academicHistory.publishedHistory`: continuous assessment is not an occasion, a
 genuine zero is counted, an absence and an exemption are not, an unentered mark
-is not, and ordering is academic. One pupil in the check carries all five cases
+is not, and ordering is academic. One student in the check carries all five cases
 in one subject.
 
 ### Clients
 
 **Web** — one page, `/class-intelligence`, for teachers and admins. No charts, no
-KPI tiles, no rankings: class picker, pupil cards, a panel with the evidence and
+KPI tiles, no rankings: class picker, student cards, a panel with the evidence and
 the action buttons, the recorded actions with their lifecycle moves, and the
 before/after panel. All wording comes from the i18n catalogues in English and
 French; the page recomputes nothing.
@@ -628,7 +628,7 @@ an intervention *is* answered offline there already.
 
 The mobile screen is reviewed, not tested — the mobile package still has no test
 runner, and Stage 5 did not add one for a single screen. There is still no
-school-wide intervention list; reads are per pupil and per class. The engine
+school-wide intervention list; reads are per student and per class. The engine
 thresholds remain unvalidated against real cohorts. And the before/after window
 is whatever the school has published, which in a first term is often nothing —
 `awaiting_after` will be the common answer for a while, by design.
@@ -695,7 +695,7 @@ have installed.
   `academicStructure`, `student` and `intervention` are all in the sync feed, so
   `handlers/intelligence.js` answers all three routes from the mirror.
   One case still declines: an empty class. A teacher's mirror holds only the
-  pupils they teach, so "no pupils here" and "not your class" look identical
+  students they teach, so "no students here" and "not your class" look identical
   locally while the server answers 200 and 403 — so the handler asks rather than
   guessing.
 * **Mobile cannot, and this stage did not change that.** Two independent
@@ -732,13 +732,13 @@ files that only make sense together and are always reached as a unit.
 The engine determines what the evidence means. The application determines who
 may see it. The two never meet: the engine does not know whether a teacher, a
 head or the platform operator is asking, and returns the same bytes to each.
-`check-intelligence-access.js` asserts that literally, by fetching one pupil's
+`check-intelligence-access.js` asserts that literally, by fetching one student's
 profile as all three and comparing.
 
 | Caller | Sees | Resolved by |
 |---|---|---|
-| **teacher** | pupils in the classes they hold an active assignment for | `utils/teacherScope.js` per pupil; the sync feed's `taughtStudentsOnly` for a whole sheet |
-| **school_admin** | every pupil in their school, whoever teaches them | tenancy alone |
+| **teacher** | students in the classes they hold an active assignment for | `utils/teacherScope.js` per student; the sync feed's `taughtStudentsOnly` for a whole sheet |
+| **school_admin** | every student in their school, whoever teaches them | tenancy alone |
 | **super_admin** | the school they have selected with `?schoolId` — and no school they have not | the auth middleware: an unknown school is 404 `SCHOOL_NOT_FOUND` at the door; selecting nothing is not selecting everything |
 | **bursar** | subject intelligence (it holds `results.view` already, and the module is money-free by construction); no interventions, no reviews | the capability registry |
 
@@ -748,14 +748,14 @@ cases, calibration summaries and recorded reviews — because authorisation fail
 at the seams: a rule enforced on one route and forgotten on the evidence route
 is not a rule. The one gap the audit found was exactly that kind:
 `interventions.routes.js` read `req.user.schoolId` alone, so an operator who
-could see a pupil through `/insights` found that pupil had no interventions.
+could see a student through `/insights` found that student had no interventions.
 It now resolves the school the way every other router does.
 
 ### Reviews are school records
 
 A teacher's recorded judgement of an engine conclusion (`IntelligenceReview`)
 is named and stays named. The head reads it with the teacher's name on it; so
-does the operator for the selected school. A role that may not read the pupil
+does the operator for the selected school. A role that may not read the student
 gets nothing — not an anonymised copy, nothing. Writing one needs
 `insights.review`; reading follows the intelligence guard.
 
@@ -763,7 +763,7 @@ gets nothing — not an anonymised copy, nothing. Writing one needs
 
 The anonymised export exists so that nobody without the operator's salt can get
 from a case back to a child — the right property for a file, the wrong one for
-a teacher being asked "is this your pupil?". So `GET /api/insights/review-cases`
+a teacher being asked "is this your student?". So `GET /api/insights/review-cases`
 and `GET /api/insights/calibration-summary` run the identical calibration
 analysis over **live** documents for a caller the server has already
 authorised: `cohortFromDocuments` with the identity function where the exporter
@@ -771,7 +771,7 @@ puts its HMAC, then `analyseCohort.analyse`, then `shared/intelligence` for
 every judgement. Nothing is a copy.
 
 What those routes never carry: a salt (there is none — nothing was
-anonymised), the raw cohort, a download, or any pupil the caller could not
+anonymised), the raw cohort, a download, or any student the caller could not
 already read through `/insights`. The exported file remains an operator
 artefact that never passes through the application.
 
@@ -790,13 +790,13 @@ after they submit, the other reviews appear, named. A **head** or the
 many it hid.
 
 Writes are checked against the engine and against the record: a review must be
-of a case the engine produces for that pupil today; the stored classifications
+of a case the engine produces for that student today; the stored classifications
 are the server's; one reviewer gets one review per case; a review is revised
 by its author (`PATCH /api/insights/reviews/:id`) or by nobody, with the
 replaced form kept on the row. The operator's cross-school figure,
 `GET /api/super-admin/intelligence/calibration`, is gated on
 `platform.dashboard` and built from review counts alone — the engine is not
-run and no pupil is loaded. `check-review-workflow.js` walks all of it as the
+run and no student is loaded. `check-review-workflow.js` walks all of it as the
 people who will use it; `check-intelligence-access.js` holds the matrix.
 
 
@@ -819,7 +819,7 @@ says. Who may act follows the one hierarchy: teachers read that a pilot is on,
 selected school, the bursar sees none of it.
 
 `GET /api/insights/student/:id/consistency` diffs the live path against the
-offline (exporter/review-sheet) path for one pupil, path by path, normalising
+offline (exporter/review-sheet) path for one student, path by path, normalising
 nothing. Its first run found the cohort contract dropping `isPassing` from each
 mark — evidence, not a rule input — which is now carried; the engine was not
 touched. docs/25 §12 has the checklist, the workflow and the status.
@@ -846,8 +846,8 @@ separate counts. docs/25 §13 has the status and the protocol.
 
 A deterministic layer above the academic engine that answers: *what recurring
 strengths, learning patterns, subject affinities and areas of exploration does
-the pupil's school evidence support?* — and refuses to answer: *what career
-should this pupil choose?*
+the student's school evidence support?* — and refuses to answer: *what career
+should this student choose?*
 
 ```
 raw school evidence → shared/intelligence (academic profile)
@@ -915,7 +915,7 @@ proof of fit). No code in the taxonomy names a profession; the test asserts it.
 ### Evidence outside the marks
 
 `ExplorationEvidence` rows: **interest** and **student_reflection** (recorded
-by the pupil), **exposure**, **performance** and **teacher_observation**
+by the student), **exposure**, **performance** and **teacher_observation**
 (recorded by a teacher or the office), each with a dimension and/or area, an
 activity, a date, participation or a reflection code. The kind a source may
 record is fixed in `strengths.service.js`. The engine carries interest,
@@ -934,7 +934,7 @@ It carries no name; the router joins identity after authorisation.
 
 The profile is recomputed on every read. To keep the progression visible,
 `StrengthProfileSnapshot` records the reading deliberately (a teacher or the
-office, e.g. at a term's end): numbered per pupil, both engine versions, the
+office, e.g. at a term's end): numbered per student, both engine versions, the
 source period, who took it, never edited. `GET …/profile` returns the current
 reading and the history in order.
 
@@ -956,11 +956,11 @@ brief's words: supported = YES, partly = PARTIALLY, not = NO, insufficient =
 
 | Caller | Sees |
 |---|---|
-| teacher | pupils in the classes they hold an assignment for |
+| teacher | students in the classes they hold an assignment for |
 | school_admin | the school |
 | super_admin | the school selected with `?schoolId`; nothing without a selection |
 | bursar | nothing — holds no teaching capability |
-| **student** | their own profile only — by role, as every student-facing route in the application (pupils hold no capabilities; the role matrix asserts it); another pupil's id → 403 `OWN_PROFILE_ONLY`; no teacher's review; may record interest and reflection |
+| **student** | their own profile only — by role, as every student-facing route in the application (students hold no capabilities; the role matrix asserts it); another student's id → 403 `OWN_PROFILE_ONLY`; no teacher's review; may record interest and reflection |
 | **guardian** | the children their portal access unlocks, in the plain `forGuardian` shape: dimensions, subjects by name, areas with ways to explore, limits, what is not inferred — no engine internals, no review |
 
 ### Offline
@@ -986,7 +986,7 @@ become", "should become". No LLM sits anywhere in this path.
 Subject names are matched by keyword; a school's unusual name reaches no
 dimension and is shown as a single-subject strength instead. Persistence is
 read over published sequences only. Teacher observations are the only human
-input to confidence, under one rule. No real pupil has yet been through this
+input to confidence, under one rule. No real student has yet been through this
 layer — docs/25 §14 says how it will be calibrated when the real pilot runs.
 
 
@@ -996,12 +996,12 @@ layer — docs/25 §14 says how it will be calibrated when the real pilot runs.
 
 **Exploration is evidence generation. It is not career prediction.**
 
-Stage 9 reads what the school's records already say. Stage 10 gives the pupil
+Stage 9 reads what the school's records already say. Stage 10 gives the student
 structured things to *try*, records what happened, and turns it into new
 evidence — kind by kind — that a later profile snapshot can read.
 
 ```
-strengths profile → suggestions (with reasons) → the pupil chooses
+strengths profile → suggestions (with reasons) → the student chooses
   → activity → outputs + reflection → optional teacher observation / rating
   → evidence rows (exposure · participation · interest · performance · observation)
   → the next profile snapshot
@@ -1020,7 +1020,7 @@ its task, expected outputs, the behaviours a teacher could observe, its
 reflection prompts, its resources (most need paper, a phone, a group, or
 nothing), its delivery mode, the evidence kinds it can produce and, where the
 output is objective, the criteria a rating uses. English and French. A
-definition carries nothing about any pupil; `validateActivity` refuses one
+definition carries nothing about any student; `validateActivity` refuses one
 that does. A school may add its own (`ExplorationActivity`), validated the
 same way.
 
@@ -1028,23 +1028,23 @@ same way.
 
 | evidence | meaning | produced by |
 |---|---|---|
-| **exposure** | the pupil encountered the area | starting |
-| **participation** | the pupil engaged in the activity | submitting |
-| **interest** | the pupil wants more of it | the reflection (interest HIGH or continue YES) |
+| **exposure** | the student encountered the area | starting |
+| **participation** | the student engaged in the activity | submitting |
+| **interest** | the student wants more of it | the reflection (interest HIGH or continue YES) |
 | **performance** | an observable outcome, rated against the activity's own criteria | a teacher's rating |
 | **teacher observation** | an authorised adult saw something, coded | a teacher's observation |
 
 Joining the robotics club is exposure and, once submitted, participation — not
 technical strength. Each kind is its own row with an id derived from the
 exploration and the kind, so a re-sent submission or observation lands on the
-same row. The reflection itself is kept as the pupil's record, not as an
+same row. The reflection itself is kept as the student's record, not as an
 evidence row. Interest × performance is reported as a **pair** (`HIGH_INTEREST_
 LIMITED_PERFORMANCE` …), never as a fit score.
 
 ### The recommender (`shared/exploration/recommend.js`)
 
 Deterministic and explainable without an LLM. For N suggestions: ceil(N/2)
-**aligned** with the areas the pupil's evidence opened (strong first), floor(N/4)
+**aligned** with the areas the student's evidence opened (strong first), floor(N/4)
 **adjacent** (next to an aligned area, by `ADJACENT_AREAS`), the rest
 **discovery** (no evidence, fewest previous explorations first); for six,
 3 / 1 / 2, with shortfall spilling discovery → adjacent → aligned and never
@@ -1056,14 +1056,14 @@ EMERGING_STRENGTH, RELATED_EXPLORATION, NEW_DOMAIN_EXPLORATION,
 STUDENT_INTEREST, PREVIOUS_ACTIVITY_FOLLOWUP, RESOURCE_AVAILABLE), the
 dimensions and subjects behind it, and both versions. Interest moves an area
 up within its bucket and never across: it is a reason, not evidence of
-strength. A pupil strong only in Mathematics is still shown other areas — the
+strength. A student strong only in Mathematics is still shown other areas — the
 test asserts it.
 
-### The pupil's record and agency
+### The student's record and agency
 
 `StudentExploration`: DISCOVERED · SAVED · STARTED · SUBMITTED · REVIEW_REQUIRED ·
 COMPLETED · ABANDONED · SKIPPED · NOT_INTERESTED, moved only through the
-transitions in `shared/exploration`, every move on a trail. A pupil may start,
+transitions in `shared/exploration`, every move on a trail. A student may start,
 save, skip or decline any suggestion; NOT_INTERESTED is preference, not
 failure, and nothing in the strengths profile moves because of it. Submitting
 records outputs (what was produced) and, where the activity has rated
@@ -1074,8 +1074,8 @@ criteria, waits in REVIEW_REQUIRED for a teacher; otherwise it completes.
 `ExplorationReflection`: controlled values (interest LOW/MODERATE/HIGH,
 difficulty, continue NO/MAYBE/YES) and free text (enjoyed, difficult, next),
 one per exploration, revised with the earlier account kept. **Student-private
-by default**: the pupil sees all of it; staff who may read the pupil see the
-controlled values, and the text only when the pupil ticked `shareText`; a
+by default**: the student sees all of it; staff who may read the student see the
+controlled values, and the text only when the student ticked `shareText`; a
 guardian sees no reflection. The collection is never mirrored to a staff
 machine.
 
@@ -1088,7 +1088,7 @@ EXPLANATION, ITERATION) — the only vocabulary; "natural leader" has no field.
 One per teacher per exploration, revised in place. A performance rating is per
 criterion (not_met / partly_met / met / exceeded) and folds to an
 activity-specific level (limited / partial / demonstrated / strong); it is
-never a score of the pupil.
+never a score of the student.
 
 ### Boundary with the strengths engine
 
@@ -1112,7 +1112,7 @@ performance`; `GET /api/insights/student/:id/explorations[/recommended|/history]
 | Caller | May |
 |---|---|
 | **student** | read the catalog; read and act on their own explorations and reflection, by role |
-| **teacher** | read/act for pupils in the classes they hold an assignment for; observe and rate |
+| **teacher** | read/act for students in the classes they hold an assignment for; observe and rate |
 | **school_admin** | the school; the aggregate summary |
 | **super_admin** | the school selected with `?schoolId`; nothing without a selection |
 | **bursar** | nothing — no teaching capability |
@@ -1126,9 +1126,9 @@ teacher's machine scoped like an intervention; `ExplorationReflection` and
 
 ### Monitoring
 
-The office sees counts: pupils exploring each area, started / completed /
+The office sees counts: students exploring each area, started / completed /
 skipped / declined / abandoned, frequently skipped, declined and completed
-activities, evidence volume. No pupil, no reflection, no ranking of pupils or
+activities, evidence volume. No student, no reflection, no ranking of students or
 teachers.
 
 ### Limitations
@@ -1138,7 +1138,7 @@ map; a rating is a teacher's judgement against named criteria and nothing
 more; participation and performance rows await a versioned strengths-engine
 decision before they mean anything to a profile; the student experience on
 mobile ships as the first screens of "Explore" and will need field use before
-it is judged; no real pupil has been through the loop.
+it is judged; no real student has been through the loop.
 
 ### What Stage 10 does not do
 
@@ -1222,7 +1222,7 @@ and never of the clock.
 **Coverage** is how much evidence there is, by source — academic
 sequences/subjects, exploration events, observers, interest/reflection/
 exposure/participation rows, stale rows, the sources present, an overall band
-(none / thin / moderate / broad). It is never a score of the pupil.
+(none / thin / moderate / broad). It is never a score of the student.
 **Confidence** keeps its meaning — confidence that the evidence supports the
 reading — and moves one band at a time. **Contradictions** are reported as
 patterns (`ACADEMIC_VS_EXPLORATION`, `EXPLORATION_MIXED`,
@@ -1249,7 +1249,7 @@ changes the next reading and not the old snapshot.
 
 Snapshots are taken by staff (rebuild), never on every write. `GET
 …/profile/changes` says whether one is pending (the boundary moved) and lists
-the evidence that arrived since; the pupil's phone shows it as "Your profile
+the evidence that arrived since; the student's phone shows it as "Your profile
 has been updated — based on evidence", the teacher's page as previous →
 current with reasons.
 
@@ -1258,13 +1258,13 @@ current with reasons.
 The recommender reads the fused profile; it interprets no evidence itself.
 Every reason is an evidence reason. With `saturation` (2), an aligned area
 with two completed activities yields its slot to adjacent and discovery areas;
-the pupil can still open it from the catalog. "Recommended because it was
+the student can still open it from the catalog. "Recommended because it was
 recommended" cannot occur.
 
 ### Routes and authorisation
 
 `GET …/profile/timeline`, `GET …/profile/changes`, `GET …/profile/evidence`
-(the pupil by role for their own; staff on `insights.viewTaught` for pupils
+(the student by role for their own; staff on `insights.viewTaught` for students
 they may read; operator by selection; bursar out), `POST …/profile/rebuild`
 (staff). The guardian's views are unchanged. The engine receives normalised
 rows: no name, no contact, no note text.
@@ -1289,7 +1289,7 @@ timeline. A structural difference fails.
 
 Direction is read from a teacher's rating against an activity's own criteria;
 adjacency and windows are fixed numbers awaiting calibration; participation and
-exposure are coverage only; the pair is reported, not weighed; no real pupil
+exposure are coverage only; the pair is reported, not weighed; no real student
 has been through the fused engine — real evidence enters through the Stage 8
 pilot and nothing else.
 
@@ -1352,7 +1352,7 @@ longitudinal records (new, recurring, persistent, resolved, stale), and one
 change event per pair of observations with types and reason codes about
 evidence. Nothing is stored; nothing beneath moved; no snapshot is
 reinterpreted; one new event is never a trend; two independent observations
-are the least a history needs. Routes, a parent view, a pupil screen and a
+are the least a history needs. Routes, a parent view, a student screen and a
 teacher section follow the existing authorisation. docs/28 holds the model,
 the rules, the vocabulary, the API and the limits.
 
@@ -1366,7 +1366,7 @@ downstream of the development history. `shared/guidance`
 (`GUIDANCE_ENGINE_VERSION` 1.0.0) turns each trajectory into bounded,
 categorical guidance — MAINTAIN, PRACTICE, DEEPEN, EXPLORE, REFLECT,
 SEEK_SUPPORT, CHANGE_APPROACH, BUILD_EVIDENCE, REVISIT, MONITOR — each item
-saying what was observed, what changed, what supports it, what the pupil
+saying what was observed, what changed, what supports it, what the student
 could try, why, and what evidence to watch, with a categorical evidence
 quality and never a score. `shared/interventions`
 (`INTERVENTION_ENGINE_VERSION` 1.0.0) proposes a human-owned support action
@@ -1388,16 +1388,16 @@ authorisation rules, and what is intentionally not implemented.
 **Longitudinal, measurable through observable evidence, student-participatory,
 adaptable — and never autonomous.** Stage 16 adds two pure engines downstream
 of guidance. `shared/developmentPlanning` (`DEVELOPMENT_PLANNING_ENGINE_VERSION`
-1.0.0) turns a guidance item on a sufficient history into a plan a pupil and a
+1.0.0) turns a guidance item on a sufficient history into a plan a student and a
 teacher work on together: a bounded, evidence-oriented objective from a
 controlled taxonomy, controlled actions, milestones that are observable events,
-a review schedule, the pupil's own participation, a closed ten-state lifecycle
+a review schedule, the student's own participation, a closed ten-state lifecycle
 with role gates, duplicate prevention, documented constraints, and
 reconstruction as of any date from an append-only record.
 `shared/adaptiveSupport` (`ADAPTIVE_SUPPORT_ENGINE_VERSION` 1.0.0) reviews a
 plan against the independent evidence that arrived since its boundary, the
 development change, the linked interventions' outcomes (Stage 15's engine,
-reused), the pupil's reflection codes and the teacher's observation, and
+reused), the student's reflection codes and the teacher's observation, and
 answers CONTINUE, ADAPT, COMPLETE, PAUSE or INSUFFICIENT_EVIDENCE with reasons
 and a bounded adaptation; a person decides, and the system's reading is stored
 beside the decision. Plans live in a new append-only collection (docs/30 §3

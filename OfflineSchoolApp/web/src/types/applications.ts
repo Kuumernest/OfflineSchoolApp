@@ -119,7 +119,6 @@ export interface NormalisedApplication {
 
 export interface ApprovalResult {
   success?:      boolean;
-  synced?:       boolean;
   emailSent?:    boolean;
   tempPassword?: string | null;
   warning?:      string | null;

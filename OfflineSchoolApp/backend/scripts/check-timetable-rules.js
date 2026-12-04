@@ -71,8 +71,16 @@ const check = (label, actual, expected) => {
   const server = app.listen(0);
   const API = `http://127.0.0.1:${server.address().port}/api/admin/timetable`;
   const TOKEN = jwt.sign({ id: "adm", role: "school_admin", schoolId: S }, process.env.JWT_SECRET, { expiresIn: "1h" });
-  const call = async (method, url, body) => {
-    const res = await fetch(url, { method, headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const call = async (method, url, body, ifMatch = null) => {
+    const res = await fetch(url, {
+      method,
+      headers: {
+        Authorization: `Bearer ${TOKEN}`,
+        "Content-Type": "application/json",
+        ...(ifMatch ? { "If-Match": ifMatch } : {}),
+      },
+      body: JSON.stringify(body),
+    });
     let b = {}; try { b = await res.json(); } catch {}
     return { status: res.status, body: b };
   };
@@ -85,6 +93,14 @@ const check = (label, actual, expected) => {
   check("a lesson in Break: refused", [brk.status, brk.body.code], [422, "break_period"]);
   const okay = await call("POST", API, { ...lesson, teacherId: "kum", periodId: "p1" });
   check("Mr Kum for Form 1 English in Period 1: created", okay.status, 201);
+  const baseline = okay.body.slot.updatedAt;
+  const current = await call("PUT", `${API}/${okay.body.slot?._id}`, { room: "A" }, baseline);
+  check("an update based on the current server version succeeds", current.status, 200);
+  const stale = await call("PUT", `${API}/${okay.body.slot?._id}`, { room: "B" }, baseline);
+  check("a stale queued update is refused as a version conflict",
+    [stale.status, stale.body.code], [412, "VERSION_CONFLICT"]);
+  check("the stale update does not replace the newer room",
+    (await M("TimetableSlot").findById(okay.body.slot?._id).lean())?.room, "A");
   const moved = await call("PUT", `${API}/${okay.body.slot?._id}`, { teacherId: "grace" });
   check("changing it to Mrs Johnson: refused", [moved.status, moved.body.code], [422, "teacher_not_assigned"]);
   const toBreak = await call("PUT", `${API}/${okay.body.slot?._id}`, { periodId: "brk" });

@@ -113,21 +113,29 @@ const loadModule = (rel, stubs) => {
 
   console.log("--- a teacher, online ---");
   const terms = await svc.fetchAcademicTerms(SCHOOL, YEAR);
-  check("the school's two semesters, by name, in number order",
-    terms, [{ number: 1, name: "First Semester" }, { number: 2, name: "Second Semester" }]);
+  const SEMESTERS = [
+    { number: 1, name: "First Semester",  sequences: [{ number: 1, name: "Eval 1" }, { number: 2, name: "Eval 2" }] },
+    { number: 2, name: "Second Semester", sequences: [{ number: 3, name: "Eval 3" }, { number: 4, name: "Eval 4" }] },
+  ];
+  check("the school's two semesters, by name, in number order, each with its sequences",
+    terms, SEMESTERS);
   check("the year is encoded in the path", urls[0], `/academic-structure/${SCHOOL}/2026%2F2027`);
 
   console.log("--- no connection ---");
   online = false;
-  check("the kept answer is offered again", await svc.fetchAcademicTerms(SCHOOL, YEAR),
-    [{ number: 1, name: "First Semester" }, { number: 2, name: "Second Semester" }]);
+  check("the kept answer is offered again", await svc.fetchAcademicTerms(SCHOOL, YEAR), SEMESTERS);
   check("a year never read: null, so the screen offers the fixed three", await svc.fetchAcademicTerms(SCHOOL, "2030/2031"), null);
   check("no school or no year: null, and nothing asked", [await svc.fetchAcademicTerms(null, YEAR), urls.length], [null, 3]);
 
   console.log("--- what a picker can hold ---");
   check("only terms Exam.term can store (1–3), numbers coerced, names trimmed",
     svc.termsOfStructure({ terms: [{ number: "3", name: " Third " }, { number: 4, name: "Fourth" }, { number: 0 }, { number: 1 }] }),
-    [{ number: 1, name: "" }, { number: 3, name: "Third" }]);
+    [{ number: 1, name: "", sequences: [] }, { number: 3, name: "Third", sequences: [] }]);
+  check("only sequences Exam.sequenceNumber can store (1–6), in order",
+    svc.termsOfStructure({ terms: [{ number: 3, sequences: [{ number: 6 }, { number: "5", name: " Five " }, { number: 7 }] }] }),
+    [{ number: 3, name: "", sequences: [{ number: 5, name: "Five" }, { number: 6, name: "" }] }]);
+  check("the fixed sequences of a term with none named: two per term, as on web",
+    [1, 2, 3, 4].map((n) => svc.fallbackSequencesOf(n).map((s) => s.number)), [[1, 2], [3, 4], [5, 6], []]);
   check("a structure with no terms: null", svc.termsOfStructure({ terms: [] }), null);
 
   // ═══════════════════════════════════════════════════════════════════════

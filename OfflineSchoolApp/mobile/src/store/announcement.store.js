@@ -6,8 +6,11 @@ import {
   getAnnouncements,
   getAnnouncementStats,
   createAnnouncement,
+  updateAnnouncement,
+  getAnnouncementById,
   deleteAnnouncement,
   markAsRead,
+  markAllRead as markAllReadService,
   acknowledgeAnnouncement,
   getTeacherAnnouncementClasses,
   pullAnnouncements,
@@ -275,6 +278,31 @@ export const useAnnouncementStore = create((set, get) => ({
     }
   },
 
+  // ── Edit ───────────────────────────────────────────────────────────────────
+  // Through the service's offline path (updateAnnouncement: written locally,
+  // PUT now or by the outbox later), then the Sent row is re-read from this
+  // phone so the list shows the edit without a refetch.
+  edit: async (id, updates) => {
+    if (!id || get().submitting) return null;
+    set({ submitting: true, error: null });
+    try {
+      await updateAnnouncement(id, { ...updates });
+      const fresh = await getAnnouncementById(id);
+      if (fresh) {
+        set((state) => ({
+          sent: state.sent.map((a) => ((a.id || a._id) === id ? fresh : a)),
+        }));
+      }
+      return fresh;
+    } catch (err) {
+      console.error("[announcement.store] edit failed:", err.message);
+      set({ error: err.message });
+      throw err;
+    } finally {
+      set({ submitting: false });
+    }
+  },
+
   // ── Delete (optimistic) ────────────────────────────────────────────────────
   remove: async (id) => {
     if (!id) return;
@@ -329,6 +357,19 @@ export const useAnnouncementStore = create((set, get) => ({
     markAsRead(id).catch((err) =>
       console.warn("[announcement.store] markAsRead background failed:", err.message)
     );
+  },
+
+  // ── Mark all read ──────────────────────────────────────────────────────────
+  // The service marks this phone's rows (and the server's when online); the
+  // inbox and its counts follow at once.
+  markAllRead: async () => {
+    const result = await markAllReadService();
+    set((state) => ({
+      inbox:       state.inbox.map((a) => (a.isRead ? a : { ...a, isRead: true })),
+      unreadCount: 0,
+      stats:       { ...state.stats, unread: 0 },
+    }));
+    return result;
   },
 
   // ── Acknowledge ────────────────────────────────────────────────────────────

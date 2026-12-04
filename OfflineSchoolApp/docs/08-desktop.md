@@ -248,7 +248,7 @@ alone"*.
 ### Tombstones are applied generically
 
 `syncTombstone` rows remove the named row (`store.applyTombstones`, called from
-`engine.js:334`) for every tombstoned entity — subjects, assignments, pupils,
+`engine.js:334`) for every tombstoned entity — subjects, assignments, students,
 users, result summaries / term / annual results, enrolments, promotion runs and
 decisions (`SyncTombstone.ENTITIES`). A non-admin also receives **"unpublished"**
 tombstones, since its mirror holds only published results. A row with a local

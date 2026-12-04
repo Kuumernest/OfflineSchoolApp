@@ -6,6 +6,7 @@ const { examAnalytics, rowsOn20 } = require("../../../../../shared/examAnalytics
 const { currentAcademicYearOf } = require("../../../../../shared/academicYear");
 const { CA_TYPE } = require("../../../../../shared/caAssessment");
 const { assignedTeachers, pairKey } = require("../../../../../shared/classSubjectTeachers");
+const { examResultsCsv } = require("../../../../../shared/examResultsCsv");
 
 /** Exam-subject rows with the class-subject assignment's teacher (A8), as the server's withAssignedTeachers. */
 const withAssignedTeachers = (docs, schoolId, rows) => {
@@ -160,8 +161,8 @@ module.exports = [
      * The results export screen — paginated ResultSummary, the same data shape
      * as /exams/:examId/results but with page/limit honoured.
      *
-     * The web screen asks for this as a blob for download, but the server
-     * answers JSON — so the envelope mirrors the server's exactly.
+     * JSON by default, the envelope mirroring the server's exactly; with
+     * ?format=csv, the whole list as the server's CSV file.
      */
     handler: ({ params, query }, { docs, session }) => {
       const schoolId = query.schoolId ? String(query.schoolId).trim() : session?.schoolId;
@@ -176,6 +177,11 @@ module.exports = [
         if (String(exam.schoolId) !== String(schoolId)) return null;
         if (exam.deletedAt) return null;
       }
+
+      // ?format=csv is the export file (exam.routes.js /reports/results). Any
+      // other format is the server's 400 to give, so it goes there.
+      const format = query.format === undefined ? "json" : String(query.format);
+      if (format !== "json" && format !== "csv") return null;
 
       const page  = query.page  === undefined ? 1  : Number(query.page);
       const limit = query.limit === undefined ? 50 : Number(query.limit);
@@ -194,7 +200,19 @@ module.exports = [
       const rows = docs.find(
         "resultSummary", filter,
         { order: "classPosition", dir: "ASC" }
-      );
+      ).filter((r) => !r.deletedAt);
+
+      // The whole list as the server's file: every row, the same builder
+      // (shared/examResultsCsv.js), so the CSV saved offline is the one the
+      // server would have sent. The web saves `data` as a Blob either way.
+      if (format === "csv") {
+        const names = new Map();
+        for (const id of new Set(rows.map((r) => String(r.examId)))) {
+          const exam = docs.get("exam", id);
+          if (exam && String(exam.schoolId) === String(schoolId)) names.set(id, exam.name);
+        }
+        return { status: 200, data: examResultsCsv(rows, names) };
+      }
 
       const total = rows.length;
       const skip  = (page - 1) * limit;
@@ -435,5 +453,15 @@ module.exports = [
       }) });
     },
   },
-
 ];
+
+const { guardReads } = require("./readPermissions");
+
+guardReads(module.exports, Object.fromEntries(
+  module.exports
+    .filter(({ route }) => route.startsWith("GET "))
+    .map(({ route }) => [
+      route,
+      { permissions: [route === "GET /api/admin/exams/stats" ? "dashboard.view" : "exams.view"] },
+    ]),
+));

@@ -147,7 +147,7 @@ const loadModule = (rel, stubs = {}) => {
   check("the keys the screen uses", [svc.CONFIRM.title, svc.CONFIRM.body, svc.CONFIRM.confirm],
     ["studentResult.calcConfirmTitle", "studentResult.calcConfirmBody", "studentResult.calcConfirm"]);
   check("EN: the whole class, from the stored marks; refused if a result is published",
-    [/every pupil of this class/.test(en.calcConfirmBody), /stored marks/.test(en.calcConfirmBody), /refused if any result in the class is published/.test(en.calcConfirmBody)],
+    [/every student of this class/.test(en.calcConfirmBody), /stored marks/.test(en.calcConfirmBody), /refused if any result in the class is published/.test(en.calcConfirmBody)],
     [true, true, true]);
   check("FR: la classe entière, à partir des notes enregistrées ; refusé si un résultat est publié",
     [/tous les élèves de cette classe/.test(fr.calcConfirmBody), /notes enregistrées/.test(fr.calcConfirmBody), /opération est refusée si un résultat de la classe est publié/.test(fr.calcConfirmBody)],

@@ -80,4 +80,25 @@ export const cachedReport = async ({ from, to }) => {
   }
 };
 
-export default { periodKey, pullReport, cachedReport };
+/**
+ * Who owes, school-wide, for the bursar's dashboard (GET /fees/outstanding —
+ * fees.routes.js:1070). The same call as the web dashboard's fetchOutstanding:
+ * the count, and the rows with name and balance. Online only; not cached —
+ * the fee desk's own mirror is the offline record.
+ */
+export const fetchOutstandingList = async ({ schoolId, academicYear }) => {
+  const { data } = await api.get("/fees/outstanding", { params: { schoolId, academicYear } });
+  const rows = Array.isArray(data?.data) ? data.data : [];
+  return { count: data?.count ?? rows.length, rows };
+};
+
+/**
+ * The approvals tile (GET /approvals/summary — approvals.view,
+ * approvals.routes.js:98): { pending, mine, canDecide, thresholds }.
+ */
+export const fetchApprovalSummary = async ({ schoolId }) => {
+  const { data } = await api.get("/approvals/summary", { params: { schoolId } });
+  return data?.data ?? null;
+};
+
+export default { periodKey, pullReport, cachedReport, fetchOutstandingList, fetchApprovalSummary };

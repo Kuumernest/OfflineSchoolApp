@@ -129,6 +129,15 @@ const QuizSchema = new mongoose.Schema(
     max_attempts:  { type: Number, default: 1    },
     passing_score: { type: Number, default: 70   },
 
+    // The window a student may sit the quiz in. The phone has always stored
+    // and sent these (mobile quizSchema.js, syncBackfill.service.js "quiz")
+    // and its student screens honour them, but the schema had no such paths,
+    // so Mongoose dropped them on every write. null = open at that end: a
+    // quiz without dates is always available. Validated in quiz.routes.js
+    // (quizWindow) and enforced on POST /attempts.
+    available_from:  { type: Date, default: null },
+    available_until: { type: Date, default: null },
+
     show_answers_after: {
       type: String,
       enum: ["immediately", "on_completion", "after_deadline", "never"],

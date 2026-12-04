@@ -1,7 +1,7 @@
 // app/admin/announcements/[id].js
 "use strict";
 
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useState, useCallback } from "react";
 import {
   View,
   Text,
@@ -13,11 +13,12 @@ import {
   StatusBar,
   Share,
 } from "react-native";
-import { useRouter, useLocalSearchParams } from "expo-router";
+import { useRouter, useLocalSearchParams, useFocusEffect } from "expo-router";
 import { Ionicons }        from "@expo/vector-icons";
 import AnnouncementService from "../../../src/services/announcement.service";
 import { useTranslation }  from "../../../src/i18n/useTranslation";
 import { errorText } from "../../../src/utils/appError";
+import AnnouncementLifecycleBadge from "../../../src/components/AnnouncementLifecycleBadge";
 import { HeaderIcon, IconSquare } from "../../../src/components/Tinted";
 import {
   COLORS, ACCENT, SEMANTIC, roleAccent, accentBadge, statusBadge,
@@ -27,10 +28,12 @@ import {
 // CONSTANTS
 // ─────────────────────────────────────────────────────────────────────────────
 
-// The priority banner takes its status tone: normal info, important warning,
-// urgent error.
+// The priority banner takes its status tone: low and normal info, high (and
+// the old "important") warning, urgent error.
 const PRIORITY_STYLES = {
+  low:       { bg: SEMANTIC.info.bg,    color: SEMANTIC.info.text,    border: SEMANTIC.info.box,    icon: "remove-circle"      },
   normal:    { bg: SEMANTIC.info.bg,    color: SEMANTIC.info.text,    border: SEMANTIC.info.box,    icon: "information-circle" },
+  high:      { bg: SEMANTIC.warning.bg, color: SEMANTIC.warning.text, border: SEMANTIC.warning.box, icon: "alert-circle"       },
   important: { bg: SEMANTIC.warning.bg, color: SEMANTIC.warning.text, border: SEMANTIC.warning.box, icon: "alert-circle"       },
   urgent:    { bg: SEMANTIC.error.bg,   color: SEMANTIC.error.text,   border: SEMANTIC.error.box,   icon: "warning"             },
 };
@@ -43,6 +46,7 @@ const AUDIENCE_LABEL_KEYS = {
   all:      "annAdmin.audAll",
   teachers: "annAdmin.audTeachers",
   students: "annAdmin.audStudents",
+  parents:  "annMore.audParents",
   class:    "annAdmin.audClasses",
 };
 
@@ -55,7 +59,9 @@ const AUTHOR_ROLE_LABEL_KEYS = {
 
 /** The banner shouts the priority, so each one needs its own upper-case line. */
 const PRIORITY_BANNER_KEYS = {
+  low:       "annAdmin.bannerLow",
   normal:    "annAdmin.bannerNormal",
+  high:      "annAdmin.bannerHigh",
   important: "annAdmin.bannerImportant",
   urgent:    "annAdmin.bannerUrgent",
 };
@@ -141,7 +147,9 @@ export default function AnnouncementDetailScreen() {
     }
   }, [id, t]);
 
-  useEffect(() => { loadDetail(); }, [loadDetail]);
+  // On focus, not only on mount: coming back from the edit screen shows the
+  // saved notice.
+  useFocusEffect(useCallback(() => { loadDetail(); }, [loadDetail]));
 
   // ── Delete ─────────────────────────────────────────────────────────────────
   const handleDelete = () => {
@@ -302,6 +310,18 @@ export default function AnnouncementDetailScreen() {
             <Ionicons name="share-outline" size={20} color={COLORS.textSecondary} />
           </TouchableOpacity>
 
+          {/* Edit — an administrator may edit any notice
+              (announcement.routes.js PUT /:id: author or admin). */}
+          <TouchableOpacity
+            onPress={() => router.push(`/admin/announcements/create?id=${encodeURIComponent(id)}`)}
+            style={styles.headerAction}
+            activeOpacity={0.7}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityLabel={t("annMore.edit")}
+          >
+            <Ionicons name="create-outline" size={20} color={COLORS.textSecondary} />
+          </TouchableOpacity>
+
           {/* Pin / unpin */}
           <TouchableOpacity
             onPress={handleTogglePin}
@@ -400,6 +420,7 @@ export default function AnnouncementDetailScreen() {
         )}
 
         {/* ── TITLE ── */}
+        <AnnouncementLifecycleBadge announcement={announcement} style={styles.lifecycle} />
         <Text style={styles.title}>{announcement.title}</Text>
 
         {/* ── META CARD ── */}
@@ -600,6 +621,7 @@ export default function AnnouncementDetailScreen() {
 // ─────────────────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
+  lifecycle: { alignSelf: "flex-start", marginBottom: 8 },
   container: { flex: 1, backgroundColor: COLORS.page },
 
   // ── Loading / error states ─────────────────────────────────────────────────

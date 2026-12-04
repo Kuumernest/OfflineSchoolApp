@@ -1288,7 +1288,7 @@ const calculateStudentReportCard = asyncHandler(async (req, res) => {
     // No paper mark in any subject: no result, not a 0 (check:weightednomarks).
     return res.status(404).json({
       success: false, code: "NO_RESULT",
-      error:   "This pupil has no paper mark in this exam, so there is no result to calculate.",
+      error:   "This student has no paper mark in this exam, so there is no result to calculate.",
     });
   }
 

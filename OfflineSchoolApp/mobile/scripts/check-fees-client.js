@@ -348,6 +348,17 @@ const loadModule = (rel, stubs) => {
     } else {
       bad("only debtors are returned", JSON.stringify(again["stu-paid-up"]));
     }
+
+    // The list screen reads the whole report, as web's fetchOutstanding does:
+    // the headline total and the per-child rows, the server's figures.
+    const report = await Fees.pullOutstandingReport({ schoolId: SCHOOL, academicYear: YEAR });
+    note(`report: ${JSON.stringify({ ...report, rows: report.rows.length })}`);
+    if (report.totalOutstanding === 100000 && report.count === 1
+        && report.rows[0]?.studentId === PUPIL && report.rows[0]?.balance === 100000) {
+      ok("the report carries the total outstanding and the per-child row");
+    } else {
+      bad("the outstanding report comes through", JSON.stringify(report));
+    }
   }
 
   // ── The screens call it ────────────────────────────────────────────────
@@ -364,7 +375,7 @@ const loadModule = (rel, stubs) => {
     else bad("app/admin/fees/[studentId].js pulls before it renders",
       "It reads getStudentAccount, which is the local mirror only.");
 
-    if (/pullOutstanding\(/.test(list)) ok("the list screen pulls the balances");
+    if (/pullOutstanding(Report)?\(/.test(list)) ok("the list screen pulls the balances");
     else bad("app/admin/fees/index.js pulls the balances",
       "It reads getStudentAccount per pupil, which is the local mirror only.");
 

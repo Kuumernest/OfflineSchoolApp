@@ -32,7 +32,13 @@ import { HeaderIcon, IconSquare } from "../../../../src/components/Tinted";
 
 const BRAND = ACCENT.teal.solid;
 
-const blankItem = () => ({ code: "", label: "", amount: "", isOptional: false });
+// labelFr: the French wording of the line, kept beside the English one
+// (shared/feeStructures.js cleanItems keeps it, :119).
+const blankItem = () => ({ code: "", label: "", labelFr: "", amount: "", isOptional: false });
+
+// The late-fee modes the server accepts (shared/feeStructures.js:60-66), in
+// web's order (web/src/pages/fees/structures.tsx:460-462).
+const PENALTY_MODES = ["none", "fixed", "percent"];
 
 export default function NewFeeStructureScreen() {
   const router   = useRouter();
@@ -43,6 +49,10 @@ export default function NewFeeStructureScreen() {
   const [term,         setTerm]    = useState("");
   const [dueDate,      setDueDate] = useState("");
   const [items,        setItems]   = useState([blankItem()]);
+  // Off unless the school asks for it — web's default (structures.tsx:77-79).
+  const [penaltyMode,   setPenaltyMode]   = useState("none");
+  const [penaltyAmount, setPenaltyAmount] = useState("");
+  const [penaltyGrace,  setPenaltyGrace]  = useState("0");
   const [classIds,     setClassIds] = useState([]);
   const [classes,      setClasses]  = useState([]);
   const [saving,       setSaving]   = useState(false);
@@ -72,9 +82,16 @@ export default function NewFeeStructureScreen() {
       items: items.map((i) => ({
         code:       i.code.trim(),
         label:      i.label.trim(),
+        labelFr:    i.labelFr.trim() || null,
         amount:     Number(i.amount),
         isOptional: Boolean(i.isOptional),
       })),
+      // As web sends it (structures.tsx:105-109): an empty amount is 0.
+      penalty: {
+        mode:      penaltyMode,
+        amount:    penaltyMode === "none" ? 0 : Number(penaltyAmount || 0),
+        graceDays: Number(penaltyGrace || 0),
+      },
     };
 
     const problem = FeeStructureService.validate(draft);
@@ -96,7 +113,7 @@ export default function NewFeeStructureScreen() {
     } finally {
       setSaving(false);
     }
-  }, [academicYear, term, dueDate, classIds, items, schoolId, t, router]);
+  }, [academicYear, term, dueDate, classIds, items, penaltyMode, penaltyAmount, penaltyGrace, schoolId, t, router]);
 
   const termA = ACCENT[termAccent(term)];
 
@@ -176,6 +193,61 @@ export default function NewFeeStructureScreen() {
           })}
         </View>
 
+        {/* ── Late fees ──
+            Off unless a school asks for it, and never applied automatically:
+            the bursar adds them from a preview (Late fees on the fees list). */}
+        <View style={st.sectionRow}>
+          <IconSquare icon="alarm" accent="amber" size={28} />
+          <Text style={[st.section, st.sectionInRow]}>{t("feeMore.penaltyTitle")}</Text>
+        </View>
+        <Text style={st.label}>{t("feeMore.penaltyMode")}</Text>
+        <View style={st.chips}>
+          {PENALTY_MODES.map((m) => (
+            <TouchableOpacity
+              key={m}
+              style={[st.chip, penaltyMode === m && st.chipOn]}
+              onPress={() => setPenaltyMode(m)}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityState={{ selected: penaltyMode === m }}
+            >
+              <Text style={[st.chipText, penaltyMode === m && st.chipTextOn]}>
+                {t(`feeMore.penaltyMode_${m}`)}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+        {penaltyMode !== "none" && (
+          <View style={st.row}>
+            <View style={{ flex: 1 }}>
+              <Text style={st.label}>
+                {penaltyMode === "percent" ? t("feeMore.penaltyRate") : t("feeMore.penaltyAmount")}
+              </Text>
+              <TextInput
+                style={st.input}
+                value={penaltyAmount}
+                onChangeText={(v) => setPenaltyAmount(v.replace(/[^0-9]/g, ""))}
+                placeholder="0"
+                placeholderTextColor={COLORS.textMuted}
+                keyboardType="number-pad"
+              />
+              {penaltyMode === "percent" && <Text style={st.hint}>{t("feeMore.penaltyRateHint")}</Text>}
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={st.label}>{t("feeMore.penaltyGrace")}</Text>
+              <TextInput
+                style={st.input}
+                value={penaltyGrace}
+                onChangeText={(v) => setPenaltyGrace(v.replace(/[^0-9]/g, ""))}
+                placeholder="0"
+                placeholderTextColor={COLORS.textMuted}
+                keyboardType="number-pad"
+              />
+              <Text style={st.hint}>{t("feeMore.penaltyGraceHint")}</Text>
+            </View>
+          </View>
+        )}
+
         {/* ── The lines ── */}
         <View style={st.sectionRow}>
           <IconSquare icon="wallet" accent={termAccent(term)} size={28} />
@@ -207,6 +279,15 @@ export default function NewFeeStructureScreen() {
                 />
               </View>
             </View>
+
+            <Text style={st.label}>{t("fees.itemLabelFr")}</Text>
+            <TextInput
+              style={st.input}
+              value={it.labelFr}
+              onChangeText={(v) => setItem(i, { labelFr: v })}
+              placeholder={t("feeMore.itemLabelFrPh")}
+              placeholderTextColor={COLORS.textMuted}
+            />
 
             <View style={st.row}>
               <View style={{ flex: 1 }}>
@@ -303,6 +384,8 @@ const st = StyleSheet.create({
     paddingHorizontal: 12, paddingVertical: 7, backgroundColor: COLORS.surface,
   },
   chipText:   { fontSize: 13, color: COLORS.text },
+  chipOn:     { backgroundColor: ACCENT.amber.wash, borderColor: ACCENT.amber.base },
+  chipTextOn: { color: ACCENT.amber.deep, fontWeight: "700" },
 
   itemCard: {
     backgroundColor: COLORS.surface, borderRadius: 12, padding: 12, marginTop: 12,

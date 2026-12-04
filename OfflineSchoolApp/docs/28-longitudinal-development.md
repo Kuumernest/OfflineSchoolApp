@@ -1,8 +1,8 @@
 # 28 — Longitudinal Student Development & Change Intelligence (Stage 14)
 
-> The development layer explains how a pupil's evidence-backed profile has
+> The development layer explains how a student's evidence-backed profile has
 > changed over time, when, and what evidence explains the change. It never
-> measures the pupil: no score, no rate, no rank, no prediction, no cause.
+> measures the student: no score, no rate, no rank, no prediction, no cause.
 
 `DEVELOPMENT_ENGINE_VERSION` **1.0.0** · academic 1.0.0 · strengths 1.2.0 ·
 exploration 1.0.0 · learning evidence 1.0.0 · learning integration 1.0.0 —
@@ -207,7 +207,7 @@ no reviewer, no note.
 
 ## 15. Authorisation
 
-Unchanged from the strengths routes: a pupil reads their own (`me`), a
+Unchanged from the strengths routes: a student reads their own (`me`), a
 teacher within `mayReadClass`, a school admin their school, the operator
 only with an explicit `schoolId` (never all schools), the bursar never. The
 guardian reads an unlocked child only.
@@ -237,7 +237,7 @@ readiness check expects every class false; a real difference fails closed.
 `mobile/app/student/development/` — *Your development*: per strength the
 current state and trajectory, the history period by period, *Why it
 changed* (the explanation lines) and *Still unclear* (insufficient history,
-unavailable sources). A tile on the pupil's home opens it. Online only; no
+unavailable sources). A tile on the student's home opens it. Online only; no
 score, no ranking, no career.
 
 ## 19. Teacher UX
@@ -252,7 +252,7 @@ time with status, occurrences and dates.
 ## 20. Limitations
 
 - A history needs snapshots. Until a school takes them at term ends, most
-  pupils read `INSUFFICIENT_HISTORY`, correctly.
+  students read `INSUFFICIENT_HISTORY`, correctly.
 - Two independent observations is the least a trajectory needs; the pilot
   should tell whether that bar, the two-observation resolution rule and the
   one-year stale window are right. None was tuned on real data.
@@ -264,7 +264,7 @@ time with status, occurrences and dates.
 
 ## 21. Real-world validation
 
-No real pupil has been through the development engine. Real evidence enters
+No real student has been through the development engine. Real evidence enters
 through the Stage 8 pilot and nothing else. **Real-world validation is still
 pending.**
 

@@ -76,7 +76,7 @@ answer, both refresh modes refused, a refresh token from before an
 administrator's reset is `REFRESH_STALE`, three refusals leave the state
 unchanged, success returns the ordinary tokens and kills the temporary one,
 expired temporary token, sign-in again restarts the 15 minutes, a teacher's
-temporary token cannot reach the register, logout, a pupil by enrolment
+temporary token cannot reach the register, logout, a student by enrolment
 number, an unflagged administrator untouched. Ten existing suites that use
 temporary passwords rerun clean.
 
@@ -113,7 +113,7 @@ full chains.
 - Edge cases covered: already marked (no reminder), two periods of one class
   (one reminder), unassigned/inactive/cross-school (refused), malformed date
   (today), no class in the route (safe state), offline roster from the phone
-  with "not downloaded" distinguished from "no pupils".
+  with "not downloaded" distinguished from "no students".
 
 ## 6. Offline / sync
 
@@ -149,7 +149,7 @@ own suite (`check-outbox`, 57) and engine suite (`check-sync-engine`, 9).
 ## 7. Performance
 
 Tool: `backend/scripts/perf-critical-paths.js` (not in `check:all`). School:
-30 classes × 40 pupils = 1,200 pupils, 2,400 marks, 4,000 register rows,
+30 classes × 40 students = 1,200 students, 2,400 marks, 4,000 register rows,
 50 applications; 8 concurrent clients; MongoDB in memory on this developer
 machine. No thresholds are defined by the project; figures are recorded, not
 graded. Two runs were made: run 1 before the student-list change, while other
@@ -183,7 +183,7 @@ compare rows within a run; the table below is run 1 except where marked.
 | GET /admin/stats | 120 | 30.4 | 256 | 420 | 458 | 0 | 663 |
 
 **Findings and actions.**
-- `GET /admin/students` fetched every pupil, sorted in memory and sliced:
+- `GET /admin/students` fetched every student, sorted in memory and sliced:
   1.1 s median / 6.2 s p95 for 50 rows, growing with the school. IMPLEMENTED:
   a database pipeline for paged callers (same filter, same order under an
   English collation, skip/limit, total counted alongside); unpaged callers
@@ -198,7 +198,7 @@ compare rows within a run; the table below is run 1 except where marked.
 - `POST /exams/:id/scores/bulk` p95 1.9 s for 40 marks: bulkWrite plus one
   change-log row per mark; acceptable at class size, worth a look at
   school-wide imports.
-- `/students?search=` is a regex over nine fields; 2.6 s p95 at 1,200 pupils.
+- `/students?search=` is a regex over nine fields; 2.6 s p95 at 1,200 students.
   Index-backed text search is a future item. `check-query-plans` (16) still
   asserts index use on the non-search hot queries.
 - No N+1 pattern was found in the measured handlers; the sync feed pages are
@@ -235,7 +235,7 @@ Mobile, after an EAS build is available:
 1. Install the production APK/AAB on a device; sign in online.
 2. Temporary-password account: sign in → land on set-password → any other
    screen refused → change → dashboard.
-3. Attendance reminder card → register for that class, pupils listed, date
+3. Attendance reminder card → register for that class, students listed, date
    shown → mark → card disappears.
 4. Airplane mode: open attendance, mark a class, open marks; reconnect; sync
    badge clears; verify on the server.
@@ -303,3 +303,189 @@ list change, is recorded in §7.
 
 `git diff --check` is clean; `git status --short` is empty after the final
 commit. Nothing has been pushed.
+
+## 13. Mobile–web parity (2026-12-03)
+
+*Branch `fix/mobile-parity-launch`. A screen-by-screen comparison of the web
+console and the mobile app found bugs in what mobile already does and whole
+features that only web has. The bugs and three of the features are fixed on
+this branch; the rest is deferred until after launch (below).*
+
+**Fixed before launch** (IMPLEMENTED; lint, types, i18n, l10n and the sync,
+outbox, marks, fees, academic-terms and report-card checks pass; NOT TESTED
+on a device):
+
+| Commit | Change |
+|---|---|
+| `e6f5544` | Mobile: sync progress bar removed from the bottom status strip |
+| `1332516` | Teacher announcements reach the chosen classes and their parents (were sent to every student, no parent) |
+| `efd1744` | Teacher marks save keeps remarks and exemptions (were wiped) |
+| `fd42f3a` | Exam create/edit sets the sequence and the classes (exams from a phone had neither) |
+| `5b05c6c` | Add student offers active classes only (inactive ones failed on sync) |
+| `5a91489` | Exam class rankings one class at a time (classes were interleaved) |
+| `0ab4ca7` | Announcement priorities limited to the server's low/normal/high/urgent ("important" was refused) |
+| `cbe018f` | Exam status changes limited to web's transitions (draft → published was possible; Android lost buttons) |
+| `2b093fc` | Report cards: exam picker, one-student print fixed, chosen template used |
+| `3671113` | Expenses awaiting approval or rejected left out of the total |
+| `02b9834` | Add teacher shows the temporary password when the welcome email fails |
+| `0dd5485` | Teacher sees why a marks sheet was rejected |
+| `da6d190` | School settings: Collège/Lycée types; region, division, next-term date, report-card language |
+| `4efcf28` | Publish enabled only when marks are in and results processed; Process locked while published |
+| `e5c510d` | Mobile: reverse a fee payment (online only, reason required, `fees.manage`) |
+| `e02b0a5` | Mobile: fee reminders — preview, send anyway, result (online only, `fees.remind`; no penalties) |
+| `50e9312` | Mobile: term and annual results — compute, publish/unpublish, print one card or the class |
+| `29e3cd9`, `7a72cb1` | Mobile: attendance for past days (admin and teacher registers); registers dated by the phone's local day; offline queue keyed by day and period |
+| `8686444` | Web: reactivate/deactivate a class (via `PUT /admin/classes/:id`; the old `toggle-active` route never existed) |
+
+**Second pass — the rest of the comparison** (IMPLEMENTED; full mobile
+`npm run check` exit 0, 63 suites, 0 lint errors; web `tsc -b`, eslint, 12
+checks and `vite build` pass; NOT TESTED on a device or in a browser). One
+commit per feature, `a527ee2`…`01eee71`:
+
+| Area | Now on mobile (or web, where marked) |
+|---|---|
+| Fees | late fees (preview, add; `fees.penalize`); instalment plans (create, change, cancel with a reason; `fees.plan`); payment note, waiver/other methods, waived and voided charges; fees list with year, class, outstanding, overdue (per child, families counted), grouped by class; late-fee settings on new structures |
+| Finance | payroll generate, lines, exclude/include, discard, staff review, queries, confirm, adjustment, reverse (`payroll.process`); salaries screen (`payroll.setSalary`); bursar finance panel on the dashboard; My pay for school admins and bursars |
+| Exams | draft save on admin and teacher mark sheets (offline too); exam search, sort and filters; archive all completed |
+| Admin | approvals; students to watch; portal access codes (one code per family, flagged only with zero live children); message audit; Messages tile for every office role; promotion generate/decide/commit/reverse/discard and class progression |
+| Settings | academic structure, calculation rules, report card sections, permissions matrix, approval thresholds and payroll review period; editable grade bands; office accounts (bursar, password reset, remove, restore) |
+| Students, teachers | student photo, overview card, document verifications; all 18 edit fields offline with web's validation and change history; phone rules on add; teachers active/inactive/all, restore, password reset |
+| Announcements | edit (admin any, teacher own), expiry and live/scheduled/expired badge, mark all read, parents audience |
+| Gate | grant/revoke passes, in/out/auto direction, server history, gate for teachers with `gate.scan` |
+| Timetable | teacher load, unfilled periods, print |
+| Web | provisional receipts (preview, print, share/download); attendance reports by student and by teacher |
+
+**Not done** (KNOWN LIMITATION or PRODUCT DECISION):
+
+- *Web pages for teacher homework, quizzes and notes* — PRODUCT DECISION
+  (owner, 2026-12-03): the console stays office-only (`StaffOnly.tsx`, commit
+  `933aff0`); these remain phone features for teachers.
+- *Opening a removed teacher's details on mobile* — the detail screen reads
+  the local roster, which keeps no removed teachers; the list offers Restore.
+- *Timetable drag-to-move* — not part of this request.
+- *Changing which children an existing portal code covers* — web does not
+  offer it either.
+
+**Found along the way** — fixed in the third pass below: quiz availability
+dates dropped by the server, quiz edits not checking the author, notes upload
+to the first picked class only; also web's "Export CSV", which saved JSON.
+
+**Where mobile deliberately differs from web:** the fees list keeps settled
+students (it is the phone's way in to take a payment); new fee structures take a
+French label (the server stores it; web's form has no field); settings tabs
+and payroll actions are hidden without the capability, where web lets the
+server refuse; approve, withdraw and code revoke ask for confirmation; student
+phones are stored as +237… on save (the server normalises the same way); the
+photo hint states the server's 5 MB limit; timetable teacher load counts the
+phone's copy, including unsent lessons.
+
+
+**Third pass** (IMPLEMENTED; NOT TESTED on a device or in a browser):
+
+| Commit | Change |
+|---|---|
+| `268985c` | Exam results CSV: `GET /exams/reports/results?format=csv` returns every row as RFC 4180 CSV (UTF-8 BOM, `exam-results-YYYY-MM-DD.csv`), same permission, scoping and filters as the JSON page; the desktop builds the identical file offline (`shared/examResultsCsv.js`). Web's Export CSV and a new mobile "Export results (CSV)" action use it |
+| `01e7786`, `7b805cd` | Quiz availability: `available_from` / `available_until` stored, validated (`INVALID_DATE`, `INVALID_WINDOW`), returned, and enforced on attempts (`QUIZ_NOT_OPEN`, `QUIZ_CLOSED`); teachers set them on the phone (clearable date pickers) |
+| `444cdd7` | Quiz writes: `PUT`/`DELETE /quiz/quizzes/:id` refuse a teacher who is not the author (403 `NOT_QUIZ_AUTHOR`); admins may change any; a teacher's edit must stay on a class and subject they teach |
+| `c8011dc` | Mobile notes upload goes to every picked class (one upload per class, as the server takes one), with per-class uploaded / queued / failed and retry for failed classes |
+| `6046d7b`, `b665887`, `c69ceae`, `12015c9` | "Pupil" → "student" in all user-visible English text: mobile and web translations, server and shared texts (result error, approval labels, permission notes, report section text, AI explanation wording), docs and CLAUDE.md. French keeps "élève(s)", the right word for a school student ("étudiant" is university) |
+| `202de09`…`ac32769` | Mobile navigation grouped like the web/desktop sidebar (one config, `src/config/navigation.js`; groups, order, names and role/permission visibility as web) for admin, bursar, teacher and student; the parent portal keeps its five tabs; `check-navigation.js` fails on any screen with no way in |
+
+Left on purpose after the terminology change (not user-visible): identifiers
+and keys such as `pupilId`, `PUPIL_ONLY`, `NO_PUPIL`, `OTHER_PUPIL`, the
+promotion response key `pupils`, i18n key names (`*.pupil*`, `%{pupils}`),
+mobile `pupilSync` / `PUPIL_KEY` / `teacher_pupil_explorations`, the accepted
+role value `"pupil"`, colour key `pupil`; code comments, log lines, check-script
+fixtures and the internal `why` text in `backend/src/config/syncFeed.js`.
+
+Checks on the final tree: backend `npm run check:all` exit 0 (195 groups, 8,329 assertions; new
+`check-exam-results-csv` 33, `check-quiz-availability` 32, `check-quiz-author`
+25); mobile `npm run check` exit 0 (64 suites incl. `check-navigation`,
+0 lint errors); web `tsc -b`, eslint, 12 checks and `vite build` pass;
+desktop `npm run check` exit 0 (21 suites, 549 assertions).
+
+**Phone tests for this branch** (add to §10). First pass:
+
+1. Teacher: send a class notice and a subject notice, online and offline;
+   a student and a parent of that class see it, a student of another class does not.
+2. Teacher: open a sheet with a remark/exemption set on web, save marks on the
+   phone; the remark and exemption remain on web. Reject a sheet on web; the
+   reason shows on the phone.
+3. Admin: create an exam (sequence, two classes); on web it shows both classes
+   and prints a sequence card. Status menu shows at most two choices.
+4. Report cards from the Reports menu: pick exam, class; print one student; pick
+   a custom template, then built-in.
+5. Exam over two classes: rankings show one class at a time.
+6. Expenses over the approval threshold: struck through, "Awaiting approval",
+   not in the total; after approval on web it counts.
+7. Add a teacher with mail misconfigured: the password shows; offline: the
+   "saved on this phone" message.
+8. School settings online: set region, division, next-term date, language;
+   reopen on web. Offline: those fields are hidden and saving keeps them.
+9. Reverse a payment (badges, no receipt on either row); reminders preview
+   with siblings sharing a guardian (one row per child), send.
+10. Term and annual results: compute, publish, unpublish with a reason, print
+    the class (page breaks, logo, photos), as a bursar (no actions).
+11. Attendance: step back two days, correct and save online and offline across
+    two periods; both reach the server; near midnight the date is today's.
+12. Web: deactivate a class on the phone, reactivate it on web.
+13. Bottom status strip: no bar during a sync; offline/uploading states show.
+
+Second pass:
+
+14. Late fees: preview, add, reopen (nobody listed); without `fees.penalize`
+    the row is gone.
+15. Plan: agree a three-part plan with a reason; change it; cancel it.
+16. Offline payment with method Waiver and a note; it syncs with both.
+17. Fees list: year and class filters, overdue line matches web; a guardian
+    with three children gives three rows, one family.
+18. Payroll: generate, edit and exclude a line, send for review, answer a
+    teacher's query, confirm by bank, reverse with a reason; offline the
+    actions are disabled.
+19. Salaries: set and correct a salary; a bursar sees it read-only.
+20. Bursar dashboard figures match web; the approvals block opens Approvals.
+21. My pay as school admin and as bursar.
+22. Marks: save a draft with blanks (stays unsubmitted), offline too; then
+    submit.
+23. Exam list: search, filters and sort, online and offline; archive all
+    completed.
+24. Approvals: bursar raises, admin rejects (reason required) and approves.
+25. Portal codes: one code for three siblings; revoke; archive all of a code's
+    children and it shows "linked to no student".
+26. Message audit opens a thread; a bursar opens Messages and writes.
+27. Promotion: generate, change a decision, commit (blocked while undecided),
+    reverse with a reason; progression destinations and bars.
+28. Settings: academic structure weights must total 100; permissions matrix
+    save; grade band French remark on a French card; create a bursar account,
+    reset a password, remove and restore.
+29. Student: photo upload and removal; overview matches web; revoke and
+    restore a verification; edit national ID offline and see it in history.
+30. Teachers: inactive filter, restore (password shown), reset password.
+31. Announcements: edit offline, set and clear expiry, mark all read, post to
+    Parents and see it in the portal.
+32. Gate: issue and revoke a pass, force Out, server history; a teacher with
+    `gate.scan` scans from the teacher dashboard.
+33. Timetable: teacher load matches web; tap a gap to add a lesson; print.
+34. Web: desktop offline payment → provisional receipt preview, print,
+    download; after sync the official receipt. Attendance reports by student
+    and by teacher over each range.
+
+Third pass:
+
+35. Menu, admin, on a 360dp Android in French: groups in web's order, long
+    labels wrap, no sideways scroll, last row clears the navigation bar;
+    every item opens.
+36. Menu, bursar: only Overview, Money, Documents, Communication,
+    Administration; the finance panel stays on top. Grant `gate.scan`, sign in
+    again: Gate appears under Overview.
+37. Menu, teacher: groups as web shows a teacher; revoke `gate.scan` and Gate
+    disappears. Student: Fees, My intelligence and Messages open.
+    Parent: the portal's five tabs unchanged. super_admin: Platform → Schools.
+38. CSV, web: Exams → Export CSV opens in Excel with accents right and more
+    than 50 rows; as a teacher only published results.
+39. CSV, desktop offline: the same file. Phone: Exams → Export results (CSV)
+    opens the share sheet; offline it says it needs internet.
+40. Quiz: set opening and closing dates on the phone; a student sees "Opens …";
+    an attempt outside the window is refused; another teacher cannot edit it.
+41. Notes: upload to two classes, online and offline; both receive it.
+42. No screen says "pupil" in English (spot-check report card, receipt, emails).

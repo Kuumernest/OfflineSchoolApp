@@ -118,15 +118,17 @@ const openDatabase = () => {
   const file = DB_FILE();
   try {
     db        = store.open(file);
-    docs      = store.documents(db);
-    queue     = outbox(db);
     syncState = store.state(db);
     metaBag   = store.meta(db);
+    api       = client({ meta: metaBag });
+    docs      = store.documents(db, { serverUrl: () => api.serverUrl() });
+    docs.pinUnscopedToServer(api.serverUrl());
+    queue     = outbox(db, { serverUrl: () => api.serverUrl() });
+    queue.pinUnassignedToServer(api.serverUrl());
 
     console.log(`[db] ${file}`);
     console.log(`[db] installation ${metaBag.deviceCode()}`);
 
-    api  = client({ meta: metaBag });
     sync = engine({
       docs, queue, state: syncState, client: api,
       // The engine sends only the signed-in account's queued requests.
@@ -338,14 +340,15 @@ const registerHandlers = () => {
   const summaryForSession = () => ({
     // userId: each stuck entry says whether it is this person's, so the panel
     // offers its buttons only on their own (ownOutboxActions below).
-    ...queue.summary({ userId: session?.userId ?? null }),
+    ...queue.summary({ userId: session?.userId ?? null, serverUrl: api.serverUrl() }),
     mine: session?.userId
-      ? db.prepare("SELECT COUNT(*) AS n FROM outbox WHERE user_id = ?").get(String(session.userId))?.n ?? 0
+      ? db.prepare("SELECT COUNT(*) AS n FROM outbox WHERE user_id = ? AND server_url = ?")
+          .get(String(session.userId), api.serverUrl())?.n ?? 0
       : 0,
   });
 
   ipcMain.handle("outbox:summary", () => summaryForSession());
-  ipcMain.handle("outbox:list",    () => queue.all());
+  ipcMain.handle("outbox:list",    () => session?.userId ? queue.all({ userId: session.userId }) : []);
 
   /**
    * Try again, Save a copy, Discard: on the signed-in account's own entries
@@ -444,12 +447,19 @@ const registerHandlers = () => {
    * shipped as the package default (package.json config.defaultServerUrl).
    */
   ipcMain.handle("server:get", () => api.serverUrl() || null);
-  ipcMain.handle("server:set", (_e, url) => {
+  ipcMain.handle("server:set", async (_e, url) => {
     const normalised = normaliseServerUrl(url);
     if (!normalised.ok) return { ok: false, error: normalised.error };
+    if (normalised.url === api.serverUrl()) return { ok: true, url: api.serverUrl() };
+    await sync?.pause();
     api.setServerUrl(normalised.url);
-    // A new server is a new school's data: sync starts over against it.
-    if (sync && session) void sync.cycle();
+    docs.setServerUrl(normalised.url);
+    docs.pinUnscopedToServer(normalised.url);
+    queue.pinUnassignedToServer(normalised.url);
+    if (sync && session) {
+      sync.start();
+      void sync.cycle();
+    }
     return { ok: true, url: api.serverUrl() };
   });
   /** Is there a school server at this address? Before it is saved. */

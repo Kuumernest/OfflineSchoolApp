@@ -18,15 +18,17 @@ import {
   StatusBar,
   Alert,
 } from "react-native";
-import { useRouter }       from "expo-router";
+import { useRouter, useFocusEffect } from "expo-router";
 import { Ionicons }        from "@expo/vector-icons";
 import AnnouncementService from "../../../src/services/announcement.service";
+import AnnouncementLifecycleBadge from "../../../src/components/AnnouncementLifecycleBadge";
 
 const FILTERS = [
   { key: "all",          labelKey: "annAdmin.filterAll",           icon: "megaphone-outline"  },
   { key: "from_teachers",labelKey: "annAdmin.filterFromTeachers",  icon: "people-outline"    },
   { key: "teachers",     labelKey: "annAdmin.filterToTeachers",    icon: "person-outline"    },
   { key: "students",     labelKey: "annAdmin.filterToStudents",    icon: "school-outline"    },
+  { key: "parents",      labelKey: "annMore.filterToParents",      icon: "home-outline"      },
   { key: "class",        labelKey: "annAdmin.filterByClass",       icon: "layers-outline"    },
   { key: "urgent",       labelKey: "annAdmin.filterUrgent",         icon: "warning-outline"   },
   { key: "unread",       labelKey: "annAdmin.filterUnread",         icon: "mail-unread-outline"},
@@ -50,6 +52,7 @@ const AUDIENCE_LABELS = {
   all:      { labelKey: "annAdmin.audAll",  icon: "globe-outline",  accent: "sky" },
   teachers: { labelKey: "annAdmin.audTeachersShort",  icon: "people-outline", accent: roleAccent("teacher") },
   students: { labelKey: "annAdmin.audStudentsShort",  icon: "school-outline", accent: roleAccent("student") },
+  parents:  { labelKey: "annMore.audParentsShort",    icon: "home-outline",   accent: roleAccent("parent") },
   class:    { labelKey: "annAdmin.audClassShort",     icon: "layers-outline", accent: "sky" },
 };
 
@@ -126,6 +129,7 @@ export default function AdminAnnouncementsScreen() {
         return { unreadOnly: true };
       case "teachers":
       case "students":
+      case "parents":
       case "class":
         return { audience: filterKey };
       default:
@@ -171,7 +175,9 @@ export default function AdminAnnouncementsScreen() {
     }
   }, [activeFilter, buildFilters]);
 
-  useEffect(() => { loadData(); }, [loadData]);
+  // On focus as well as on a filter change: back from the composer (new or
+  // edited notice) the list shows it.
+  useFocusEffect(useCallback(() => { loadData(); }, [loadData]));
 
   const handleDelete = useCallback((id, title) => {
     Alert.alert(
@@ -211,6 +217,29 @@ export default function AdminAnnouncementsScreen() {
       Alert.alert(t("annAdmin.errorTitle"), errorText(t, err));
     }
   }, [t]);
+
+  // Web's "Mark all read" (index.tsx:206-220, 306-315).
+  const [markingAll, setMarkingAll] = useState(false);
+  const handleMarkAllRead = useCallback(async () => {
+    if (markingAll) return;
+    setMarkingAll(true);
+    try {
+      const { marked, queued } = await AnnouncementService.markAllRead();
+      Alert.alert(
+        t("annMore.markedRead"),
+        queued
+          ? t("annMore.markedQueued", { count: marked })
+          : marked > 0
+          ? t("annMore.markedCount", { count: marked })
+          : t("annMore.nothingUnread")
+      );
+      await loadData(true);
+    } catch (err) {
+      Alert.alert(t("annAdmin.errorTitle"), errorText(t, err, "annMore.errMarkRead"));
+    } finally {
+      if (isMounted.current) setMarkingAll(false);
+    }
+  }, [markingAll, t, loadData]);
 
   const handleCardPress = useCallback((id) => {
     router.push(`/admin/announcements/${id}`);
@@ -252,6 +281,18 @@ export default function AdminAnnouncementsScreen() {
               : ""}
           </Text>
         </View>
+
+        <TouchableOpacity
+          onPress={handleMarkAllRead}
+          style={styles.markAllBtn}
+          activeOpacity={0.7}
+          disabled={markingAll}
+          accessibilityLabel={t("annMore.markAllRead")}
+        >
+          {markingAll
+            ? <ActivityIndicator size="small" color={ACCENT.sky.solid} />
+            : <Ionicons name="checkmark-done-outline" size={20} color={ACCENT.sky.deep} />}
+        </TouchableOpacity>
 
         <TouchableOpacity
           onPress={() => router.push("/admin/announcements/create")}
@@ -466,12 +507,8 @@ export default function AdminAnnouncementsScreen() {
                     </View>
                   )}
 
-                  {expired && (
-                    <View style={styles.expiredBadge}>
-                      <Ionicons name="time-outline" size={10} color={EXPIRED_BADGE.text} />
-                      <Text style={styles.expiredBadgeText}>{t("annAdmin.expired")}</Text>
-                    </View>
-                  )}
+                  {/* Live / scheduled / expired, as web (index.tsx:366-394). */}
+                  <AnnouncementLifecycleBadge announcement={item} />
 
                   <View style={{ flex: 1 }} />
 
@@ -489,6 +526,19 @@ export default function AdminAnnouncementsScreen() {
                         size={15}
                         color={item.isPinned ? ACCENT.sky.solid : COLORS.textSecondary}
                       />
+                    </TouchableOpacity>
+
+                    {/* Edit, as web's card (index.tsx:438). */}
+                    <TouchableOpacity
+                      onPress={(e) => {
+                        e.stopPropagation?.();
+                        router.push(`/admin/announcements/create?id=${encodeURIComponent(id)}`);
+                      }}
+                      style={styles.actionBtn}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      accessibilityLabel={t("annMore.edit")}
+                    >
+                      <Ionicons name="create-outline" size={15} color={COLORS.textSecondary} />
                     </TouchableOpacity>
 
                     <TouchableOpacity
@@ -646,6 +696,15 @@ const styles = StyleSheet.create({
   headerCenter: { flex: 1 },
   headerTitle:  { fontSize: 20, fontWeight: "700", color: COLORS.text },
   headerSub:    { fontSize: 12, color: COLORS.textSecondary, marginTop: 2 },
+  markAllBtn: {
+    width:           40,
+    height:          40,
+    borderRadius:    12,
+    backgroundColor: ACCENT.sky.wash,
+    alignItems:      "center",
+    justifyContent:  "center",
+    marginRight:     8,
+  },
   createBtn: {
     width:           40,
     height:          40,

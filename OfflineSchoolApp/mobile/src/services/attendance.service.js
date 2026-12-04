@@ -31,6 +31,7 @@ import { generateUUID }      from "../utils/idHelpers";
 import NetInfo               from "@react-native-community/netinfo";
 import { MutationQueue }     from "./mutationQueue.service";
 import { fetchScheduledTeachersLocal } from "./teacherStats.service";
+import { todayKey, toDateKey } from "../utils/localDate";
 
 // ═════════════════════════════════════════════════════════════════════════════
 // SECTION 1 — CONNECTIVITY TRACKING
@@ -47,7 +48,11 @@ void _unsubscribe;
 // SECTION 2 — TIME HELPERS
 // ═════════════════════════════════════════════════════════════════════════════
 
-const todayStr = () => new Date().toISOString().slice(0, 10);
+// The phone's own calendar day, not UTC's: the register a teacher takes just
+// after midnight in UTC+1 is today's, and toISOString() filed it as
+// yesterday's. The server keeps whatever day it is sent (shared/attendance.js
+// dateStr), so this is the decision that sticks. Same rule as the web console.
+const todayStr = todayKey;
 const nowStr   = () => new Date().toISOString();
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -234,18 +239,23 @@ const upsertStudentAttendance = async (db, {
   const sc = _studentIdCol;
   const cc = _classIdCol;
 
+  // The natural key, as the server's unique index and pullRecent spell it:
+  // pupil, class, subject, period, DAY. Matching on pupil/class/day alone let
+  // period 2's register overwrite period 1's row for the same day, and a past
+  // day's correction land on whichever period happened to be stored first.
   const existing = await db.getFirstAsync(
-    `SELECT id FROM attendance WHERE ${sc} = ? AND ${cc} = ? AND date = ?`,
-    [studentId, classId ?? null, date]
+    `SELECT id FROM attendance
+      WHERE ${sc} = ? AND ${cc} = ? AND date = ?
+        AND IFNULL(subjectId, '') = ? AND IFNULL(periodId, '') = ?`,
+    [studentId, classId ?? null, date, subjectId ? String(subjectId) : "", periodId ? String(periodId) : ""]
   ).catch(() => null);
 
   if (existing) {
     await db.runAsync(
       `UPDATE attendance
        SET status = ?, note = ?, _synced = ?, updated_at = ?
-       WHERE ${sc} = ? AND ${cc} = ? AND date = ?`,
-      [status, note ?? null, synced ? 1 : 0, now,
-       studentId, classId ?? null, date]
+       WHERE id = ?`,
+      [status, note ?? null, synced ? 1 : 0, now, existing.id]
     );
   } else {
     await db.runAsync(
@@ -375,7 +385,9 @@ export const pullRecent = async ({ schoolId, days = 30 } = {}) => {
 
   const end   = new Date();
   const start = new Date(end.getTime() - days * 86400000);
-  const iso   = (d) => d.toISOString().slice(0, 10);
+  // Local calendar days, as registers are now dated: a UTC window ended on
+  // yesterday for the first hours of every day east of Greenwich.
+  const iso   = (d) => toDateKey(d);
 
   const { data } = await api.get("/attendance/students", {
     params: { schoolId, startDate: iso(start), endDate: iso(end) },
@@ -701,7 +713,7 @@ export const AttendanceService = {
     });
 
     await MutationQueue.enqueue({
-      entityKey: `attendance:student:${schoolId}:${classId}:${subjectId || ""}:${resolvedStudentId}:${date}`,
+      entityKey: `attendance:student:${schoolId}:${classId}:${subjectId || ""}:${resolvedStudentId}:${date}${periodId ? `:${periodId}` : ""}`,
       method: "POST",
       endpoint: "/attendance/students",
       payload: { schoolId, classId, subjectId, periodId, studentId: resolvedStudentId, date, status, note, __local: { table: "attendance", ids: [rowId] } },
@@ -764,11 +776,21 @@ export const AttendanceService = {
           : null;
       }).filter(Boolean);
 
+    // This register's rows only — its day AND its period. The whole class's
+    // unsynced rows for the day included other periods' registers, which this
+    // request does not carry, and its success would have marked them sent.
     const localIds = await db.getAllAsync(
-      `SELECT id FROM attendance WHERE ${_classIdCol} = ? AND date = ? AND _synced = 0`, [classId, date]
+      `SELECT id FROM attendance
+        WHERE ${_classIdCol} = ? AND date = ? AND _synced = 0
+          AND IFNULL(subjectId, '') = ? AND IFNULL(periodId, '') = ?`,
+      [classId, date, subjectId ? String(subjectId) : "", periodId ? String(periodId) : ""]
     );
+    // Keyed by the register's own day (the one the screen chose, not today)
+    // and its period: an unsent register coalesces only with a later save of
+    // the same class, day and period. Without the period, saving period 2
+    // replaced period 1's queued payload and period 1 never reached the server.
     await MutationQueue.enqueue({
-      entityKey: `attendance:class:${schoolId}:${classId}:${subjectId || ""}:${date}`,
+      entityKey: `attendance:class:${schoolId}:${classId}:${subjectId || ""}:${date}${periodId ? `:${periodId}` : ""}`,
       method: "POST",
       endpoint: "/attendance/students/bulk",
       payload: { schoolId, classId, subjectId, periodId, date, records: serverRecords, __local: { table: "attendance", ids: localIds.map((row) => row.id) } },

@@ -37,6 +37,8 @@ import { cn } from "@/utils/cn";
 import { DASH_TINT } from "@/config/dashboardTint";
 import { PageIcon } from "@/components/ui/PageHeader";
 import { useTranslation } from "react-i18next";
+import { usePermission } from "@/lib/permissions";
+import PersonReport from "@/pages/attendance/reports/PersonReport";
 
 const QK = {
   overview: (schoolId: string, date: string) => ["attendance-overview", schoolId, date] as const,
@@ -49,6 +51,19 @@ export default function AttendanceReportsPage() {
   const schoolId = user?.schoolId ?? "";
 
   const [date, setDate] = useState(todayKey());
+
+  // The range reports by pupil and by teacher. The phone shows them from its
+  // attendance hub, which an administrator reaches holding attendance.mark
+  // (mobile/app/admin/dashboard/index.js:308-317, "attendance.mark rather
+  // than attendance.view"); this route is office-only already (App.tsx). The
+  // teacher report also needs the server's gate on GET /attendance/teachers
+  // and its roster, attendance.view (attendance.routes.js:216, :942, :1040).
+  const canMark   = usePermission("attendance.mark");
+  const canView   = usePermission("attendance.view");
+  const byPupil   = canMark;
+  const byTeacher = canMark && canView;
+  const [rangeOf, setRangeOf] = useState<"students" | "teachers">("students");
+  const shownRange = rangeOf === "teachers" && byTeacher ? "teachers" : byPupil ? "students" : null;
 
   const overviewQ = useQuery({
     queryKey: QK.overview(schoolId, date),
@@ -216,6 +231,34 @@ export default function AttendanceReportsPage() {
           />
         )}
       </Card>
+
+      {/* ── By pupil / by teacher, over a range ────────────────────────── */}
+      {shownRange && (
+        <section className="space-y-3" aria-label={t("attReportW.sectionLabel")}>
+          {byPupil && byTeacher && (
+            <div role="tablist" aria-label={t("attReportW.sectionLabel")} className="flex flex-wrap gap-2">
+              {(["students", "teachers"] as const).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  role="tab"
+                  aria-selected={shownRange === k}
+                  onClick={() => setRangeOf(k)}
+                  className={cn(
+                    "rounded-full border px-3 py-1 text-sm font-medium transition",
+                    shownRange === k
+                      ? "border-primary-300 bg-primary-50 text-primary-800"
+                      : "border-line bg-surface text-ink-muted hover:text-ink",
+                  )}
+                >
+                  {k === "students" ? t("attReportW.tabPupils") : t("attReportW.tabTeachers")}
+                </button>
+              ))}
+            </div>
+          )}
+          <PersonReport key={shownRange} subject={shownRange} schoolId={schoolId} />
+        </section>
+      )}
     </div>
   );
 }

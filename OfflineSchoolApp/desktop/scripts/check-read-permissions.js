@@ -68,7 +68,19 @@ const handlers = [
   ...require("../src/main/api/handlers/fees"),
   ...require("../src/main/api/handlers/students"),
   ...require("../src/main/api/handlers/results"),
+  ...require("../src/main/api/handlers/periodResults"),
+  ...require("../src/main/api/handlers/adminStats"),
+  ...require("../src/main/api/handlers/classSubjects"),
+  ...require("../src/main/api/handlers/studentOverview"),
+  ...require("../src/main/api/handlers/interventions"),
+  ...require("../src/main/api/handlers/intelligenceReads"),
   ...require("../src/main/api/handlers/attendance"),
+  ...require("../src/main/api/handlers/finance"),
+  ...require("../src/main/api/handlers/payroll"),
+  ...require("../src/main/api/handlers/approvals"),
+  ...require("../src/main/api/handlers/exams"),
+  ...require("../src/main/api/handlers/staff"),
+  ...require("../src/main/api/handlers/timetable"),
 ];
 const guarded = handlers.filter((h) => h.requires);
 const expected = [
@@ -79,15 +91,36 @@ const expected = [
   "GET /api/students/stats/summary",
   "GET /api/results/:examId", "GET /api/results/:examId/stats", "GET /api/results/:examId/rankings",
   "GET /api/results/:examId/student/:studentId",
+  "GET /api/term-results", "GET /api/annual-results",
+  "GET /api/admin/stats",
+  "GET /api/admin/class-subjects/unassigned", "GET /api/admin/students/:id/overview",
+  "GET /api/interventions/student/:studentId",
+  "GET /api/insights/explorations/summary",
   "GET /api/admin/attendance/stats", "GET /api/attendance/report/overview",
   "GET /api/attendance/report/weekly", "GET /api/attendance/report/class/:classId",
   "GET /api/attendance/teachers/roster", "GET /api/attendance/teachers",
   "GET /api/attendance/students/roster",
+  "GET /api/finance/expense-categories", "GET /api/finance/expenses",
+  "GET /api/finance/reports/summary",
+  "GET /api/finance/payroll", "GET /api/finance/payroll/:runId",
+  "GET /api/finance/staff", "GET /api/finance/salary-structures",
+  "GET /api/approvals", "GET /api/approvals/summary",
+  "GET /api/exams/dashboard", "GET /api/exams/reports/results",
+  "GET /api/admin/exams/stats", "GET /api/exams/:examId/scores",
+  "GET /api/exams/:examId/submissions", "GET /api/exams/:id",
+  "GET /api/exams", "GET /api/exams/:examId/results",
+  "GET /api/admin/teachers/stats", "GET /api/admin/teachers",
+  "GET /api/admin/teachers/:id", "GET /api/admin/teacher-assignments",
+  "GET /api/admin/timetable/conflicts",
+  "GET /api/admin/timetable/conflicts/options/:id", "GET /api/admin/timetable",
+  "GET /api/admin/timetable/my-schedule", "GET /api/admin/timetable/teacher/:teacherId",
 ];
-check("every fee/student/results/attendance read the server guards is guarded",
+check("every listed shared-device read the server guards is guarded",
   expected.filter((r) => !guarded.some((h) => h.route === r)), []);
 check("every permission named is a real permission key",
-  guarded.flatMap((h) => h.requires.permissions ?? []).filter((p) => !isPermission(p)), []);
+  guarded.flatMap((h) => [
+    ...(h.requires.permissions ?? []), ...(h.requires.anyPermissions ?? []),
+  ]).filter((p) => !isPermission(p)), []);
 
 // A session holding nothing: every guarded handler declines before it reads.
 const params = { studentId: "s1", id: "s1", examId: "e1", classId: "c1" };

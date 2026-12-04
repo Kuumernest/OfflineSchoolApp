@@ -36,7 +36,10 @@ const money = (n) => `${Number(n ?? 0).toLocaleString("fr-FR")} XAF`;
 
 const StructureCard = ({ s, onToggle, onApply, t }) => {
   const total = (s.items ?? []).reduce(
-    (sum, i) => sum + (i.isOptional ? 0 : Number(i.amount) || 0),
+    // Every item, optional ones included — what web's card shows
+    // (web/src/pages/fees/structures.tsx:257). This used to leave optional
+    // items out, so the two screens gave the same structure two totals.
+    (sum, i) => sum + (Number(i.amount) || 0),
     0
   );
 
@@ -95,7 +98,7 @@ const StructureCard = ({ s, onToggle, onApply, t }) => {
       ))}
 
       <View style={st.cardFoot}>
-        <Text style={st.totalLabel}>{t("feeStructures.compulsoryTotal")}</Text>
+        <Text style={st.totalLabel}>{t("common.total")}</Text>
         <Text style={[st.totalAmount, { color: a.deep }]}>{money(total)}</Text>
       </View>
 

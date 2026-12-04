@@ -1365,7 +1365,20 @@ const EDIT_COLUMNS = {
   guardianName:   ["guardianName", "guardian_name"],
   guardianPhone:  ["guardianPhone", "guardian_phone"],
   guardianEmail:  ["guardianEmail", "guardian_email"],
+  // The rest of the server's EDITABLE_FIELDS (students.routes.js:2493), as
+  // the web form offers them. The pull does not carry these (shared/
+  // students.js normaliseStudentDoc leaves them out), so their columns hold
+  // what this phone last read from GET /students/:id/editable or wrote here.
+  state:             ["state"],
+  nationalId:        ["nationalId"],
+  guardianRelation:  ["guardianRelation"],
+  bloodGroup:        ["bloodGroup"],
+  medicalConditions: ["medicalConditions"],
+  notes:             ["notes"],
 };
+
+/** Columns the pull never writes — filled from the editable read (see above). */
+const EDIT_ONLY_COLUMNS = ["state", "nationalId", "guardianRelation", "bloodGroup", "medicalConditions", "notes"];
 
 /** The columns the offline writes need; returns the table's column list. */
 const ensureChangeColumns = async (db) => {
@@ -1373,7 +1386,7 @@ const ensureChangeColumns = async (db) => {
   await ensureStudentColumns(db).catch(() => {});
   await ensurePupilSyncColumns(db).catch(() => {});
   const cols = await getColumns(db, "students");
-  for (const col of ["alternatePhone", "city", "className", "class_name", "deleted_at"]) {
+  for (const col of ["alternatePhone", "city", "className", "class_name", "deleted_at", ...EDIT_ONLY_COLUMNS]) {
     if (!cols.includes(col)) await safeAddColumn(db, "students", col, "TEXT");
   }
   return getColumns(db, "students");
@@ -2027,7 +2040,20 @@ export const StudentService = {
     try {
       const response = await api.get(`/students/${id}/editable`);
       const body = response.data || {};
-      return body.data ?? body;
+      const record = body.data ?? body;
+      // Keep the fields the pull never carries, so the form opened offline
+      // later shows what the school holds rather than blanks. A server read,
+      // not a change of ours: written without marking the row unsent.
+      if (local && record && typeof record === "object") {
+        const keep = {};
+        for (const col of EDIT_ONLY_COLUMNS) {
+          if (Object.prototype.hasOwnProperty.call(record, col)) keep[col] = record[col] ?? null;
+        }
+        if (Object.keys(keep).length) {
+          await writeLocal(await getDatabase(), id, keep, null).catch(() => {});
+        }
+      }
+      return record;
     } catch (err) {
       if (!err?.response && local) return local;
       throw err;

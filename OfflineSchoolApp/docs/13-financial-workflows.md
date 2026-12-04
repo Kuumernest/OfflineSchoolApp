@@ -17,7 +17,7 @@ an **integer** — *"Amounts are whole XAF — the currency has no minor unit."*
 
 ```mermaid
 flowchart LR
-    FS["FeeStructure<br/>what a class owes for a year"] -->|"POST /fees/structures/:id/apply"| FC["FeeCharge<br/>raised against a pupil"]
+    FS["FeeStructure<br/>what a class owes for a year"] -->|"POST /fees/structures/:id/apply"| FC["FeeCharge<br/>raised against a student"]
     FC --> BAL{{"balance = charged − waived − paid"}}
     FP["FeePayment<br/>positive on a payment"] --> BAL
     FP -->|"POST /fees/payments/:id/reverse"| RV["FeePayment<br/>negative, reversesId set"]

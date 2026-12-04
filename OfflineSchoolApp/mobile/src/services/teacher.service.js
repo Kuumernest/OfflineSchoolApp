@@ -1095,7 +1095,16 @@ export const TeacherService = {
     }
   },
 
-  async create(name, email) {
+  /**
+   * @param {(outcome: { synced: boolean, emailSent?: boolean,
+   *   tempPassword?: string|null, message?: string|null }) => void} [onOutcome]
+   *   Told what the server said: whether the welcome email went, and the
+   *   temporary password when it did not (admin.routes.js POST /teachers
+   *   returns it only then). The screen needs both — without them it told the
+   *   admin the email was sent and never showed the password.
+   */
+  async create(name, email, onOutcome) {
+    const report = (o) => { try { onOutcome?.(o); } catch { /* the caller's */ } };
     const cleanName  = name?.trim();
     const cleanEmail = email?.trim().toLowerCase();
 
@@ -1143,10 +1152,10 @@ export const TeacherService = {
 
     console.log(`[teachers] Saved locally: ${cleanName} [${localId}]`);
 
-    if (!isAuthenticated()) return localId;
+    if (!isAuthenticated()) { report({ synced: false }); return localId; }
 
     const net = await NetInfo.fetch();
-    if (!net.isConnected) return localId;
+    if (!net.isConnected) { report({ synced: false }); return localId; }
 
     // From here the create may reach the server even if no answer comes
     // back, so a delete must not treat this teacher as never sent
@@ -1181,6 +1190,13 @@ export const TeacherService = {
         response.data?.teacher?.staffNo || response.data?.data?.staffNo || ""
       ).trim() || null;
 
+      report({
+        synced:       true,
+        emailSent:    response.data?.emailSent === true,
+        tempPassword: response.data?.tempPassword ?? null,
+        message:      response.data?.message ?? null,
+      });
+
       if (serverId !== localId) {
         const finalId = await reconcileTeacherId(db, localId, serverId);
         if (staffNo) {
@@ -1198,6 +1214,8 @@ export const TeacherService = {
     } catch (err) {
       if (err?.response?.status === 409) {
         const data     = err.response.data;
+        // Already on the server: no new account, so no email and no password.
+        report({ synced: true, emailSent: false, tempPassword: null, message: data?.message ?? null });
         const serverId = String(
           data?.teacher?._id || data?.teacher?.id ||
           data?._id          || data?.id          || localId
@@ -1222,6 +1240,7 @@ export const TeacherService = {
         ).catch(() => {});
       }
       console.warn(`[teachers] Server push failed: ${err.message}`);
+      report({ synced: false });
       return localId;
     }
   },
@@ -1673,6 +1692,97 @@ export const TeacherService = {
     }
 
     return true;
+  },
+
+  // ── Removed teachers, restore, password reset (server only) ────────────────
+  //
+  // The web console's teachers screen (web/src/pages/teachers/TeachersPage.tsx)
+  // lists removed teachers, brings one back and resets a password. All three
+  // are answered by the server alone: a removed teacher is a deactivated
+  // account the phone's roster does not hold, a restore issues a new password
+  // and a reset sends one by email. Not queued; the screen asks for a
+  // connection first.
+
+  /**
+   * The school's teachers by status, as the web filter asks for them:
+   * GET /admin/teachers?status=active|inactive|all (admin.routes.js:1134,
+   * statusFilter :378 — "all" is every row, "inactive" isActive false).
+   * teachers.view.
+   *
+   * @param {"active"|"inactive"|"all"} status
+   * @returns {Promise<Array<{ id, name, email, staffNo, phone, isActive }>>}
+   */
+  async listFromServer(status = "active") {
+    const { schoolId } = getCurrentAuth();
+    const { data } = await api.get(API.admin.teachers.list, {
+      params: { ...(schoolId ? { schoolId } : {}), status },
+      timeout: 15_000,
+    });
+    const list = data?.teachers ?? data?.data ?? (Array.isArray(data) ? data : []);
+    return (Array.isArray(list) ? list : [])
+      .filter((r) => r && !isAdminRole(r.role))
+      .map((r) => ({
+        id:       String(r._id || r.id || ""),
+        name:     String(r.name || "").trim(),
+        email:    String(r.email || "").trim(),
+        staffNo:  String(r.staffNo || "").trim() || null,
+        phone:    r.phone || null,
+        isActive: r.isActive !== false,
+      }))
+      .filter((r) => r.id)
+      .sort((a, b) => a.name.localeCompare(b.name));
+  },
+
+  /**
+   * Bring a removed teacher back, as the web does (TeachersPage.tsx:162-183):
+   * POST /admin/teachers with their name and existing email and NO id. The
+   * server recognises the dormant account on that email and reactivates THAT
+   * row (admin.routes.js:1153, claimStaffEmail → restoreStaffAccount), so
+   * subjects, marks and attendance still point at them. An id would make the
+   * call a replay that changes nothing (admin.routes.js:1170-1196).
+   * teachers.manage.
+   *
+   * @returns {Promise<{ restored: boolean, emailSent: boolean, tempPassword: string|null }>}
+   */
+  async restore(teacher) {
+    const { schoolId } = getCurrentAuth();
+    const { data } = await api.post(API.admin.teachers.list, {
+      name:  teacher?.name,
+      email: teacher?.email,
+      ...(schoolId ? { schoolId } : {}),
+    });
+    const raw = data?.teacher ?? data?.data ?? null;
+
+    // The phone's roster follows at once: the row comes back to the active
+    // list (it was soft-deleted here, or never pulled while inactive).
+    try {
+      const db  = await getDatabase();
+      await ensureSchema(db);
+      const row = raw ? normaliseServerTeacher(raw, schoolId) : null;
+      if (row) {
+        await persistTeachersLocally(db, [{ ...row, is_active: 1, deleted_at: null }]);
+      }
+    } catch (err) {
+      console.warn("[teachers] restore: local row not updated:", err?.message);
+    }
+
+    return {
+      restored:     data?.restored === true,
+      emailSent:    data?.emailSent === true,
+      tempPassword: data?.tempPassword ?? null,
+    };
+  },
+
+  /**
+   * POST /admin/teachers/:id/reset-password (admin.routes.js:1408,
+   * teachers.manage). The temporary password comes back only when the email
+   * could not carry it.
+   *
+   * @returns {Promise<{ emailSent: boolean, tempPassword: string|null }>}
+   */
+  async resetPassword(id) {
+    const { data } = await api.post(API.admin.teachers.resetPassword(id));
+    return { emailSent: data?.emailSent === true, tempPassword: data?.tempPassword ?? null };
   },
 
   async debugAll() {

@@ -521,6 +521,20 @@ export default function AssignmentsIndex() {
                     </TouchableOpacity>
                   </View>
                 ))}
+                {/* The teacher's own page of assignments (app/admin/assignments/[id].js),
+                    which had no way in. */}
+                <TouchableOpacity
+                  style={styles.teacherLink}
+                  onPress={() => router.push({
+                    pathname: "/admin/assignments/[id]",
+                    params:   { id: teacherId, teacherName: group.teacherName },
+                  })}
+                  activeOpacity={0.7}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.teacherLinkText}>{t("navM.teacherAssignments")}</Text>
+                  <Ionicons name="chevron-forward" size={16} color={ACCENT.violet.deep} />
+                </TouchableOpacity>
               </View>
             )}
           </View>
@@ -538,7 +552,7 @@ export default function AssignmentsIndex() {
       );
     }
     return <>{rows}</>;
-  }, [groupedByTeacher, searchQuery, t, isGroupExpanded, matchesSearch, toggleGroup, deletingId, handleRemoveAssignment]);
+  }, [groupedByTeacher, searchQuery, t, isGroupExpanded, matchesSearch, toggleGroup, deletingId, handleRemoveAssignment, router]);
 
   const renderByClassTab = useCallback(() => {
     const groups = Object.entries(groupedByClass);
@@ -1007,6 +1021,8 @@ const styles = StyleSheet.create({
   },
   groupItemLeft:  { flexDirection: "row", alignItems: "center", gap: 8, flex: 1 },
   groupItemText:  { fontSize: 14, fontWeight: "500", color: COLORS.text, flex: 1 },
+  teacherLink:     { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 44, paddingVertical: 10, paddingHorizontal: 4, marginTop: 4 },
+  teacherLinkText: { flex: 1, fontSize: 14, fontWeight: "600", color: ACCENT.violet.deep },
 
   unassignedBanner: {
     flexDirection:   "row",

@@ -332,6 +332,7 @@ export default function EditExamScreen() {
   const [name,            setName]            = useState("");
   const [type,            setType]            = useState("test");
   const [term,            setTerm]            = useState("1");
+  const [sequenceNumber,  setSequenceNumber]  = useState("");
   const [academicYear,    setAcademicYear]    = useState("");
   const [startDate,       setStartDate]       = useState("");
   const [endDate,         setEndDate]         = useState("");
@@ -356,6 +357,7 @@ export default function EditExamScreen() {
       setName(e.name              || "");
       setType(e.type              || "test");
       setTerm(e.term != null && e.term !== "" ? String(e.term) : "1");
+      setSequenceNumber(e.sequenceNumber != null ? String(e.sequenceNumber) : "");
       setAcademicYear(e.academicYear || "");
       setStartDate(e.startDate    || "");
       setEndDate(e.endDate        || "");
@@ -464,6 +466,11 @@ export default function EditExamScreen() {
       Alert.alert(t("examEdit.validationTitle"), t("examEdit.endAfterStart"));
       return false;
     }
+    // As on web and on create: a test belongs to a sequence.
+    if (type === "test" && !sequenceNumber) {
+      Alert.alert(t("examEdit.validationTitle"), t("examNew.errSequenceRequired"));
+      return false;
+    }
     const tm = Number(totalMarks);
     const pm = Number(passMark);
     if (isNaN(tm) || tm <= 0) {
@@ -475,7 +482,7 @@ export default function EditExamScreen() {
       return false;
     }
     return true;
-  }, [name, academicYear, startDate, endDate, totalMarks, passMark, t]);
+  }, [name, academicYear, startDate, endDate, totalMarks, passMark, type, sequenceNumber, t]);
 
   // ── Save ───────────────────────────────────────────────
   const handleSave = useCallback(async () => {
@@ -486,6 +493,8 @@ export default function EditExamScreen() {
         name:         name.trim(),
         type,
         term:         Number(term),
+        // null clears it (a practical), which PUT accepts (exam.routes.js).
+        sequenceNumber: type !== "practical" && sequenceNumber ? Number(sequenceNumber) : null,
         academicYear: academicYear.trim(),
         startDate:    startDate.trim()    || undefined,
         endDate:      endDate.trim()      || undefined,
@@ -512,7 +521,7 @@ export default function EditExamScreen() {
       setSaving(false);
     }
   }, [
-    validate, name, type, term, academicYear,
+    validate, name, type, term, sequenceNumber, academicYear,
     startDate, endDate, totalMarks, passMark,
     description, instructions, selectedClasses, id, schoolId,
   ]);
@@ -558,6 +567,12 @@ export default function EditExamScreen() {
   // an edit never moves an exam to another term unless somebody picks one.
   const termOptions    = yearTerms.some((o) => o.value === term)
     ? yearTerms : [...yearTerms, { value: term, label: termLabel(Number(term)) }];
+  // The picked term's sequences; the exam's own stays on offer, like its term.
+  const termSequences  = (yearTerms.find((o) => o.value === term)?.sequences ?? [])
+    .map((sq) => ({ value: String(sq.number), label: sq.name || t("examNew.sequenceN", { n: sq.number }) }));
+  const sequenceOptions = !sequenceNumber || termSequences.some((o) => o.value === sequenceNumber)
+    ? termSequences
+    : [...termSequences, { value: sequenceNumber, label: t("examNew.sequenceN", { n: sequenceNumber }) }];
   const tm             = Number(totalMarks);
   const pm             = Number(passMark);
   const passRatePct    = tm > 0 ? ((pm / tm) * 100).toFixed(1) : null;
@@ -631,6 +646,15 @@ export default function EditExamScreen() {
           <Field label={t("examEdit.labelTerm")} required>
             <OptionPicker options={termOptions} value={term} onChange={setTerm} />
           </Field>
+          {type !== "practical" && (
+            <Field
+              label={t("examNew.labelSequence")}
+              required={type === "test"}
+              hint={t("examNew.sequenceHint")}
+            >
+              <OptionPicker options={sequenceOptions} value={sequenceNumber} onChange={setSequenceNumber} />
+            </Field>
+          )}
         </View>
 
         {/* Classes */}

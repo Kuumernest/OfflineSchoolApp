@@ -10,9 +10,9 @@ learning integration 1.0.0 · development 1.0.0 — none of the six beneath move
 
 ## 1. Purpose
 
-Stage 14 explains how a pupil's evidence-backed profile changed over time.
+Stage 14 explains how a student's evidence-backed profile changed over time.
 Stage 15 turns that history into **bounded, explainable guidance** — what was
-observed, what changed, what supports it, what the pupil could try, why, and
+observed, what changed, what supports it, what the student could try, why, and
 what evidence would show whether it helped — and, where a documented pattern
 supports it, into a **human-owned intervention** with an objective, an action,
 an owner, a review point and, afterwards, an observed outcome. Nothing in this
@@ -47,7 +47,7 @@ no network, no clock (`asOf` is required), no LLM.
 definitions of the brief (`taxonomy.js DEFINITIONS`). Each category carries one
 bounded action (`type`, `instruction` code, `expectedEvidence` code) and the
 evidence families to watch. At most five items per dimension, in a fixed
-order of preference. The interface renders every code; the pupil-facing
+order of preference. The interface renders every code; the student-facing
 templates are invitations ("you could try…", "one option is…"), and the check
 asserts that neither catalogue contains "you must" or "should become".
 
@@ -135,7 +135,7 @@ and `PROPOSED ≠ ACTIVE` are both asserted by the check.
 ## 8. Human ownership
 
 `ownerRole` ∈ STUDENT, TEACHER, PARENT, SCHOOL_ADMIN — explicit on every
-proposal, defaulted per trigger, never silent. A pupil may accept or decline
+proposal, defaulted per trigger, never silent. A student may accept or decline
 what is proposed to them and may propose only what they would own themselves;
 staff activate, pause, resume, review, complete, cancel. The system performs
 none of it and never alerts, escalates or refers.
@@ -153,7 +153,7 @@ completing review also sets the legacy `outcomeCode`.
 ## 10. Privacy
 
 Guidance is codes, counts and categories; it carries no note, no reviewer,
-no other pupil. A pupil's view of an intervention omits staff notes, trigger
+no other student. A student's view of an intervention omits staff notes, trigger
 evidence, reviewer identities and lifecycle actors; the parent's view carries
 agreed support only (accepted, active, paused, completed), with owner role,
 objective, action, review date and the observed progress. The engines never
@@ -161,9 +161,9 @@ see a name or a reflection text.
 
 ## 11. Student agency
 
-`agency: "INFORMS_ONLY"` on every guidance payload. The pupil-facing text is
+`agency: "INFORMS_ONLY"` on every guidance payload. The student-facing text is
 "you could try", "you may want to explore", "one option is". A proposal made
-to a pupil waits for the pupil (or a staff member) to accept it, and the pupil
+to a student waits for the student (or a staff member) to accept it, and the student
 may decline.
 
 ## 12. Historical replay
@@ -190,9 +190,9 @@ closed.
 
 | Route | Who |
 |---|---|
-| `GET …/development/guidance` | pupil (own), teacher in scope, school admin, operator with `schoolId` |
-| `GET …/interventions`, `GET …/interventions/:id` | same readers; a pupil's view omits staff notes and evidence |
-| `POST …/interventions` | staff with `interventions.create` or `interventions.manage`; a pupil for an intervention they own |
+| `GET …/development/guidance` | student (own), teacher in scope, school admin, operator with `schoolId` |
+| `GET …/interventions`, `GET …/interventions/:id` | same readers; a student's view omits staff notes and evidence |
+| `POST …/interventions` | staff with `interventions.create` or `interventions.manage`; a student for an intervention they own |
 | `PATCH …/interventions/:id` | same; the engine's role table decides which action |
 | `POST …/interventions/:id/review` | staff only |
 | `GET /api/portal/children/:id/guidance` | a guardian, for an unlocked child |
@@ -209,14 +209,14 @@ offline, no model. `check-development-interventions.js` (48): triggers and the
 no-single-observation rule, the proposal contract, every lifecycle move and
 every invalid one, roles, replay, review-due, outcome classification and
 insufficient evidence, legacy status; then the routes: refusal without
-evidence, proposal, idempotent replay, the pupil's limited view, accept,
+evidence, proposal, idempotent replay, the student's limited view, accept,
 activate, review, pause, resume, complete, decline, cancel, snapshot
 integrity, authorisation, the guardian's agreed support, live = offline, no
 new model. Both run in `check:intel`.
 
 ## 16. Limitations
 
-- Guidance needs a history; until snapshots are taken most pupils receive
+- Guidance needs a history; until snapshots are taken most students receive
   `BUILD_EVIDENCE` and a state-of-the-day item, marked `INSUFFICIENT`.
 - The rule thresholds (two observations, three for a gap, seven of nine
   modalities, 14–120 days) were not tuned on real data.
@@ -235,7 +235,7 @@ automated teacher or parent judgments.
 
 ## 18. Future validation requirements
 
-No real pupil has been through either engine. Real evidence enters through
+No real student has been through either engine. Real evidence enters through
 the Stage 8 pilot and nothing else. The pilot should compare each guidance
 category and each trigger against what teachers recognise, and each observed
 outcome against the teacher's own reading of the period, before any threshold

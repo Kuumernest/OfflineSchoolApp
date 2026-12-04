@@ -133,6 +133,7 @@ module.exports = [
      * record, because a suspended child must not keep a working account.
      */
     handler: ({ body, params }, { docs, session }) => {
+      if (!session?.permissions?.includes("students.manage")) return null;
       const schoolId = schoolOf(body, session);
       if (!schoolId) return null;
 
@@ -178,6 +179,7 @@ module.exports = [
 
     /** The mirror of suspend: reactivates the record and the login. */
     handler: ({ body, params }, { docs, session }) => {
+      if (!session?.permissions?.includes("students.manage")) return null;
       const schoolId = schoolOf(body, session);
       if (!schoolId) return null;
 
@@ -227,6 +229,7 @@ module.exports = [
      * exactly how the fixed endpoint behaves (400 "Class not found").
      */
     handler: ({ body, params }, { docs, session }) => {
+      if (!session?.permissions?.includes("students.manage")) return null;
       const schoolId = schoolOf(body, session);
       if (!schoolId) return null;
 
@@ -271,101 +274,11 @@ module.exports = [
   },
 
   {
-    route: "PUT /api/admin/students/:id/approve",
-
-    /**
-     * Approve reads Student AND StudentApplication on the server, and both
-     * paths were open — so both are checked here. The replay-tolerant shape the
-     * endpoint answers for an already-approved record is reproduced, because
-     * the outbox parks bare 409s for a human and the work was already done.
-     */
-    handler: ({ body, params }, { docs, session }) => {
-      const schoolId = schoolOf(body, session);
-      if (!schoolId) return null;
-
-      const id = String(params?.id ?? body?.id ?? "").trim();
-      const classId = String(body?.classId ?? "").trim();
-      if (!classId) return null;
-
-      const pupil = pupilOf(docs, schoolId, id);
-      const app = pupil ? null : applicationOf(docs, schoolId, id);
-      const record = pupil ?? app?.doc;
-      const source = pupil ? "student" : app?.collection ?? null;
-      if (!record) return null;
-
-      const classRows = docs.find("class", { _id: classId, schoolId });
-      const cls = classRows[0];
-      if (!cls) return null;
-
-      // Already approved — the endpoint's 200 replay answer, not a conflict.
-      if (record.status === "approved") {
-        return {
-          collection: source,
-          doc:        record,
-          also:       [],
-
-          request: {
-            method: "PUT",
-            path:   `/api/admin/students/${id}/approve`,
-            body:   { classId, schoolId },
-          },
-
-          response: {
-            status: 200,
-            data: {
-              success: true,
-              replay:  true,
-              message: "This application was already approved",
-              student: normaliseStudentDoc(record),
-            },
-          },
-        };
-      }
-
-      if (record.status !== "pending") return null;
-
-      const className = cls.name ?? cls.className ?? null;
-      const doc = touch(record, {
-        status:     "approved",
-        isActive:   true,
-        classId,
-        class_id:   classId,
-        className,
-        class_name: className,
-        approvedAt: nowISO(),
-        reviewedAt: nowISO(),
-        enrolledAt: nowISO(),
-        deletedAt:  null,
-      });
-
-      return {
-        collection: source,
-        doc,
-        also: [],
-
-        request: {
-          method: "PUT",
-          path:   `/api/admin/students/${id}/approve`,
-          body:   { classId, schoolId },
-        },
-
-        response: {
-          status: 200,
-          data: {
-            success: true,
-            message: "Application approved successfully",
-            student: normaliseStudentDoc({ ...doc, _source: pupil ? "student" : "application" }),
-          },
-        },
-      };
-    },
-  },
-
-  {
     route: "PUT /api/admin/students/:id/reject",
 
     /** The route the first pass of the tenancy fix missed entirely. */
     handler: ({ body, params }, { docs, session }) => {
+      if (!session?.permissions?.includes("students.admit")) return null;
       const schoolId = schoolOf(body, session);
       if (!schoolId) return null;
 
@@ -420,6 +333,7 @@ module.exports = [
      * too.
      */
     handler: ({ body, params }, { docs, session }) => {
+      if (!session?.permissions?.includes("students.delete")) return null;
       const schoolId = schoolOf(body, session);
       if (!schoolId) return null;
 
@@ -509,6 +423,7 @@ module.exports = [
      * the correction looks applied all afternoon and then silently is not.
      */
     handler: ({ body, params, query }, { docs, session }) => {
+      if (!session?.permissions?.includes("students.manage")) return null;
       const schoolId = schoolOf(body, session);
       if (!schoolId) return null;
 
@@ -637,6 +552,7 @@ module.exports = [
      * than inventing a success the server would refuse.
      */
     handler: ({ body, params, query }, { docs, session }) => {
+      if (!session?.permissions?.includes("students.manage")) return null;
       const schoolId = schoolOf(body, session);
       if (!schoolId) return null;
 
@@ -693,6 +609,7 @@ module.exports = [
      * or, worse, pass and read as a different lifecycle state in every list.
      */
     handler: ({ body, params, query }, { docs, session }) => {
+      if (!session?.permissions?.includes("students.manage")) return null;
       const schoolId = schoolOf(body, session);
       if (!schoolId) return null;
 
@@ -752,6 +669,7 @@ module.exports = [
      * suspended login that still resolves would be the worst of both.
      */
     handler: ({ body, params }, { docs, session }) => {
+      if (!session?.permissions?.includes("students.delete")) return null;
       const schoolId = schoolOf(body, session);
       if (!schoolId) return null;
 

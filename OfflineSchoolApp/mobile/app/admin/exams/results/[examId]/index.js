@@ -5,6 +5,7 @@ import React, {
   useEffect,
   useState,
   useCallback,
+  useMemo,
 } from "react";
 import {
   View,
@@ -74,6 +75,54 @@ export default function ExamResultsScreen() {
 
   const [activeTab,  setActiveTab]  = useState("overview");
   const [refreshing, setRefreshing] = useState(false);
+  const [classPick,  setClassPick]  = useState(null);
+
+  // A class position only means something inside its class. An exam that
+  // covers several classes has a pupil at position 1 in each, so the class
+  // list (sorted by classPosition across all of them) read 1, 1, 2, 2…
+  // One class at a time, picked here when there is more than one.
+  const classList = useMemo(() => {
+    const seen = new Map();
+    for (const r of results ?? []) {
+      const id = r?.classId != null ? String(r.classId) : null;
+      if (id && !seen.has(id)) seen.set(id, r.className || id);
+    }
+    return [...seen.entries()]
+      .map(([id, name]) => ({ id, name }))
+      .sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  }, [results]);
+
+  const activeClass = classList.find((c) => c.id === classPick) ?? classList[0] ?? null;
+  const classRanking = useMemo(() => {
+    const all = rankings?.class ?? [];
+    if (classList.length <= 1 || !activeClass) return all;
+    return all.filter((r) => String(r?.classId) === activeClass.id);
+  }, [rankings, classList, activeClass]);
+
+  const classPicker = classList.length > 1 ? (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={styles.classChips}
+      accessibilityLabel={t("examResults.classPickerLabel")}
+    >
+      {classList.map((c) => {
+        const on = c.id === activeClass?.id;
+        return (
+          <TouchableOpacity
+            key={c.id}
+            style={[styles.classChip, on && styles.classChipOn]}
+            onPress={() => setClassPick(c.id)}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityState={{ selected: on }}
+          >
+            <Text style={[styles.classChipText, on && styles.classChipTextOn]}>{c.name}</Text>
+          </TouchableOpacity>
+        );
+      })}
+    </ScrollView>
+  ) : null;
 
   // ── Fetch ─────────────────────────────────────────────────────────────────
   const fetchData = useCallback(async () => {
@@ -158,10 +207,14 @@ export default function ExamResultsScreen() {
               </View>
             )}
 
-            {rankings.class?.length > 0 && (
+            {classPicker}
+
+            {classRanking.length > 0 && (
               <RankingsTable
-                title={t("examResults.top5Class")}
-                rankings={rankings.class.slice(0, 5)}
+                title={classList.length > 1
+                  ? t("examResults.top5ClassNamed", { name: activeClass?.name })
+                  : t("examResults.top5Class")}
+                rankings={classRanking.slice(0, 5)}
                 scope="class"
                 onStudentPress={handleStudentPress}
               />
@@ -181,12 +234,17 @@ export default function ExamResultsScreen() {
 
       case "class":
         return (
-          <RankingsTable
-            title={t("examResults.classRankings")}
-            rankings={rankings.class ?? []}
-            scope="class"
-            onStudentPress={handleStudentPress}
-          />
+          <View style={{ gap: 12 }}>
+            {classPicker}
+            <RankingsTable
+              title={classList.length > 1
+                ? t("examResults.classRankingsNamed", { name: activeClass?.name })
+                : t("examResults.classRankings")}
+              rankings={classRanking}
+              scope="class"
+              onStudentPress={handleStudentPress}
+            />
+          </View>
         );
 
       case "grade":
@@ -466,6 +524,20 @@ function StatBox({ label, value, color }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: THEME.page },
+
+  // Class picker (an exam covering several classes)
+  classChips:      { gap: 8, paddingVertical: 2 },
+  classChip: {
+    paddingHorizontal: 14,
+    paddingVertical:   7,
+    borderRadius:      18,
+    borderWidth:       1,
+    borderColor:       COLORS.gray200,
+    backgroundColor:   COLORS.white,
+  },
+  classChipOn:     { backgroundColor: COLORS.primaryBg, borderColor: COLORS.primary },
+  classChipText:   { fontSize: 13, fontWeight: "600", color: COLORS.gray700 },
+  classChipTextOn: { color: COLORS.primary },
 
   // Header
   screenHeader: {

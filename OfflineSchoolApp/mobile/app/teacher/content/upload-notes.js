@@ -268,6 +268,42 @@ function SuccessDetail({ icon, label, value }) {
   );
 }
 
+/**
+ * What happened for each picked class: uploaded, queued for when the phone
+ * is online, or refused by the server with its reason. The server takes one
+ * class per upload and checks each (content.service.js uploadContent).
+ */
+const CLASS_RESULT_META = {
+  uploaded: { icon: "checkmark-circle", color: ACCENT.green.solid },
+  queued:   { icon: "time-outline",     color: SEMANTIC.warning.text },
+  failed:   { icon: "close-circle",     color: SEMANTIC.error.icon },
+};
+
+function ClassResultList({ results, t }) {
+  if (!results?.length) return null;
+  return (
+    <View style={classResultStyles.list}>
+      {results.map((r) => {
+        const meta = CLASS_RESULT_META[r.status] ?? CLASS_RESULT_META.failed;
+        const text = r.status === "uploaded"
+          ? t("fixes4.uploadClassUploaded")
+          : r.status === "queued"
+            ? t("fixes4.uploadClassQueued")
+            : t("fixes4.uploadClassFailed", { reason: r.error || t("uploadNotes.uploadFailedFallback") });
+        return (
+          <View key={r.classId} style={classResultStyles.row}>
+            <Ionicons name={meta.icon} size={16} color={meta.color} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={classResultStyles.name} numberOfLines={1}>{r.className || r.classId}</Text>
+              <Text style={[classResultStyles.status, { color: meta.color }]}>{text}</Text>
+            </View>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
 // ─────────────────────────────────────────────────────────────
 // MAIN COMPONENT
 // ─────────────────────────────────────────────────────────────
@@ -310,6 +346,10 @@ function UploadNotesPage() {
   const [progress,    setProgress]    = useState(0);
   const [uploadDone,  setUploadDone]  = useState(false);
   const [uploadError, setUploadError] = useState(null);
+  // Per class, from the last upload (null before the first). A retry sends
+  // only the classes that failed, so a class that already has the file does
+  // not get it twice.
+  const [classResults, setClassResults] = useState(null);
   const [errors,      setErrors]      = useState({});
 
   // ── Guard: no presets → back to selector ─────────────────
@@ -429,26 +469,56 @@ function UploadNotesPage() {
   const handleUpload = useCallback(async () => {
     if (!pickedFile || !title.trim() || !teacherId || !presetSubject) return;
 
+    const failedIds = new Set(
+      (classResults ?? []).filter((r) => r.status === "failed").map((r) => r.classId)
+    );
+    const targets = classResults
+      ? presetClasses.filter((c) => failedIds.has(c.classId))
+      : presetClasses;
+    if (!targets.length) return;
+
     setUploading(true);
     setProgress(0);
     setUploadError(null);
 
+    // The earlier answer for every class not sent this time, then this one's.
+    const merge = (fresh) => {
+      const byId = new Map((classResults ?? []).map((r) => [r.classId, r]));
+      for (const r of fresh ?? []) byId.set(r.classId, r);
+      return presetClasses.map((c) => byId.get(c.classId)).filter(Boolean);
+    };
+
     try {
-      await uploadContent({
+      const res = await uploadContent({
         file:        pickedFile,
         title:       title.trim(),
         description: description.trim(),
         subjectId:   presetSubject.subjectId,
-        classIds:    presetClasses.map((c) => c.classId),
+        subjectName: presetSubject.subjectName,
+        classIds:    targets.map((c) => c.classId),
+        classNames:  targets.map((c) => c.className),
         contentType: currentType.id,
         teacherId,
         onProgress:  (pct) => setProgress(pct),
       });
 
+      const merged = merge(res?.results);
+      setClassResults(merged);
       setProgress(100);
-      setUploadDone(true);
+      const failed = merged.filter((r) => r.status === "failed");
+      if (failed.length) {
+        // Some classes have it, some were refused: say which, and offer to
+        // send it again to those alone.
+        setUploadError(t("fixes4.uploadPartialBody", {
+          done: merged.length - failed.length, total: merged.length,
+        }));
+        setUploading(false);
+      } else {
+        setUploadDone(true);
+      }
     } catch (err) {
       console.error("Upload failed:", err);
+      if (Array.isArray(err?.results)) setClassResults(merge(err.results));
       const msg =
         err?.response?.data?.message ||
         errorText(t, err, "uploadNotes.uploadFailedFallback");
@@ -457,7 +527,7 @@ function UploadNotesPage() {
     }
   }, [
     pickedFile, title, description, teacherId,
-    presetSubject, presetClasses, currentType, t,
+    presetSubject, presetClasses, currentType, classResults, t,
   ]);
 
   const handleUploadAnother = useCallback(() => {
@@ -468,6 +538,7 @@ function UploadNotesPage() {
     setProgress(0);
     setUploadDone(false);
     setUploadError(null);
+    setClassResults(null);
     setErrors({});
   }, []);
 
@@ -497,10 +568,12 @@ function UploadNotesPage() {
           </Text>
           <Text style={styles.successMsg}>
             {t("uploadNotes.successMsg", {
-              count: presetClasses.length,
+              count: classResults?.length || presetClasses.length,
               title,
             })}
           </Text>
+
+          <ClassResultList results={classResults} t={t} />
 
           <View style={styles.successDetails}>
             <SuccessDetail
@@ -889,9 +962,12 @@ function UploadNotesPage() {
                 <View style={styles.errorCard}>
                   <Ionicons name="alert-circle" size={36} color={SEMANTIC.error.icon} />
                   <Text style={styles.errorTitle}>
-                    {t("uploadNotes.uploadFailedTitle")}
+                    {classResults?.some((r) => r.status !== "failed")
+                      ? t("fixes4.uploadPartialTitle")
+                      : t("uploadNotes.uploadFailedTitle")}
                   </Text>
                   <Text style={styles.errorMsg}>{uploadError}</Text>
+                  <ClassResultList results={classResults} t={t} />
                   <TouchableOpacity
                     style={styles.retryBtn}
                     onPress={handleUpload}
@@ -899,7 +975,9 @@ function UploadNotesPage() {
                   >
                     <Ionicons name="refresh" size={16} color="#FFF" />
                     <Text style={styles.retryBtnText}>
-                      {t("uploadNotes.tryAgain")}
+                      {classResults?.some((r) => r.status !== "failed")
+                        ? t("fixes4.uploadRetryFailed")
+                        : t("uploadNotes.tryAgain")}
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -965,6 +1043,22 @@ export default UploadNotesPage;
 // ─────────────────────────────────────────────────────────────
 // STYLES
 // ─────────────────────────────────────────────────────────────
+
+const classResultStyles = StyleSheet.create({
+  list: {
+    width:           "100%",
+    backgroundColor: COLORS.surface,
+    borderWidth:     1,
+    borderColor:     COLORS.border,
+    borderRadius:    12,
+    padding:         12,
+    gap:             10,
+    marginBottom:    16,
+  },
+  row:    { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+  name:   { fontSize: 13, fontWeight: "600", color: COLORS.text },
+  status: { fontSize: 12, marginTop: 2 },
+});
 
 const styles = StyleSheet.create({
   container:     { flex: 1, backgroundColor: COLORS.page },

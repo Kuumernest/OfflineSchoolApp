@@ -17,6 +17,14 @@ const {
 } = require("../../engine/placeholder.engine");
 
 const { requirePermission } = require("../../middleware/permissions");
+const {
+  readIfMatch,
+  filterForVersion,
+  versionedUpdate,
+  versionedOptions,
+  sendVersionConflict,
+  sendInvalidIfMatch,
+} = require("../utils/optimisticWrite");
 
 /**
  * Report-card configuration. Admin only, whole router.
@@ -428,6 +436,8 @@ router.post("/", asyncHandler(async (req, res) => {
 router.put("/:id", asyncHandler(async (req, res) => {
   const schoolId = resolveSchoolId(req, req.body.schoolId);
   const { name, html, css, isDefault } = req.body;
+  const precondition = readIfMatch(req);
+  if (precondition.invalid) return sendInvalidIfMatch(res);
 
   const template = await ReportTemplate.findOne({
     _id:      req.params.id,
@@ -436,38 +446,64 @@ router.put("/:id", asyncHandler(async (req, res) => {
   });
 
   if (!template) {
+    if (precondition.provided) return sendVersionConflict(res, null);
     return res.status(404).json({ success: false, error: "Template not found" });
   }
 
-  if (isDefault && !template.isDefault) {
+  if (precondition.provided &&
+      new Date(template.updatedAt).getTime() !== precondition.updatedAt.getTime()) {
+    return sendVersionConflict(res, template.toObject());
+  }
+
+  const updates = { updatedBy: req.user?._id || null };
+  if (!precondition.provided && isDefault && !template.isDefault) {
+    await ReportTemplate.updateMany(
+      { schoolId, _id: { $ne: template._id }, deletedAt: null },
+      { $set: { isDefault: false } }
+    );
+  }
+  if (name !== undefined) updates.name = name.trim();
+  if (html !== undefined) {
+    updates.html = html;
+    updates.variables = scanVariables(html);
+  }
+  if (css       !== undefined) updates.css = css;
+  if (isDefault !== undefined) updates.isDefault = !!isDefault;
+
+  const updated = await ReportTemplate.findOneAndUpdate(
+    filterForVersion({
+      _id: req.params.id,
+      schoolId,
+      deletedAt: null,
+    }, precondition),
+    versionedUpdate({ $set: updates, $inc: { version: 1 } }, precondition),
+    versionedOptions({ returnDocument: "after", runValidators: true }, precondition)
+  );
+  if (!updated) {
+    if (precondition.provided) {
+      return sendVersionConflict(res, await ReportTemplate.findOne({
+        _id: req.params.id, schoolId, deletedAt: null,
+      }).lean());
+    }
+    return res.status(404).json({ success: false, error: "Template not found" });
+  }
+
+  if (precondition.provided && isDefault && !template.isDefault) {
     await ReportTemplate.updateMany(
       { schoolId, _id: { $ne: template._id }, deletedAt: null },
       { $set: { isDefault: false } }
     );
   }
 
-  if (name !== undefined) template.name      = name.trim();
-  if (html !== undefined) {
-    template.html      = html;
-    template.variables = scanVariables(html);
-  }
-  if (css       !== undefined) template.css       = css;
-  if (isDefault !== undefined) template.isDefault = !!isDefault;
-
-  template.version  += 1;
-  template.updatedBy = req.user?._id || null;
-
-  await template.save();
-
   console.log(
-    `✅ Template updated: "${template.name}" v${template.version} [${template._id}]`
+    `✅ Template updated: "${updated.name}" v${updated.version} [${updated._id}]`
   );
 
-  const unknown = unknownTokens(template.html);
+  const unknown = unknownTokens(updated.html);
 
   return res.json({
     success:  true,
-    template: template.toObject(),
+    template: updated.toObject(),
     ...(unknown.length ? { unknownTokens: unknown } : {}),
   });
 }));
@@ -478,6 +514,8 @@ router.put("/:id", asyncHandler(async (req, res) => {
 
 router.delete("/:id", asyncHandler(async (req, res) => {
   const schoolId = resolveSchoolId(req, req.query.schoolId);
+  const precondition = readIfMatch(req);
+  if (precondition.invalid) return sendInvalidIfMatch(res);
 
   const template = await ReportTemplate.findOne({
     _id:      req.params.id,
@@ -486,7 +524,12 @@ router.delete("/:id", asyncHandler(async (req, res) => {
   });
 
   if (!template) {
+    if (precondition.provided) return sendVersionConflict(res, null);
     return res.status(404).json({ success: false, error: "Template not found" });
+  }
+  if (precondition.provided &&
+      new Date(template.updatedAt).getTime() !== precondition.updatedAt.getTime()) {
+    return sendVersionConflict(res, template.toObject());
   }
 
   if (template.isDefault) {
@@ -496,8 +539,23 @@ router.delete("/:id", asyncHandler(async (req, res) => {
     });
   }
 
-  template.deletedAt = new Date();
-  await template.save();
+  if (precondition.provided) {
+    const updated = await ReportTemplate.findOneAndUpdate(
+      filterForVersion({
+        _id: req.params.id, schoolId, deletedAt: null,
+      }, precondition),
+      versionedUpdate({ $set: { deletedAt: new Date() } }, precondition),
+      versionedOptions({ returnDocument: "after", runValidators: true }, precondition)
+    );
+    if (!updated) {
+      return sendVersionConflict(res, await ReportTemplate.findOne({
+        _id: req.params.id, schoolId, deletedAt: null,
+      }).lean());
+    }
+  } else {
+    template.deletedAt = new Date();
+    await template.save();
+  }
 
   console.log(`🗑️  Template deleted: "${template.name}" [${template._id}]`);
 
@@ -738,6 +796,8 @@ router.post("/:id/duplicate", asyncHandler(async (req, res) => {
 
 router.patch("/:id/default", asyncHandler(async (req, res) => {
   const schoolId = resolveSchoolId(req, req.body.schoolId || req.query.schoolId);
+  const precondition = readIfMatch(req);
+  if (precondition.invalid) return sendInvalidIfMatch(res);
 
   const template = await ReportTemplate.findOne({
     _id:      req.params.id,
@@ -746,7 +806,12 @@ router.patch("/:id/default", asyncHandler(async (req, res) => {
   });
 
   if (!template) {
+    if (precondition.provided) return sendVersionConflict(res, null);
     return res.status(404).json({ success: false, error: "Template not found" });
+  }
+  if (precondition.provided &&
+      new Date(template.updatedAt).getTime() !== precondition.updatedAt.getTime()) {
+    return sendVersionConflict(res, template.toObject());
   }
 
   /**
@@ -767,13 +832,34 @@ router.patch("/:id/default", asyncHandler(async (req, res) => {
    * Excluding the target removes the dependency on dirty tracking altogether:
    * the row keeps isDefault true whether save() writes anything or not.
    */
-  await ReportTemplate.updateMany(
-    { schoolId, deletedAt: null, _id: { $ne: template._id } },
-    { $set: { isDefault: false } }
-  );
-
-  template.isDefault = true;
-  await template.save();
+  if (precondition.provided) {
+    const updated = await ReportTemplate.findOneAndUpdate(
+      filterForVersion({
+        _id: req.params.id, schoolId, deletedAt: null,
+      }, precondition),
+      versionedUpdate(
+        { $set: { isDefault: true, updatedBy: req.user?._id || null }, $inc: { version: 1 } },
+        precondition
+      ),
+      versionedOptions({ returnDocument: "after", runValidators: true }, precondition)
+    );
+    if (!updated) {
+      return sendVersionConflict(res, await ReportTemplate.findOne({
+        _id: req.params.id, schoolId, deletedAt: null,
+      }).lean());
+    }
+    await ReportTemplate.updateMany(
+      { schoolId, deletedAt: null, _id: { $ne: template._id } },
+      { $set: { isDefault: false } }
+    );
+  } else {
+    await ReportTemplate.updateMany(
+      { schoolId, deletedAt: null, _id: { $ne: template._id } },
+      { $set: { isDefault: false } }
+    );
+    template.isDefault = true;
+    await template.save();
+  }
 
   console.log(`⭐ Default template set: "${template.name}" [${template._id}]`);
 

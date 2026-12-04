@@ -8,6 +8,8 @@ import { Spinner }                      from "./Spinner";
 import { formatDate }                   from "../../utils/formatDate";
 import { useTranslation } from "react-i18next";
 import { useToast }       from "@/components/ui/Toast";
+import NeedsInternet from "@/components/offline/NeedsInternet";
+import { useNeedsInternet } from "@/hooks/useNeedsInternet";
 
 import type {
   NormalisedApplication,
@@ -102,6 +104,7 @@ export const ReviewModal: React.FC<ReviewModalProps> = ({
 }) => {
   const { t } = useTranslation();
   const { toast, confirm } = useToast();
+  const { blocked: approvalBlocked, hint: approvalHint } = useNeedsInternet();
   const [selectedClassId, setSelectedClassId] = useState<string | null>(
     application.classId ? String(application.classId) : null
   );
@@ -158,6 +161,7 @@ export const ReviewModal: React.FC<ReviewModalProps> = ({
 
   // ── Approve ─────────────────────────────────────────────────────────────
   const handleApprove = async () => {
+    if (approvalBlocked) return;
     if (!selectedClassId) {
       setError(t("admissions.errSelectClass"));
       return;
@@ -409,6 +413,8 @@ export const ReviewModal: React.FC<ReviewModalProps> = ({
             />
           </Section>
 
+          <NeedsInternet />
+
           {/* ── Action Buttons ── */}
           <div className="flex gap-3 mt-1">
             <button
@@ -432,7 +438,8 @@ export const ReviewModal: React.FC<ReviewModalProps> = ({
 
             <button
               onClick={handleApprove}
-              disabled={isBusy || classes.length === 0}
+              disabled={isBusy || classes.length === 0 || approvalBlocked}
+              title={approvalHint}
               className="flex-1 flex items-center justify-center gap-2
                          bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-300
                          text-white font-bold text-sm rounded-xl py-3.5

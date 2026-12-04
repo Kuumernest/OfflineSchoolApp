@@ -103,7 +103,7 @@ Use `resultStaleness.service.js` to identify published results whose inputs have
 since moved, then follow runbook 13 in
 [18-operations-troubleshooting.md](18-operations-troubleshooting.md).
 
-Reprocessing changes **class, school and grade positions for every pupil in the
+Reprocessing changes **class, school and grade positions for every student in the
 class**, not only the corrected one. Tell the school before doing it — families
 have paper.
 

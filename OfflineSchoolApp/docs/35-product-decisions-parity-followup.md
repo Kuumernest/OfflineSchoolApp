@@ -14,7 +14,7 @@ own teaching scope only. The server is the boundary.
 **Before.** `GET /api/term-results` and `GET /api/annual-results` answered
 every row in the school to any holder of `results.view` (administrators,
 bursar, teacher), published or not; `POST …/compute` let a teacher recompute
-the whole school; the per-pupil reads answered across every school for an
+the whole school; the per-student reads answered across every school for an
 operator who had selected none. The web menu hid both pages from teachers
 while the route gate let them in by URL.
 
@@ -45,41 +45,41 @@ term and annual aggregates. The two now differ on purpose and the report
 names it so the next decision can be made with the same clarity.
 
 Check: `check-period-results-scope.js` (50 assertions): assigned teacher,
-unassigned teacher, bursar, pupil, administrator, operator with and without a
+unassigned teacher, bursar, student, administrator, operator with and without a
 school, another school's administrator — for both routers.
 
 ## 2. Student fees on mobile
 
-**Decision.** A pupil sees their own fee account on the phone.
+**Decision.** A student sees their own fee account on the phone.
 
 **Implementation.** `GET /api/student/fees` (students only; the record the
-signed-in account owns; no pupil id to ask for) answers the *same* redacted
+signed-in account owns; no student id to ask for) answers the *same* redacted
 ledger the guardian portal shows: `fees.service.familyLedger` is one function
-read by `/api/portal/fees` and by this route, so the pupil sees what the
+read by `/api/portal/fees` and by this route, so the student sees what the
 family sees and nothing the bursar's screen adds (no cashier, no internal
 note, no voided row). Charges carry label, amount, waived amount, year, term
 and due date; payments carry receipt number, amount, date and whether they
 reverse another; totals carry charged, waived, paid and balance. The finance
-routes are untouched and still refuse a pupil.
+routes are untouched and still refuse a student.
 
-Mobile: `app/student/fees/index.js`, reached from a Fees tile on the pupil's
+Mobile: `app/student/fees/index.js`, reached from a Fees tile on the student's
 home; `src/services/studentFees.service.js` reads the route and keeps the
 last answer in SQLite under the account, shown dated when offline; a lapsed
 sign-in is never answered from the cache. Read-only: the screen says payments
 are the office's to record. English and French strings added.
 
 Checks: `check-student-fees.js` (backend, 13: own ledger, year filter,
-another pupil's id ignored, finance routes refused, teacher refused, no pupil
+another student's id ignored, finance routes refused, teacher refused, no student
 record, portal reads the same function) and `check-student-fees-screen.js`
 (mobile, 9: tile, route, no finance route, no write, keys in both languages).
 
 ## 3. Teacher exploration ratings on mobile
 
-**Decision.** The web's two staff actions on a pupil's exploration — record an
+**Decision.** The web's two staff actions on a student's exploration — record an
 observation, rate the output — are on the phone.
 
 **Implementation.** No new route and no new model. `src/services/exploration.service.js`
-gained a teacher section: read a pupil's explorations (cached under the
+gained a teacher section: read a student's explorations (cached under the
 teacher), the criteria from the cached catalog, and two writes through the
 outbox that post the web's exact bodies to the web's exact routes
 (`POST /explorations/:id/observation` `{ level, codes, note? }`;
@@ -87,7 +87,7 @@ outbox that post the web's exact bodies to the web's exact routes
 validates, scopes (`CLASS_NOT_ASSIGNED`), keeps one observation per teacher
 per exploration with revisions, and derives the level; the phone computes
 nothing. Screen: `app/teacher/explorations/[studentId].js`, opened from the
-pupil's card on Class Intelligence; it shows what the server stored, re-read
+student's card on Class Intelligence; it shows what the server stored, re-read
 after each write, and says when a write is waiting to sync.
 
 Checks: `check-exploration-teacher-client.js` (mobile, 22: the phone's
@@ -102,7 +102,7 @@ class's teacher and the bursar refused on both writes, unknown level,
 
 | Item | Finding | Resolution |
 |---|---|---|
-| `/teacher/students/[id]` from the roster row | never existed; no per-pupil teacher screen on the handset (the office's student detail is the console's) | **removed**: the row is a row |
+| `/teacher/students/[id]` from the roster row | never existed; no per-student teacher screen on the handset (the office's student detail is the console's) | **removed**: the row is a row |
 | `/admin/subjects/edit?id=` from the pencil | never existed; the server has `PUT /admin/subjects/:id` and the console an edit page | **restored**: the add form opens on the subject (`/admin/subjects/add?id=`), name/code/coefficient editable, class and teacher sections hidden |
 | `/admin/teachers/:id` after adding a teacher | never existed; the teacher's screen that exists is `edit?id=` | **redirected** to `/admin/teachers/edit?id=` |
 | `app/admin/timetable/periods.js` | unlinked duplicate of the linked `/admin/periods` screens | **removed** |
@@ -118,7 +118,7 @@ published reaches nobody but an administrator — was applied by
 `GET /api/results/:examId` and by the feed's `termResult` / `annualResult`
 entries, and nowhere else: the feed mirrored every `ResultSummary` to a
 teacher's or a bursar's desk (the scope was lost when `ExamResult` was
-replaced by this model), and the statistics, rankings, single-pupil,
+replaced by this model), and the statistics, rankings, single-student,
 report-card and `GET /api/exams/:examId/results` reads answered drafts. The
 web's results page ranked them for teachers. This is a data-exposure defect,
 not a product choice.

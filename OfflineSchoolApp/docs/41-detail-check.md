@@ -32,7 +32,7 @@ web `check:l10n`).
 ### Perf scripts against docs/37 and docs/38 §8
 
 `perf:scale` and `perf:analysis`, synthetic school, this Codespace. At 5,000
-pupils:
+students:
 
 | Path | docs/37 (after) | Now | |
 |---|---|---|---|
@@ -43,7 +43,7 @@ pupils:
 | term card | 1,898 ms, 19 queries, +274.7 MB | 1,285 ms, 20 queries, +282 MB | the heap per call was already this large |
 | sync/pull (admin, full) | 337 ms | 337 ms | — |
 
-| perf:analysis, 5,000 pupils | docs/38 §8 | Now |
+| perf:analysis, 5,000 students | docs/38 §8 | Now |
 |---|---|---|
 | Cold run (worker) | 31.4 s | 33.3 s |
 | Worst timer lag during the run | 289 ms | 297 ms |
@@ -56,7 +56,7 @@ No regression beyond run-to-run noise.
 
 A class of 5 against a class of 40 (`check:complexitycalc`, new):
 
-| Path | Queries (5 / 40 pupils) |
+| Path | Queries (5 / 40 students) |
 |---|---|
 | /process (processExam), one class | 11 / 11 |
 | term compute, one class | 10 / 10 |
@@ -68,7 +68,7 @@ A class of 5 against a class of 40 (`check:complexitycalc`, new):
 
 All flat: no N+1. Ceilings are now held by `check:complexitycalc`
 (check:complexity already held the annual compute). The dry run is per
-exam and per class, not per pupil. Under the profiler (436 operations on
+exam and per class, not per student. Under the profiler (436 operations on
 those paths) no query scanned a collection.
 
 ### Web bundle
@@ -103,11 +103,11 @@ older than this branch; dropping them needs a migration (nice to have).
 ### Growth per school per year
 
 Measured document sizes (a class of 40, 12 subjects, 6 sequences, every
-sequence card issued), times the perf school (5,000 pupils, 125 classes):
+sequence card issued), times the perf school (5,000 students, 125 classes):
 
-| Collection | Size each | Per year at 5,000 pupils | Bounded? |
+| Collection | Size each | Per year at 5,000 students | Bounded? |
 |---|---|---|---|
-| ResultSummary | 4.6 KB | 30,000 → ~139 MB | grows with pupils × years (history) |
+| ResultSummary | 4.6 KB | 30,000 → ~139 MB | grows with students × years (history) |
 | TermResult | 0.87 KB | 15,000 → ~13 MB | same |
 | AnnualResult | 0.95 KB | 5,000 → ~5 MB | same |
 | AcademicPolicySnapshot | 2.8 KB | one per distinct configuration (stored once by hash) | effectively bounded |
@@ -126,7 +126,7 @@ sequence card issued), times the perf school (5,000 pupils, 125 classes):
   under 100 KB, cleared on sign-out. SQLite is kept on sign-out (by design,
   docs/23). **Fixed:** the outbox kept every sent row for ever (now removed
   after a week by the drain), and a gate phone kept every scan (~400,000 a
-  year at 1,200 pupils; synced scans of earlier days are now removed).
+  year at 1,200 students; synced scans of earlier days are now removed).
   **Answered (§7.5) and fixed:** synced attendance before the 30-day window
   is removed on each pull, and an exam's cached marks, results and cards
   go when it has not been opened for 60 days; nothing unsynced is removed.
@@ -196,7 +196,7 @@ the old promotion rule.
 ## 5. Mobile display; the message module
 
 **The message module** is "messaging": direct, class, subject and group
-conversations with read receipts. Staff and pupils use `app/messages/`
+conversations with read receipts. Staff and students use `app/messages/`
 (list, thread, new); messages are stored in local SQLite and sent through
 the shared outbox (`mutationQueue.service.js`) with the client's id, so a
 replay is recognised by the server. Guardians use `app/portal/messages/`
@@ -207,7 +207,7 @@ separate module.
 
 | What | Status |
 |---|---|
-| Unread badge on the staff/pupil list always 0 (the list sent no `lastMessageSeq`) | fixed (server) |
+| Unread badge on the staff/student list always 0 (the list sent no `lastMessageSeq`) | fixed (server) |
 | A refused message showed "queued" for ever; "pull to retry" with no retry | fixed: shown failed, tap to retry |
 | Composer offered on read-only conversations (server refuses: 403) | fixed |
 | No safe-area insets on the six message screens (header under the status bar, send button under the navigation bar) | fixed; to confirm on a device |
@@ -226,7 +226,7 @@ Queued messages: sent once (client id plus Idempotency-Key), oldest first,
 shown pending until the server confirms. Empty, loading and offline states
 exist in both languages.
 
-On this branch's own screen (pupil result): the read-only coefficient box
+On this branch's own screen (student result): the read-only coefficient box
 (52 px) overlapped the next column at 360 px, and decimals printed "12.50"
 in French. Fixed.
 
@@ -252,7 +252,7 @@ Severity: **B** blocks release, **S** should fix, **N** nice to have.
 | l10n | Notifications always English | `backend/src/services/notification/index.js:154` | S | yes | check:portalnotices (old: fails) |
 | l10n | Server refusals shown in English / axios text (web, mobile) | `web/src/hooks/useExamResults.ts`, `web/src/lib/axios.ts`, `mobile/src/utils/appError.js` | S | yes | web/mobile check:l10n |
 | l10n | Promotion basis "Below the class average" wrong since the agreed calculation | locales `promo.basis_average_fail` | S | yes | "Below the class average" → "Below the class's promotion bar"; FR "Sous la moyenne de la classe" → "Sous le seuil de passage de la classe" |
-| l10n | Admin mark entry lacks the absent/0 sentence | mobile `marksEntry.unenteredBody` | S | yes | adds "Absent leaves the subject out of the pupil's average; 0 counts as a mark." / "Absent retire la matière de la moyenne de l'élève ; 0 compte comme une note." |
+| l10n | Admin mark entry lacks the absent/0 sentence | mobile `marksEntry.unenteredBody` | S | yes | adds "Absent leaves the subject out of the student's average; 0 counts as a mark." / "Absent retire la matière de la moyenne de l'élève ; 0 compte comme une note." |
 | l10n | Stale promotion-exam hint | web `examCreate.promoSequenceHint` | S | yes | "* Sequences 5 and 6 can be configured as promotion exams" → "* marks this year's promotion exams, set in the academic structure. They do not decide promotion." (FR likewise) |
 | l10n | Verification page titles and buttons English only | `backend/src/print/verifyPage.js` | S | yes | "Verify" → "Verify · Vérifier"; "Try again" → "Try again · Réessayer"; titles likewise (check:cards) |
 | Mobile | Result screen: coefficient box overlaps; "12.50" in French | `app/admin/exams/results/[examId]/student/[studentId].js` | S | yes | check-screen-details |

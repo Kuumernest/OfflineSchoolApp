@@ -804,7 +804,9 @@
     "errEmailTaken": "Cette adresse e-mail est déjà enregistrée. Vérifiez si l’enseignant a déjà un compte ou utilisez une autre adresse.",
     "errNameMax": "Le nom ne peut pas dépasser {{max}} caractères.",
     "addedEmailed": "Le compte de {{name}} a été créé. Un e-mail de bienvenue avec les instructions de connexion a été envoyé à {{email}}.",
-    "addedEmailFailed": "Enseignant créé, mais l'e-mail de bienvenue a échoué. Transmettez les identifiants ci-dessous manuellement."
+    "addedEmailFailed": "Enseignant créé, mais l'e-mail de bienvenue a échoué. Transmettez les identifiants ci-dessous manuellement.",
+    "savedOfflineTitle": "Enregistré sur ce téléphone",
+    "savedOfflineBody": "%{name} sera créé sur le serveur dès que ce téléphone sera de nouveau en ligne, et l’e-mail de bienvenue avec les identifiants sera alors envoyé à %{email}. S’il n’arrive pas, réinitialisez son mot de passe depuis la console web."
   },
   "teachersEdit": {
     "title": "Modifier l'enseignant",
@@ -1182,7 +1184,9 @@
     "cancelTitle": "Annuler cette dépense ?",
     "cancelBody": "Elle n'est pas encore parvenue au serveur : elle peut donc être supprimée plutôt qu'annulée.",
     "cancelAction": "Supprimer",
-    "cancelTooLate": "Elle est parvenue au serveur entre-temps : annulez-la à la place."
+    "cancelTooLate": "Elle est parvenue au serveur entre-temps : annulez-la à la place.",
+    "awaitingApproval": "En attente d’approbation",
+    "rejected": "Rejetée"
   },
   "salaries": {
     "title": "Salaires",
@@ -2203,7 +2207,19 @@
     "caSplitHint": "Le CC et l'épreuve doivent totaliser 100 %. La note de séquence est le CC x sa pondération plus l'épreuve x la sienne.",
     "caWeightSum": "Le CC et l'épreuve doivent totaliser 100 % (actuellement {{total}} %)",
     "caWeightNegative": "Les pondérations ne peuvent pas être négatives",
-    "caWeightInvalid": "Les pondérations doivent être des nombres"
+    "caWeightInvalid": "Les pondérations doivent être des nombres",
+    "typeCollegeGeneral": "Collège – enseignement général",
+    "typeCollegeTechnical": "Collège – enseignement technique",
+    "typeLyceeGeneral": "Lycée – enseignement général",
+    "typeLyceeTechnical": "Lycée – enseignement technique",
+    "region": "Région",
+    "regionPh": "Imprimée sur les bulletins, ex. Sud-Ouest",
+    "division": "Département",
+    "divisionPh": "Imprimé sur les bulletins, ex. Fako",
+    "nextTermResumption": "Rentrée du prochain trimestre",
+    "nextTermResumptionHint": "Imprimée au bas de chaque bulletin.",
+    "cardLanguage": "Langue des bulletins",
+    "cardLanguageHint": "Tous les bulletins de l’établissement sont imprimés dans cette langue, quel que soit l’utilisateur qui les consulte ou les réédite."
   },
   "examDetail": {
     "statusDraft": "Brouillon",
@@ -2319,7 +2335,9 @@
     "openDashboard": "Ouvrir le tableau de bord des résultats",
     "resultsSummary": "Résumé des résultats",
     "noResults": "Aucun résultat",
-    "noResultsSub": "Saisissez les notes puis appuyez sur « Traiter les résultats »"
+    "noResultsSub": "Saisissez les notes puis appuyez sur « Traiter les résultats »",
+    "publishNotReady": "Saisissez toutes les notes et calculez les résultats d’abord",
+    "processLocked": "Dépubliez d’abord pour recalculer"
   },
   "examEdit": {
     "title": "Modifier l'évaluation",
@@ -2485,7 +2503,11 @@
     "btnEnterMarks": "Saisir les notes",
     "btnViewExam": "Voir l'évaluation",
     "btnDone": "Terminé",
-    "errCreateFailed": "Échec de la création de l'évaluation"
+    "errCreateFailed": "Échec de la création de l'évaluation",
+    "labelSequence": "Séquence",
+    "sequenceN": "Séquence %{n}",
+    "errSequenceRequired": "Choisissez la séquence à laquelle cet examen appartient",
+    "sequenceHint": "La séquence détermine le bulletin auquel cet examen contribue."
   },
   "appsReview": {
     "title": "Candidatures",
@@ -3555,7 +3577,13 @@
     "generateAll": {
       "one": "Générer {{count}} bulletin",
       "other": "Générer les {{count}} bulletins"
-    }
+    },
+    "stepExam": "Examen",
+    "tapExam": "Touchez pour choisir un examen",
+    "pickExam": "Choisissez l’examen dont vous voulez les bulletins.",
+    "pickerExam": "Choisir un examen",
+    "noExams": "Aucun examen terminé ou publié pour l’instant.",
+    "pickStudentToPrint": "Choisissez un élève pour imprimer un bulletin. Pour toute la classe, utilisez Générer."
   },
   "applyForm": {
     "title": "Candidater",
@@ -4248,7 +4276,10 @@
     "performanceOverview": "Aperçu des performances",
     "students": "Élèves",
     "avgGpa": "Moy. GPA",
-    "pctPass": "{{pct}} % de réussite"
+    "pctPass": "{{pct}} % de réussite",
+    "classPickerLabel": "Classe",
+    "top5ClassNamed": "Top 5 — %{name}",
+    "classRankingsNamed": "Classement — %{name}"
   },
   "studentResult": {
     "tabs": {
@@ -4698,7 +4729,11 @@
     "showingTeacherCount": {
       "one": "{{count}} communiqué d'enseignant affiché",
       "other": "{{count}} communiqués d'enseignants affichés"
-    }
+    },
+    "prioLow": "Basse",
+    "prioHigh": "Haute",
+    "bannerLow": "COMMUNIQUÉ DE FAIBLE PRIORITÉ",
+    "bannerHigh": "COMMUNIQUÉ PRIORITAIRE"
   },
   "annTeacher": {
     "unreadCount": {
@@ -7790,5 +7825,1602 @@
     "modTitle": "Ma paie",
     "modDesc": "Bulletins et réclamations de paie",
     "settingsSub": "Vos bulletins et réclamations de paie"
+  },
+  "feeReverse": {
+    "action": "Annuler",
+    "title": "Annuler ce paiement ?",
+    "body": "Le paiement {{receipt}} de {{amount}} reste enregistré, et une écriture négative du même montant l'annule. Le solde de l'élève augmente de {{amount}}.",
+    "reasonLabel": "Motif",
+    "reasonPh": "ex. Saisi sur le mauvais élève",
+    "reasonHint": "Obligatoire. Il est conservé avec l'annulation.",
+    "confirm": "Annuler le paiement",
+    "done": "Paiement annulé",
+    "doneBody": "Le solde a été mis à jour.",
+    "failed": "Impossible d'annuler le paiement",
+    "alreadyReversed": "Ce paiement a déjà été annulé.",
+    "isReversal": "Cette écriture est elle-même une annulation et ne peut pas être annulée.",
+    "badgeReversed": "Annulé",
+    "badgeReversal": "Annulation"
+  },
+  "feeChase": {
+    "entry": "Relances de frais",
+    "entryHint": "Rappeler aux familles ce qui reste dû",
+    "title": "Relances de frais",
+    "notAllowed": "Votre compte ne peut pas envoyer de relances de frais.",
+    "mode_overdue": "En retard",
+    "mode_dueSoon": "Bientôt dus",
+    "mode_all": "Tous les débiteurs",
+    "modeHint": "Basé sur les dates d'échéance des grilles de frais. Chaque élève est listé séparément : les frères et sœurs reçoivent chacun leur relance.",
+    "loadFailed": "Impossible de charger la liste des relances.",
+    "nobody": "Personne à relancer pour ce choix.",
+    "guardian": "Responsable : {{name}}",
+    "dueOn": "Échéance le {{date}}",
+    "noDueDate": "Sans échéance",
+    "overdue": "En retard",
+    "daysLate": {
+      "one": "{{count}} jour de retard",
+      "other": "{{count}} jours de retard"
+    },
+    "undatedCharges": {
+      "one": "{{count}} frais sans échéance",
+      "other": "{{count}} frais sans échéance"
+    },
+    "noContact": "Aucun téléphone ni e-mail enregistré",
+    "alreadyReminded": {
+      "one": "Déjà relancé dans la dernière journée",
+      "other": "Déjà relancé dans les {{count}} derniers jours"
+    },
+    "totalCandidates": {
+      "one": "{{count}} élève",
+      "other": "{{count}} élèves"
+    },
+    "willSend": {
+      "one": "{{count}} sera relancé",
+      "other": "{{count}} seront relancés"
+    },
+    "unreachable": {
+      "one": "{{count}} injoignable",
+      "other": "{{count}} injoignables"
+    },
+    "recentlyReminded": {
+      "one": "{{count}} relancé récemment",
+      "other": "{{count}} relancés récemment"
+    },
+    "forceLabel": "Relancer aussi les familles relancées récemment",
+    "forceHint": {
+      "one": "Normalement ignorées si relancées dans la dernière journée.",
+      "other": "Normalement ignorées si relancées dans les {{count}} derniers jours."
+    },
+    "sendN": {
+      "one": "Envoyer {{count}} relance",
+      "other": "Envoyer {{count}} relances"
+    },
+    "send": "Envoyer",
+    "confirmTitle": "Envoyer les relances ?",
+    "confirmBody": {
+      "one": "{{count}} famille recevra un rappel de ce qui reste dû.",
+      "other": "{{count}} familles recevront un rappel de ce qui reste dû."
+    },
+    "sendFailed": "Impossible d'envoyer les relances",
+    "resultQueued": {
+      "one": "{{count}} relance mise en file d'envoi",
+      "other": "{{count}} relances mises en file d'envoi"
+    },
+    "resultSkippedRecent": {
+      "one": "{{count}} ignorée : relancée récemment",
+      "other": "{{count}} ignorées : relancées récemment"
+    },
+    "resultSkippedUnreachable": {
+      "one": "{{count}} ignorée : famille injoignable",
+      "other": "{{count}} ignorées : familles injoignables"
+    },
+    "resultFailed": {
+      "one": "{{count}} n'a pas pu être mise en file",
+      "other": "{{count}} n'ont pas pu être mises en file"
+    },
+    "dismiss": "Fermer"
+  },
+  "termResults": {
+    "titleTerm": "Résultats trimestriels",
+    "titleAnnual": "Résultats annuels",
+    "subtitleTerm": "Calculer, publier et imprimer les moyennes du trimestre",
+    "subtitleAnnual": "Calculer, publier et imprimer les moyennes de l'année",
+    "qaTerm": "Résultats trimestriels",
+    "qaTermSub": "Moyennes, rangs et bulletins du trimestre",
+    "qaAnnual": "Résultats annuels",
+    "qaAnnualSub": "Moyennes annuelles, passage et bulletins annuels",
+    "academicYear": "Année scolaire",
+    "term": "Trimestre",
+    "termN": "Trimestre {{n}}",
+    "class": "Classe",
+    "allClasses": "Toutes les classes",
+    "compute": "Calculer",
+    "recompute": "Recalculer",
+    "publish": "Publier",
+    "unpublish": "Dépublier…",
+    "printClass": "Imprimer les bulletins de la classe",
+    "print": "Imprimer",
+    "sharePdf": "Partager le PDF",
+    "shareTitle": "Partager les bulletins",
+    "pdfSaved": "PDF enregistré",
+    "savedTo": "Enregistré dans {{uri}}",
+    "statTotal": "Élèves",
+    "statAverage": "Moyenne de la classe",
+    "statPassed": "Admis",
+    "statPassRate": "Taux de réussite",
+    "statPromoted": "Promus",
+    "average": "Moyenne",
+    "seqShort": "Séq. {{n}}",
+    "pass": "Admis",
+    "fail": "Échec",
+    "published": "Publié",
+    "notPublished": "Non publié",
+    "promoPromoted": "Promu",
+    "promoRepeated": "Redouble",
+    "promoConditional": "Sous condition",
+    "promoGraduated": "Diplômé",
+    "promoPending": "En attente",
+    "pupilFallback": "Élève",
+    "rowHint": "Imprime ou partage le bulletin de cet élève",
+    "tapToPrint": "Touchez un élève pour imprimer ou partager son bulletin.",
+    "pickClassToPrint": "Choisissez une classe pour imprimer ses bulletins.",
+    "staleTitle": {
+      "one": "{{count}} résultat a été calculé avant une modification des notes",
+      "other": "{{count}} résultats ont été calculés avant une modification des notes"
+    },
+    "staleBody": "Ces moyennes ne correspondent plus aux notes. Recalculez-les pour les mettre à jour.",
+    "staleTag": "À recalculer",
+    "noResults": "Aucun résultat pour l'instant",
+    "noResultsAdmin": "Rien n'a encore été calculé pour cette période. Appuyez sur Calculer pour obtenir les moyennes.",
+    "noResultsBody": "Rien n'a encore été publié pour cette période.",
+    "offlineTitle": "Pas de connexion Internet",
+    "offlineBody": "Les résultats sont calculés, publiés et imprimés sur le serveur. Connectez-vous à Internet pour les voir.",
+    "errTitle": "Une erreur s'est produite",
+    "errLoad": "Impossible de charger les résultats.",
+    "errCompute": "Impossible de calculer les résultats.",
+    "errPublish": "Impossible de publier les résultats.",
+    "errUnpublish": "Impossible de dépublier les résultats.",
+    "errPrint": "Impossible de préparer le bulletin.",
+    "errForbidden": "Votre compte n'est pas autorisé à effectuer cette action.",
+    "retry": "Réessayer",
+    "computedTitle": "Calcul terminé",
+    "computedCount": {
+      "one": "{{count}} résultat d'élève calculé.",
+      "other": "{{count}} résultats d'élèves calculés."
+    },
+    "computedNone": "Aucun résultat n'a été calculé.",
+    "reasonNoSequence": "Aucun calcul : les examens de ce trimestre ne sont rattachés à aucune de ses séquences. Indiquez la séquence de chaque examen, puis relancez le calcul.",
+    "reasonNoMarks": "Aucun calcul : aucune note n'a encore été saisie pour les séquences de ce trimestre.",
+    "reasonNoTerms": "Aucun calcul : il n'y a pas encore de résultats trimestriels pour cette année. Calculez d'abord les résultats trimestriels.",
+    "refusedPublished": "Non recalculées, car leurs résultats sont déjà publiés : {{classes}}. Dépubliez-les d'abord pour les recalculer.",
+    "publishConfirmTitle": "Publier les résultats ?",
+    "publishConfirmClass": "Publier ces résultats pour {{className}} ? Les élèves et les parents pourront les consulter.",
+    "publishConfirmAll": "Publier ces résultats pour toutes les classes ? Les élèves et les parents pourront les consulter.",
+    "publishDoneTitle": "Résultats publiés",
+    "publishDone": {
+      "one": "{{count}} résultat publié.",
+      "other": "{{count}} résultats publiés."
+    },
+    "unpublishTitle": "Dépublier les résultats",
+    "unpublishBodyTerm": "Les résultats trimestriels de cette classe seront masqués aux élèves et aux parents jusqu'à une nouvelle publication. Les chiffres ne changent pas.",
+    "unpublishBodyAnnual": "Les résultats annuels de cette classe seront masqués aux élèves et aux parents jusqu'à une nouvelle publication. Les chiffres ne changent pas.",
+    "unpublishIssued": "Les bulletins déjà délivrés restent tels quels.",
+    "unpublishClass": "Classe",
+    "unpublishReasonPh": "Motif (enregistré)",
+    "unpublishNeedBoth": "Choisissez une classe et indiquez un motif d'au moins 4 caractères.",
+    "unpublishConfirm": "Dépublier",
+    "unpublishDoneTitle": "Résultats dépubliés",
+    "unpublishDone": {
+      "one": "{{count}} résultat dépublié.",
+      "other": "{{count}} résultats dépubliés."
+    },
+    "cardReadyTitle": "Bulletins prêts",
+    "preparing": "Préparation du bulletin {{done}} sur {{total}}…",
+    "classCardsReady": {
+      "one": "{{count}} bulletin prêt pour {{className}}.",
+      "other": "{{count}} bulletins prêts pour {{className}}."
+    },
+    "printSomeFailed": {
+      "one": "{{count}} bulletin n'a pas pu être préparé.",
+      "other": "{{count}} bulletins n'ont pas pu être préparés."
+    },
+    "printNone": "Aucun bulletin n'a pu être préparé. Calculez d'abord les résultats.",
+    "previous": "Précédent",
+    "next": "Suivant",
+    "pageOf": "Page {{page}} sur {{total}}"
+  },
+  "attDate": {
+    "prevDay": "Jour précédent",
+    "nextDay": "Jour suivant",
+    "today": "Aujourd'hui",
+    "pastDay": "Jour passé — correction d'un registre antérieur",
+    "goToday": "Aujourd'hui",
+    "remainingColon": "Non pointés :",
+    "restPresent": "Les autres présents",
+    "restAbsent": "Les autres absents",
+    "offlineOldDay": "Hors ligne : ce téléphone ne conserve que les registres des 30 derniers jours, les présences déjà saisies pour ce jour peuvent donc ne pas s'afficher. L'enregistrement les remplacera.",
+    "discardTitle": "Abandonner les présences non enregistrées ?",
+    "discardBody": "Vos présences pour ce jour n'ont pas été enregistrées. Changer de jour les effacera.",
+    "discard": "Abandonner",
+    "keepEditing": "Continuer la saisie",
+    "markedOfTotalOn": "{{marked}} sur {{total}} pointés ce jour-là",
+    "myClassesOn": {
+      "one": "Mes classes – {{count}} classe",
+      "other": "Mes classes – {{count}} classes"
+    },
+    "savedForDay": "Registre daté du {{date}}."
+  },
+  "examMore": {
+    "saveDraft": "Enregistrer le brouillon",
+    "submit": "Soumettre",
+    "draftSavedTitle": "Brouillon enregistré",
+    "draftSavedOfflineTitle": "Brouillon enregistré hors ligne",
+    "draftSavedBody": {
+      "one": "%{count} note enregistrée en brouillon. La matière n'est pas encore soumise — les cases vides ont été laissées telles quelles.",
+      "other": "%{count} notes enregistrées en brouillon. La matière n'est pas encore soumise — les cases vides ont été laissées telles quelles."
+    },
+    "draftSavedOfflineBody": {
+      "one": "%{count} note enregistrée en brouillon sur cet appareil. Elle sera envoyée dès le retour de la connexion ; la matière n'est pas encore soumise.",
+      "other": "%{count} notes enregistrées en brouillon sur cet appareil. Elles seront envoyées dès le retour de la connexion ; la matière n'est pas encore soumise."
+    },
+    "searchPh": "Rechercher une évaluation…",
+    "clearSearch": "Effacer la recherche",
+    "filtersTitle": "Filtres et tri",
+    "close": "Fermer",
+    "sortBy": "Trier par",
+    "sortedBy": "Tri : %{sort}",
+    "sortNewest": "Plus récentes d'abord",
+    "sortOldest": "Plus anciennes d'abord",
+    "sortNameAsc": "Nom A–Z",
+    "sortNameDesc": "Nom Z–A",
+    "sortDateAsc": "Date ↑",
+    "sortDateDesc": "Date ↓",
+    "term": "Trimestre",
+    "term1": "Trimestre 1",
+    "term2": "Trimestre 2",
+    "term3": "Trimestre 3",
+    "class": "Classe",
+    "subject": "Matière",
+    "type": "Type",
+    "clearDates": "Effacer les dates",
+    "showResults": "Voir les évaluations",
+    "adjustFilters": "Essayez d'ajuster ou d'effacer vos filtres",
+    "qaArchiveCompleted": "Archiver les évaluations terminées",
+    "qaArchiveCompletedSub": "Passer toutes les évaluations terminées de cette liste en Archivée",
+    "archiving": "Archivage…",
+    "archiveTitle": "Archiver les évaluations terminées",
+    "archiveAction": "Archiver",
+    "noCompletedToArchive": "Aucune évaluation terminée à archiver",
+    "archiveConfirm": {
+      "one": "Archiver %{count} évaluation terminée ?",
+      "other": "Archiver %{count} évaluations terminées ?"
+    },
+    "archivedCount": {
+      "one": "%{count} évaluation archivée",
+      "other": "%{count} évaluations archivées"
+    },
+    "archivedQueued": {
+      "one": "%{count} modification est enregistrée sur cet appareil et sera envoyée dès le retour de la connexion.",
+      "other": "%{count} modifications sont enregistrées sur cet appareil et seront envoyées dès le retour de la connexion."
+    }
+  },
+  "promoMore": {
+    "actionFailed": "L'opération a échoué. Réessayez.",
+    "noPermission": "Seule une personne autorisée à effectuer le passage de fin d'année peut le lancer, le modifier, le valider ou l'annuler.",
+    "noResults": {
+      "one": "%{count} classe n'a aucun résultat annuel publié pour cette année :",
+      "other": "%{count} classes n'ont aucun résultat annuel publié pour cette année :"
+    },
+    "noResultsHint": "une proposition y mettrait chaque élève en décision à prendre.",
+    "progBlurb": "Vers quelle classe chacune mène, et le seuil que ses élèves doivent atteindre. Les destinations sont définies ici une fois, car elles ne peuvent être déduites des noms — rien dans « Form 5 » n'indique que la suivante est « Lower Sixth ».",
+    "year": "Année scolaire",
+    "schoolBar": "Seuil de l'école (/20)",
+    "schoolBarHint": "Pour les classes sans seuil propre. Vide : la moyenne de réussite (%{passMark}).",
+    "rule": "Un élève est admis quand la moyenne annuelle publiée atteint le seuil de sa classe, redouble en dessous, et est diplômé d'une classe terminale. Sans résultat annuel publié pour chaque trimestre, une décision est à prendre. Les examens de passage ne comptent pas.",
+    "bar": "Seuil (/20)",
+    "barDefault": "%{bar} (par défaut)",
+    "oldAverage": "Ancienne moyenne de passage : %{value} (0–100, non utilisée). Saisissez un seuil sur 20 pour le confirmer cette année.",
+    "results": "Résultats annuels publiés",
+    "publishedOf": "%{published} sur %{pupils}",
+    "noneOf": "Aucun sur %{pupils}",
+    "noStructure": "Cette année n'a pas encore de structure académique ; les seuils ne peuvent être enregistrés avant (Paramètres → Structure académique).",
+    "draftLocks": "Une proposition de passage en brouillon existe pour cette année. Validez-la ou supprimez-la avant de changer un seuil.",
+    "graduates": "Diplômés",
+    "reason": "Motif du changement de seuils",
+    "reasonHint": "Enregistré dans le journal d'audit avec les anciens et nouveaux seuils.",
+    "noClasses": "Aucune classe pour l'instant."
+  },
+  "ttMore": {
+    "unknownTeacher": "Enseignant inconnu",
+    "noGaps": "Chaque créneau de cours de la semaine a un cours.",
+    "gapsCount": {
+      "one": "%{count} créneau de cours encore vide",
+      "other": "%{count} créneaux de cours encore vides"
+    },
+    "gapsMore": "+%{count} de plus",
+    "printTitle": "Imprimer cet emploi du temps",
+    "printBody": "Envoyez-le à une imprimante ou partagez-le en PDF.",
+    "sharePdf": "Partager le PDF",
+    "pdfSaved": "PDF enregistré",
+    "savedTo": "Enregistré dans %{uri}",
+    "printFailed": "Impossible de préparer l'emploi du temps pour l'impression."
+  },
+  "approvalsM": {
+    "entry": "Validations",
+    "title": "Validations",
+    "notAllowed": "Votre compte ne peut pas consulter les demandes de validation.",
+    "loadFailed": "Impossible de charger les demandes de validation.",
+    "blurbDecider": "Demandes en attente de votre décision, et tout ce qui a déjà été décidé.",
+    "blurbRequester": "Les demandes que vous avez soumises, et où en est chacune.",
+    "waitingCount": {
+      "one": "%{count} en attente",
+      "other": "%{count} en attente"
+    },
+    "raisedOn": "Soumise le %{date}",
+    "reason": "Motif",
+    "reasonPlaceholder": "Pourquoi cette demande est refusée",
+    "byYou": "par vous",
+    "threshold": "Validation requise à partir de %{amount}",
+    "note": "Note : %{note}",
+    "notApplied": "Validée mais non appliquée : %{error}",
+    "approve": "Valider",
+    "reject": "Refuser",
+    "withdraw": "Retirer",
+    "approveTitle": "Valider cette demande ?",
+    "approveBody": "%{what} — %{amount}.",
+    "withdrawTitle": "Retirer cette demande ?",
+    "withdrawBody": "%{what} — %{amount}. Personne n'aura à la décider.",
+    "rejectTitle": "Refuser cette demande",
+    "rejectBlurb": "%{what} — %{amount}. La personne qui l'a soumise verra votre motif.",
+    "approved": "Validée",
+    "rejected": "Refusée",
+    "withdrawn": "Demande retirée",
+    "decisionFailed": "La décision n'a pas pu être enregistrée",
+    "withdrawFailed": "La demande n'a pas pu être retirée",
+    "recordedNotApplied": "Enregistrée, mais sans effet",
+    "cannotDecideOwn": "Vous avez soumis cette demande ; quelqu'un d'autre doit la décider",
+    "awaitingOther": "En attente d'un administrateur",
+    "noneWaiting": "Aucune demande en attente",
+    "noneWaitingHint": "Une demande apparaît ici lorsqu'un montant dépasse l'un de vos seuils de validation.",
+    "noneMatching": "Rien à afficher",
+    "filter_pending": "En attente",
+    "filter_approved": "Validées",
+    "filter_rejected": "Refusées",
+    "filter_all": "Tout",
+    "status_pending": "En attente",
+    "status_approved": "Validée",
+    "status_rejected": "Refusée",
+    "status_cancelled": "Retirée",
+    "kind_expense": "Dépense",
+    "kind_refund": "Remboursement",
+    "kind_waiver": "Exonération",
+    "kind_payroll": "Paie",
+    "kind_agreement": "Accord de paiement"
+  },
+  "watchM": {
+    "entry": "Élèves à suivre",
+    "title": "Élèves à suivre",
+    "notAllowed": "Votre compte ne peut pas consulter les élèves à suivre.",
+    "loadFailed": "Impossible de charger les élèves à suivre.",
+    "blurb": "Élèves dont les données des %{days} derniers jours indiquent un possible problème — assiduité, résultats, devoirs et frais, lus ensemble. Chaque signalement affiche ses raisons.",
+    "window": "Période",
+    "lastDays": "%{days} derniers jours",
+    "allClasses": "Toutes les classes",
+    "searchPh": "Rechercher par nom ou matricule",
+    "signals": "Raisons du signalement",
+    "tier_high": "Agir maintenant",
+    "tier_medium": "Intervenir",
+    "tier_low": "Surveiller",
+    "highHint": "Plusieurs signaux réunis — parler à la famille cette semaine.",
+    "mediumHint": "Une tendance nette — le professeur principal devrait faire un suivi.",
+    "lowHint": "Un premier signe — à garder à l'œil.",
+    "empty": "Aucun élève signalé",
+    "emptyHint": "Aucun élève ne déclenche de signal pour l'instant. Les signalements apparaissent au fil des présences, résultats, devoirs et paiements.",
+    "noMatch": "Aucun élève signalé ne correspond à ces filtres",
+    "footnote": "Construit uniquement à partir des registres que l'école tient déjà — rien ici n'a demandé de saisie supplémentaire.",
+    "sig_absence": "Absent %{absent} jours sur %{marked} pointés",
+    "sig_late": "%{late} retards",
+    "sig_failed_exam": "Échec au dernier examen (%{average}/20, moyenne de passage %{passMark})",
+    "sig_grade_drop": "Moyenne passée de %{from} à %{to} /20",
+    "sig_subjects_failed": {
+      "one": "%{count} matière échouée",
+      "other": "%{count} matières échouées"
+    },
+    "sig_missing_homework": "%{missing} devoirs sur %{assigned} non rendus",
+    "sig_fees_outstanding": "Doit %{balance}, dont %{overdue} en retard",
+    "sig_fees_outstanding_all": "Doit %{balance}, entièrement en retard",
+    "sig_fees_owed": "Doit %{balance}",
+    "source_named": "%{exam}",
+    "source_dated": "%{exam}, %{date}",
+    "source_drop": "%{from} → %{exam}",
+    "source_dropDated": "%{from} → %{exam}, %{date}"
+  },
+  "portalCodesM": {
+    "entry": "Accès parents",
+    "title": "Accès parents",
+    "notAllowed": "Votre compte ne peut pas générer de codes tuteur.",
+    "loadFailed": "Impossible de charger les codes tuteur.",
+    "studentsFailed": "Impossible de charger la liste des élèves.",
+    "blurb": "Donnez à un tuteur un code pour consulter les frais, résultats et présences de ses enfants. Un même code peut couvrir plusieurs enfants. Le code n'est affiché qu'une fois — notez-le avant de fermer.",
+    "portalWhere": "Les parents se connectent avec le code dans le portail parents, depuis l'écran de connexion de cette application ou le site de l'école.",
+    "covers": "Couvre",
+    "noStudent": "Lié à aucun élève",
+    "noStudentCount": {
+      "one": "%{count} code n'est lié à aucun élève actuel — révoquez-le ou liez-le à un enfant.",
+      "other": "%{count} codes ne sont liés à aucun élève actuel — révoquez-les ou liez-les à un enfant."
+    },
+    "hasAccess": "Accès actif",
+    "noAccess": "Aucun accès",
+    "revoked": "Révoqué",
+    "endingIn": "finissant par %{hint}",
+    "lastOpened": "Dernière consultation : %{date}",
+    "neverShort": "Jamais",
+    "issue": "Générer un code",
+    "issueFailed": "Le code n'a pas pu être généré",
+    "reissue": "Générer un nouveau code",
+    "reissueTitle": "Générer un nouveau code ?",
+    "reissueBody": "L'ancien code cesse de fonctionner et le tuteur est déconnecté. Le nouveau code couvre les mêmes enfants.",
+    "revoke": "Révoquer",
+    "revokeTitle": "Révoquer l'accès ?",
+    "revokeBody": "Le tuteur est déconnecté immédiatement et le code cesse de fonctionner.",
+    "revokeFailed": "L'accès n'a pas pu être révoqué",
+    "newAccess": "Nouveau code tuteur",
+    "newShort": "Nouveau",
+    "guardianLabel": "Pour qui ?",
+    "guardianHint": "Un nom que le secrétariat reconnaîtra — « Mme Tem (672 44 79 79) ».",
+    "guardianPh": "Mme Tem (672 44 79 79)",
+    "pickChildren": "Choisissez les enfants couverts par ce code",
+    "childrenHint": "Un seul code couvre toute la fratrie : le parent se connecte une seule fois. Cochez chaque frère et sœur.",
+    "searchChild": "Rechercher par nom ou matricule",
+    "guardianOf": "Tuteur : %{name}",
+    "selectedCount": {
+      "one": "%{count} enfant sélectionné",
+      "other": "%{count} enfants sélectionnés"
+    },
+    "noAccess2": "Aucun code tuteur",
+    "noAccessHint": "Générez-en un pour qu'un parent puisse consulter les frais, résultats et présences de ses enfants.",
+    "newCodeTitle": "Notez ce code",
+    "newCodeBody": "C'est la seule fois où il sera affiché. En cas de perte, générez-en un nouveau.",
+    "copy": "Copier",
+    "copied": "Copié"
+  },
+  "msgAuditM": {
+    "entry": "Audit des messages",
+    "title": "Audit des messages",
+    "blurb": "Recherchez les conversations de l'école. Chaque lecture est enregistrée.",
+    "adminOnly": "L'audit des messages est réservé aux administrateurs.",
+    "loadFailed": "Impossible de rechercher les conversations.",
+    "threadFailed": "Impossible d'ouvrir cette conversation.",
+    "searchPh": "Rechercher par nom — personnel, élève ou parent d'élève",
+    "noneFound": "Aucune conversation trouvée.",
+    "directConversation": "Conversation directe",
+    "conversationOf": "Conversation : %{kind}",
+    "andMore": {
+      "one": "%{names} et %{count} autre",
+      "other": "%{names} et %{count} autres"
+    },
+    "people": {
+      "one": "%{count} personne",
+      "other": "%{count} personnes"
+    },
+    "lastActivity": "dernière activité le %{date}",
+    "read": "Lire",
+    "openedAsAudit": {
+      "one": "%{count} participant · consultation d'audit",
+      "other": "%{count} participants · consultation d'audit"
+    },
+    "auditNotice": "Cette consultation est enregistrée. Les messages supprimés sont affichés ici en entier — c'est l'objet d'un audit — et ne sont pas visibles par les participants.",
+    "unknownSender": "Inconnu",
+    "composed": "rédigé le %{date}",
+    "deleted": "SUPPRIMÉ",
+    "noText": "(aucun texte)",
+    "noMessages": "Cette conversation n'a aucun message.",
+    "kind_direct": "Directe",
+    "kind_class": "Classe",
+    "kind_subject": "Matière",
+    "kind_group": "Groupe",
+    "role_super_admin": "Administration",
+    "role_school_admin": "Administration",
+    "role_admin": "Administration",
+    "role_bursar": "Économat",
+    "role_teacher": "Enseignant",
+    "role_student": "Élève",
+    "role_guardian": "Parent/Tuteur"
+  },
+  "feeMore": {
+    "penEntry": "Pénalités de retard",
+    "penEntryHint": "Prévisualiser et ajouter la pénalité prévue par vos grilles tarifaires",
+    "penTitle": "Ajouter les pénalités de retard",
+    "penNotAllowed": "Votre compte ne peut pas ajouter de pénalités.",
+    "penWarning": "Cette action ajoute des frais à la facture de chaque famille. Elle ne peut pas être annulée ici — une pénalité ajoutée par erreur doit être annulée sur le compte de l'élève.",
+    "penLoadFailed": "Impossible de charger la liste des pénalités.",
+    "penOwesSince": {
+      "one": "Doit %{amount}, %{count} jour de retard",
+      "other": "Doit %{amount}, %{count} jours de retard"
+    },
+    "penRulePercent": "%{rate} % du solde dû",
+    "penRuleFixed": "%{amount} fixe",
+    "penNobody": "Aucune pénalité à ajouter",
+    "penNobodyHint": "Une pénalité apparaît ici lorsqu'une grille tarifaire prévoyant une pénalité a dépassé son échéance et son délai de grâce.",
+    "penTotal": "Total %{amount}",
+    "penRaiseN": {
+      "one": "Ajouter %{count} pénalité",
+      "other": "Ajouter %{count} pénalités"
+    },
+    "penConfirmTitle": "Ajouter les pénalités ?",
+    "penConfirmBody": {
+      "one": "%{count} pénalité, %{amount} au total, sera ajoutée à la facture de l'élève.",
+      "other": "%{count} pénalités, %{amount} au total, seront ajoutées aux factures des élèves."
+    },
+    "penConfirm": "Ajouter",
+    "penRaised": {
+      "one": "%{count} pénalité ajoutée",
+      "other": "%{count} pénalités ajoutées"
+    },
+    "penFailed": "Les pénalités n'ont pas pu être ajoutées",
+    "planTitle": "Échéancier",
+    "planNone": "Cette famille règle la totalité du solde avant l'échéance prévue par sa grille tarifaire.",
+    "planAgree": "Convenir d'un échéancier",
+    "planAgreeTitle": "Convenir d'un échéancier",
+    "planChangeTitle": "Proposer une modification de cet accord",
+    "planBlurb": "Un échéancier propre à cet élève, qui remplace les dates de la grille tarifaire générale une fois approuvé par un administrateur. Il change quand les frais sont dus, jamais combien — utilisez une remise pour réduire une facture.",
+    "planCovers": "L'échéancier couvre",
+    "planCoversTotal": "Les frais de l'année (%{amount})",
+    "planCoversBalance": "Le reste dû (%{amount})",
+    "planSplit": "Répartir en",
+    "planInstalmentAmount": "Montant de l'échéance %{n}",
+    "planInstalmentDate": "Date de l'échéance %{n}",
+    "planAddInstalment": "Ajouter une échéance",
+    "planTotalMatches": "Les échéances totalisent le montant couvert",
+    "planTotalMismatch": "Les échéances totalisent %{planned}, mais doivent totaliser %{target}",
+    "planDatesOutOfOrder": "Chaque échéance doit tomber le même jour ou après la précédente.",
+    "planEffectiveFrom": "En vigueur à partir du",
+    "planEffectiveFromHint": "Facultatif — dès l'approbation si vide.",
+    "planExpiresAt": "Expire le",
+    "planExpiresAtHint": "Facultatif — après ce jour l'échéancier général s'applique de nouveau.",
+    "planClearDate": "Effacer cette date",
+    "planDatesBackwards": "L'accord expirerait avant de commencer.",
+    "planReason": "Motif de l'accord",
+    "planReasonHint": "Question posée un an plus tard par un auditeur, ou par le prochain économe qui devra décider d'en accorder un autre.",
+    "planReasonPh": "Difficultés — le père a perdu son emploi, accord du chef d'établissement",
+    "planNotes": "Notes",
+    "planNotesHint": "Facultatif — où est rangé l'accord signé, conditions, contacts.",
+    "planApprovalNote": "Envoyé dans la file des validations. Tant qu'un administrateur autre que vous ne l'a pas approuvé, l'échéancier général s'applique — au portail, pour les rappels et les pénalités.",
+    "planProposeChange": "Proposer une modification",
+    "planSentForApproval": "Accord envoyé pour validation",
+    "planChangeSent": "Modification envoyée pour validation",
+    "planSaveFailed": "L'échéancier n'a pas pu être enregistré",
+    "planPendingApproval": "En attente de validation",
+    "planPendingApprovalHint": "Pas en vigueur tant qu'un administrateur ne l'a pas approuvé. D'ici là, l'élève est évalué selon l'échéancier général.",
+    "planNotInForce": "Pas en vigueur",
+    "planNotInForceHint": "Hors de ses dates : l'échéancier général s'applique aujourd'hui.",
+    "planOnTrack": "À jour",
+    "planOnTrackHint": "Tant que cette famille respecte l'échéancier, elle ne reçoit pas de rappels et n'est pas pénalisée.",
+    "planBehind": "%{amount} de retard",
+    "planBehindHint": "Elle a pris du retard sur l'échéancier convenu : les rappels et les pénalités s'appliquent de nouveau.",
+    "planChangePending": "Modification en attente de validation",
+    "planChangePendingHint": "Modification proposée — l'échéancier ci-dessus s'applique jusqu'à sa validation :",
+    "planSummary": {
+      "one": "%{count} échéance, %{total} au total",
+      "other": "%{count} échéances, %{total} au total"
+    },
+    "planBasisBalance": "couvre le reste dû au moment de l'accord",
+    "planInForce": "En vigueur du %{from} au %{until}",
+    "planNoExpiry": "sans expiration",
+    "planCovered": "Réglée",
+    "planHistory": {
+      "one": "Historique (%{count} entrée)",
+      "other": "Historique (%{count} entrées)"
+    },
+    "planAction_created": "Proposé",
+    "planAction_change_proposed": "Modification proposée",
+    "planAction_approved": "Approuvé",
+    "planAction_rejected": "Refusé",
+    "planAction_change_approved": "Modification approuvée",
+    "planAction_change_rejected": "Modification refusée",
+    "planAction_cancelled": "Annulé",
+    "planAction_completed": "Terminé",
+    "planCancel": "Annuler l'échéancier",
+    "planCancelTitle": "Annuler cet échéancier",
+    "planCancelBlurb": "À partir de maintenant, cette famille est évaluée selon l'échéance d'origine de sa grille tarifaire : rappels et pénalités s'appliquent normalement. L'échéancier reste au dossier.",
+    "planCancelPh": "Paiements interrompus, sans nouvelles depuis novembre",
+    "planCancelled": "Échéancier annulé",
+    "planCancelFailed": "L'échéancier n'a pas pu être annulé",
+    "waivedOff": "Remise de %{amount}",
+    "studentsOwing": {
+      "one": "%{count} élève doit des frais",
+      "other": "%{count} élèves doivent des frais"
+    },
+    "overdueOfIt": "dont %{amount} en retard",
+    "overduePupils": {
+      "one": "%{count} élève en retard (%{families})",
+      "other": "%{count} élèves en retard (%{families})"
+    },
+    "families": {
+      "one": "%{count} famille",
+      "other": "%{count} familles"
+    },
+    "noneOverdue": "Rien en retard pour l'instant",
+    "offlineFigures": "Chiffres de ce téléphone. Les montants en retard nécessitent une connexion.",
+    "noClass": "Sans classe",
+    "owingCount": {
+      "one": "%{count} débiteur",
+      "other": "%{count} débiteurs"
+    },
+    "overdueCount": {
+      "one": "%{count} en retard",
+      "other": "%{count} en retard"
+    },
+    "overdueAmount": "%{amount} en retard",
+    "penaltyTitle": "Pénalité de retard",
+    "penaltyMode": "Frais en cas de retard",
+    "penaltyMode_none": "Aucune pénalité",
+    "penaltyMode_fixed": "Un montant fixe",
+    "penaltyMode_percent": "Un pourcentage du solde dû",
+    "penaltyAmount": "Montant (XAF)",
+    "penaltyRate": "Pourcentage",
+    "penaltyRateHint": "Du solde encore impayé au moment de l'application",
+    "penaltyGrace": "Délai de grâce (jours)",
+    "penaltyGraceHint": "Jours après l'échéance avant qu'une pénalité puisse être ajoutée",
+    "itemLabelFrPh": "Frais de scolarité",
+    "errPenaltyMode": "La pénalité doit être nulle, un montant fixe ou un pourcentage.",
+    "errPenaltyAmount": "La pénalité doit être un nombre entier.",
+    "errPenaltyPercent": "Une pénalité en pourcentage ne peut pas dépasser 100.",
+    "errPenaltyGrace": "Le délai de grâce doit être un nombre entier de jours entre 0 et 365."
+  },
+  "financeMore": {
+    "payroll": {
+      "blurb": "Générez un mois, vérifiez-le, puis confirmez. Personne n'est payé avant confirmation.",
+      "readOnlyNote": "Vous pouvez consulter la paie. La préparer et la payer nécessite l'autorisation de paie.",
+      "generate": "Générer le mois",
+      "month": "Mois",
+      "prevMonth": "Mois précédent",
+      "nextMonth": "Mois suivant",
+      "draftNotice": "Ce sont des bulletins provisoires. Personne n'a encore été payé.",
+      "generated": "Bulletins provisoires générés.",
+      "review": "Vérifier",
+      "back": "Toutes les paies",
+      "staffLabel": "Personnel",
+      "base": "Salaire de base",
+      "allowances": "Indemnités",
+      "deductions": "Retenues",
+      "gross": "Brut",
+      "net": "Net",
+      "payslipNo": "Bulletin n° %{no}",
+      "pendingNumber": "Numéro attribué à la confirmation",
+      "noLines": "Aucune ligne pour l'instant.",
+      "detailFailed": "Les bulletins nécessitent une connexion. Tirez vers le bas pour réessayer.",
+      "confirmRun": "Confirmer et payer",
+      "confirmTitle": "Confirmer cette paie ?",
+      "confirmBody": "Chaque bulletin provisoire devient un paiement et reçoit un numéro. Une annulation reste possible mais laisse les deux écritures au registre.",
+      "confirmTotals": "Cette paie versera :",
+      "confirmExcluded": {
+        "one": "%{count} ligne exclue ne sera pas payée.",
+        "other": "%{count} lignes exclues ne seront pas payées."
+      },
+      "method": "Mode de paiement",
+      "confirmedToast": "Paie confirmée.",
+      "reverseRun": "Annuler la paie",
+      "reverseTitle": "Annuler cette paie ?",
+      "reverseBody": "Un bulletin miroir est ajouté pour chaque ligne. Les originaux restent inchangés.",
+      "reverseReason": "Motif de l'annulation",
+      "reversedToast": "Paie annulée.",
+      "reversedNotice": "Annulée le %{date}. Motif : %{reason}",
+      "adjustmentBadge": "Ajustement %{n}",
+      "adjustmentNotice": "Cet ajustement ne contient que les différences par rapport au mois confirmé. Utilisez des montants négatifs pour réduire ce qui a été payé.",
+      "addAdjustment": "Ajouter un ajustement",
+      "adjustmentTitle": "Ouvrir un ajustement ?",
+      "adjustmentBody": "Crée une paie complémentaire pour ce mois qui ne contient que les différences — par exemple un enseignant sous-payé — sans annuler les bulletins déjà émis.",
+      "adjustmentCreated": "Ajustement ouvert. Ajoutez les lignes à corriger.",
+      "editLine": "Modifier",
+      "editLineTitle": "Modifier la ligne du bulletin",
+      "editLineHint": "Cette modification ne concerne que ce bulletin. La fiche salariale de l'employé n'est pas modifiée.",
+      "deltaHint": "Saisissez uniquement la différence — un montant négatif réduit ce qui a été payé.",
+      "editedBadge": "Modifiée",
+      "excludedBadge": "Exclue",
+      "exclude": "Exclure",
+      "include": "Réintégrer",
+      "hoursWorked": "Heures travaillées",
+      "periodsTaught": "Séances assurées",
+      "periodsHint": "Chaque séance est payée comme une heure × %{rate}",
+      "hoursHint": "× %{rate}/h",
+      "hoursLine": "%{hours} h × %{rate}/h",
+      "periodsLine": {
+        "one": "%{count} séance × %{rate}",
+        "other": "%{count} séances × %{rate}"
+      },
+      "note": "Note",
+      "notePlaceholder": "Pourquoi cette modification ?",
+      "addLine": "Ajouter une ligne",
+      "addLineTitle": "Ajouter une ligne de bulletin",
+      "addAllowance": "Ajouter une indemnité",
+      "addDeduction": "Ajouter une retenue",
+      "lineLabel": "Libellé",
+      "amount": "Montant",
+      "staffMember": "Membre du personnel",
+      "noStaffLeft": "Tout le personnel a déjà une ligne sur cette paie.",
+      "staffFailed": "La liste du personnel n'a pas pu être chargée.",
+      "lineSaved": "Ligne enregistrée.",
+      "regenerate": "Régénérer le brouillon",
+      "regenerateTitle": "Régénérer ce brouillon ?",
+      "regenerateBody": "Les lignes non modifiées sont recalculées à partir des salaires actuels. Les lignes modifiées sont conservées telles quelles, ainsi que les exclusions.",
+      "regeneratedToast": "Brouillon régénéré : %{recomputed} recalculées, %{kept} conservées, %{added} ajoutées, %{removed} retirées.",
+      "discard": "Supprimer le brouillon",
+      "discardTitle": "Supprimer ce brouillon ?",
+      "discardBody": "Le brouillon et toutes ses lignes sont supprimés. Personne n'a été payé, et le mois peut être généré à nouveau.",
+      "discardedToast": "Brouillon supprimé."
+    },
+    "review": {
+      "send": "Envoyer au personnel pour vérification",
+      "sendAgain": "Renvoyer pour vérification",
+      "sendTitle": "Envoyer cette paie au personnel pour vérification ?",
+      "sendBody": "Chaque personne de cette paie verra uniquement sa propre ligne dans Ma paie et pourra faire des réclamations jusqu'à la fin de la période de vérification. Vous pouvez continuer à modifier les lignes ; le personnel voit toujours les montants à jour. La paie ne peut être approuvée ni payée avant la fin de la vérification et la réponse à chaque réclamation.",
+      "sentToast": {
+        "one": "Envoyée à %{count} membre du personnel pour %{days} jours.",
+        "other": "Envoyée à %{count} membres du personnel pour %{days} jours."
+      },
+      "closeEarly": "Clôturer la vérification",
+      "closeTitle": "Clôturer la vérification maintenant ?",
+      "closeBody": "Le personnel ne pourra plus faire de réclamation sur cette paie, qui pourra alors être approuvée ou payée.",
+      "closedToast": "Vérification clôturée.",
+      "holdOpen": "En vérification par le personnel jusqu'au %{date}",
+      "holdQueries": {
+        "one": "%{count} réclamation du personnel est sans réponse",
+        "other": "%{count} réclamations du personnel sont sans réponse"
+      },
+      "openNotice": "En vérification par le personnel jusqu'au %{date}.",
+      "closedNotice": "Vérification par le personnel clôturée le %{date}.",
+      "openQueries": {
+        "one": "%{count} réclamation ouverte",
+        "other": "%{count} réclamations ouvertes"
+      },
+      "allAnswered": "Toutes les réclamations ont reçu une réponse.",
+      "noQueries": "Aucune réclamation.",
+      "inReviewBadge": "En vérification"
+    },
+    "query": {
+      "kind": {
+        "marked_absent": "Marqué absent alors qu'il a enseigné",
+        "replacement": "A remplacé un collègue",
+        "other": "Autre"
+      },
+      "periodCount": {
+        "one": "%{count} séance",
+        "other": "%{count} séances"
+      },
+      "replacedWho": "pour %{name}",
+      "status": {
+        "open": "Ouverte",
+        "accepted": "Acceptée",
+        "rejected": "Rejetée",
+        "withdrawn": "Retirée"
+      },
+      "periodsAdded": {
+        "one": "+%{count} séance ajoutée",
+        "other": "+%{count} séances ajoutées"
+      },
+      "response": "Réponse",
+      "accept": "Accepter",
+      "reject": "Rejeter",
+      "acceptTitle": "Accepter cette réclamation ?",
+      "rejectTitle": "Rejeter cette réclamation ?",
+      "acceptAddsHint": "Les séances ci-dessous sont ajoutées à la ligne de l'enseignant à son taux horaire (une séance est payée comme une heure). Vous pourrez encore modifier la ligne ensuite.",
+      "acceptNoPayHint": "Accepter enregistre seulement votre réponse. Modifiez la ligne si le montant doit changer.",
+      "periodsToAdd": "Séances à ajouter (0 à 20)",
+      "rejectReason": "Motif du rejet ? Le membre du personnel le verra.",
+      "responseOptional": "Réponse (facultative)",
+      "answeredToast": "Réponse enregistrée.",
+      "openBadge": "Réclamation"
+    },
+    "shared": {
+      "searchStaff": "Rechercher dans le personnel…",
+      "noStaff": "Aucun membre du personnel ne correspond.",
+      "code": "Code"
+    },
+    "salaries": {
+      "title": "Salaires",
+      "blurb": "Ce que perçoit chaque membre du personnel. Une augmentation clôture l'ancien montant, afin que les anciens bulletins restent exacts.",
+      "readOnlyNote": "Vous consultez les salaires afin de préparer la paie. Fixer la rémunération d'une personne relève de l'administrateur.",
+      "setSalary": "Définir un salaire",
+      "editSalary": "Corriger ce salaire",
+      "none": "Aucun salaire défini",
+      "noneHint": "Définissez un salaire avant de lancer la paie.",
+      "failed": "Les salaires nécessitent une connexion. Tirez vers le bas pour réessayer.",
+      "staff": "Membre du personnel",
+      "effectiveFrom": "En vigueur à partir du",
+      "effectiveOn": "À partir du %{date}",
+      "replaceWarning": "Ceci remplace le salaire actuel à partir de cette date. L'ancien montant est conservé pour les bulletins passés.",
+      "editHint": "Corrige le salaire en vigueur au lieu de le remplacer. Possible uniquement tant qu'aucun bulletin n'a été payé sur cette base.",
+      "payType": "Type de paie",
+      "payTypeMonthly": "Salaire mensuel fixe",
+      "payTypeHourly": "Payé à l'heure",
+      "baseMonthly": "Salaire mensuel de base",
+      "baseHourly": "Taux horaire",
+      "amountHint": "Francs entiers uniquement — le XAF n'a pas de centimes.",
+      "hourlyHint": "XAF entiers par heure. Chaque mois, chaque séance de l'emploi du temps assurée compte pour une heure : les séances des jours où l'enseignant est marqué présent, ou en cas de retard celles qui commencent après son arrivée.",
+      "hourlyPreviewNote": "Paie horaire : ces totaux dépendent des séances assurées. La base du bulletin est le taux × les séances de l'emploi du temps des jours où l'enseignant était présent ce mois-ci.",
+      "perHour": "/h",
+      "base": "Salaire de base",
+      "allowances": "Indemnités",
+      "deductions": "Retenues",
+      "gross": "Brut",
+      "net": "Net",
+      "addAllowance": "Ajouter une indemnité",
+      "addDeduction": "Ajouter une retenue",
+      "label": "Libellé",
+      "amount": "Montant",
+      "saved": "Salaire enregistré.",
+      "modTitle": "Salaires",
+      "modDesc": "Ce que perçoit chaque membre du personnel"
+    },
+    "bursar": {
+      "title": "Finances",
+      "subtitle": "Ce qui est dû, ce qui est entré et ce qui est sorti.",
+      "academicYear": "Année scolaire %{year}",
+      "reportFailed": "Le résumé financier n'a pas pu être chargé. Les chiffres ci-dessous peuvent être incomplets.",
+      "stale": "Pas de connexion — voici les derniers chiffres récupérés par ce téléphone (%{date}).",
+      "expected": "Attendu",
+      "expectedNote": "Facturé cette année, hors exonérations",
+      "collected": "Encaissé",
+      "rate": "%{rate} % du montant facturé",
+      "rateUnknown": "Rien encore facturé",
+      "outstanding": "Impayé",
+      "owingStudents": {
+        "one": "%{count} élève doit encore",
+        "other": "%{count} élèves doivent encore"
+      },
+      "waived": "Exonéré",
+      "waivedNote": "Réduit ou annulé",
+      "approvalsTitle": "Validations",
+      "approvalsWaiting": "en attente de décision",
+      "approvalsMine": "%{total} soumises par vous",
+      "todayTitle": "Aujourd'hui",
+      "todayNote": "Les mouvements du jour. Les chiffres ci-dessus donnent la situation de toute l'année : les deux ne se comparent pas.",
+      "fullReport": "Rapport complet",
+      "collectedToday": "Encaissé aujourd'hui",
+      "payments": {
+        "one": "%{count} paiement",
+        "other": "%{count} paiements"
+      },
+      "spentToday": "Dépensé aujourd'hui",
+      "spentBreakdown": "%{expenses} de dépenses, %{payroll} de salaires",
+      "netToday": "Solde du jour",
+      "arrearsTitle": "Qui doit",
+      "seeAll": "Voir les %{total}",
+      "nobodyOwes": "Aucun impayé",
+      "arrearsOffline": "La liste des impayés nécessite une connexion.",
+      "loading": "Chargement…",
+      "expensesTitle": "Dépenses récentes",
+      "recordExpense": "Enregistrer une dépense",
+      "noExpenses": "Aucune dépense enregistrée",
+      "untitledExpense": "Dépense",
+      "payrollTitle": "Paie",
+      "openPayroll": "Ouvrir la paie",
+      "staffCount": {
+        "one": "%{count} membre du personnel",
+        "other": "%{count} membres du personnel"
+      },
+      "noPayroll": "Aucune paie n'a encore été générée",
+      "runStatus": {
+        "draft": "Brouillon",
+        "approved": "Approuvée",
+        "confirmed": "Confirmée",
+        "reversed": "Annulée"
+      }
+    }
+  },
+  "settingsMore": {
+    "tabs": {
+      "secAcademicStructure": "Structure scolaire",
+      "secCalculationRules": "Règles de calcul",
+      "secReportLayout": "Rubriques du bulletin",
+      "secPermissions": "Droits",
+      "secApprovals": "Validations"
+    },
+    "common": {
+      "save": "Enregistrer",
+      "saving": "Enregistrement…",
+      "cancel": "Annuler",
+      "confirm": "Confirmer",
+      "remove": "Retirer",
+      "done": "Terminé",
+      "copy": "Copier",
+      "copied": "Copié",
+      "email": "Adresse e-mail",
+      "fullName": "Nom complet",
+      "role": "Rôle",
+      "loadFailed": "Impossible de charger les paramètres",
+      "saveFailed": "Enregistrement impossible",
+      "somethingWrong": "Une erreur est survenue",
+      "failed": "Échec"
+    },
+    "grading": {
+      "minOf20": "Min (/20)",
+      "maxOf20": "Max (/20)",
+      "remarkEn": "Appréciation (anglais)",
+      "remarkFr": "Appréciation (français)",
+      "gradeBands": "Barèmes de notation",
+      "bandInvalid": "Le min et le max de chaque barème doivent être des nombres de 0 à 20.",
+      "bandsHint": "Modifiez l'intervalle sur 20 de chaque barème et ses deux appréciations. Le bulletin imprime l'appréciation dans la langue du lecteur ; une appréciation française vide reprend l'anglaise."
+    },
+    "admins": {
+      "adminUsers": {
+        "one": "Compte (%{count})",
+        "other": "Comptes (%{count})"
+      },
+      "addAdmin": "Ajouter un compte",
+      "resetPasswordConfirm": "Générer un nouveau mot de passe temporaire pour %{name} ? L'actuel cesse immédiatement de fonctionner.",
+      "restoreConfirm": "Restaurer le compte de %{name} ? Ses données reviennent avec lui, et un nouveau mot de passe temporaire est généré.",
+      "cannotRemoveSelf": "Vous ne pouvez pas vous retirer vous-même",
+      "removeAdminConfirm": "Retirer %{name} ?",
+      "adminRemoved": "Compte retiré",
+      "you": "(Vous)",
+      "removed": "Supprimé",
+      "restore": "Restaurer",
+      "resetPassword": "Réinitialiser le mot de passe",
+      "removeAccount": "Supprimer le compte",
+      "noAdmins": "Aucun compte administrateur ou économe.",
+      "accountRestored": "Compte restauré",
+      "credentials": "Identifiants",
+      "accountRestoredBody": "%{name} est de nouveau actif en tant que %{role}, avec tout ce qui avait été enregistré sur son compte. Communiquez-lui le mot de passe ci-dessous — l'ancien ne fonctionne plus.",
+      "accountReadyBody": "%{name} peut désormais se connecter en tant que %{role}. Voici ses identifiants.",
+      "signsInWithEmail": "C'est avec cela qu'il ou elle se connecte.",
+      "tempPassword": "Mot de passe temporaire",
+      "mustChangeOnFirstSignIn": "Il sera demandé d'en choisir un nouveau à la première connexion.",
+      "emailSentTo": "Ses identifiants ont également été envoyés à %{email}.",
+      "emailNotSent": "Aucun e-mail n'a été envoyé : ce mot de passe est le seul exemplaire. Notez-le ou copiez-le avant de fermer. Le récupérer implique de réinitialiser le compte.",
+      "addAnother": "Ajouter un autre",
+      "adminName": "Nom complet",
+      "adminEmailPh": "admin@ecole.com",
+      "schoolAdmin": "Administrateur de l'établissement",
+      "roleBursar": "Économe",
+      "roleBursarHint": "Gère les finances de l'établissement : frais, paiements, reçus, dépenses, paie et rapports financiers. Ne peut modifier ni les notes, ni les classes, ni les résultats, ni ces paramètres.",
+      "roleAdminHint": "Gère l'établissement : comptes du personnel et des élèves, classes, matières, notation, résultats et tous les paramètres de cette page.",
+      "creating": "Création…",
+      "createAdmin": "Créer le compte",
+      "nameEmailRequired": "Le nom et l'e-mail sont obligatoires"
+    },
+    "structure": {
+      "title": "Structure scolaire",
+      "description": "Configurez la disposition des trimestres et séquences pour votre année scolaire. Chaque trimestre comprend 2 séquences avec des poids et types d'évaluation configurables.",
+      "academicYear": "Année scolaire",
+      "term": "Trimestre",
+      "termName": "Nom du trimestre",
+      "weightPct": "Poids",
+      "sequences": "Séquences",
+      "assessmentType": "Type d'évaluation",
+      "promoYes": "Passage",
+      "promoNo": "Passage",
+      "globalSettings": "Paramètres globaux",
+      "passMark": "Note de passage",
+      "maxAbsences": "Absences max.",
+      "noLimit": "Pas de limite",
+      "weightsMustSum": "La somme des poids est de %{sum}% — elle devrait être de 100%.",
+      "saved": "Structure scolaire enregistrée",
+      "loadFailed": "Impossible de charger la structure scolaire.",
+      "type_test": "Interrogation",
+      "type_practical": "Travaux pratiques",
+      "type_promotion_exam": "Examen de passage",
+      "termComputed": "Moyennes du trimestre calculées",
+      "termPublished": "Résultats du trimestre publiés",
+      "annualComputed": "Moyennes annuelles calculées",
+      "annualPublished": "Résultats annuels publiés",
+      "addTerm": "Ajouter un trimestre",
+      "removeTerm": "Supprimer ce trimestre",
+      "addSequence": "Ajouter une séquence",
+      "removeSequence": "Supprimer cette séquence",
+      "newTermName": "Trimestre %{n}",
+      "newSequenceName": "Séquence %{n}",
+      "shapeHint": "Une année compte de 1 à %{terms} périodes (par exemple des semestres) et au plus %{sequences} séquences au total ; chaque période en a au moins une. Une période ou une séquence qui a déjà des examens ne peut être ni supprimée ni déplacée.",
+      "promoNotUsed": "N'est pas utilisé pour décider du passage. Le passage utilise la moyenne annuelle et le seuil de la classe.",
+      "seqShort": "Séq. %{n}"
+    },
+    "rules": {
+      "title": "Comment les résultats sont calculés",
+      "intro": "Identique pour toutes les écoles. Rien ici n'est un réglage : une école fixe ses seuils de passage, dans Promotion → Progression.",
+      "year": "Année scolaire",
+      "statement": {
+        "sequence": "Moyenne de séquence : la note de chaque matière sur 20 (CC intégré selon la répartition CC/épreuve de l'école quand le CC est activé ; l'épreuve seule sinon), pondérée par le coefficient de la matière.",
+        "absent": "Une matière notée absente ou dispensée, ou sans note d'épreuve, est retirée — note et coefficient. Un 0 saisi par l'enseignant est un vrai 0 et compte. Un élève sans aucune note d'épreuve n'a pas de résultat de séquence.",
+        "grading": "Les résultats trimestriels et annuels portent les mentions propres à l'école, les mêmes que le bulletin imprime en dessous.",
+        "promotion": "Passage : la moyenne annuelle publiée, sur 20, comparée au seuil de la classe pour l'année. Au seuil ou au-dessus : admis. En dessous : redouble. Classe terminale : diplômé. Pas de résultat annuel publié, ou un trimestre non publié : décision à prendre. Les examens de passage ne comptent pas.",
+        "published": "Un résultat publié n'est jamais recalculé. Pour le corriger, annulez d'abord sa publication ; la correction est alors calculée de la même façon."
+      },
+      "defaultBarSchool": "Une classe sans seuil propre est jugée au seuil de l'école : %{bar}/20.",
+      "defaultBarPassMark": "Une classe sans seuil propre est jugée à la moyenne de réussite : %{bar}/20.",
+      "editBars": "Fixer les seuils dans Promotion → Progression.",
+      "counts": "Cette année : %{published} résultats publiés (conservés tels qu'émis) et %{unpublished} non publiés (calculés ainsi au prochain traitement).",
+      "unavailable": "Impossible de lire les règles de l'année."
+    },
+    "layout": {
+      "title": "Rubriques du bulletin",
+      "intro": "Choisissez les rubriques que les bulletins de l'établissement impriment. Les rubriques masquées sont toujours calculées, enregistrées et publiées — elles ne sont simplement pas imprimées.",
+      "defaultLayout": "Par défaut : toutes les rubriques",
+      "version": "Version %{version}",
+      "presentationOnly": "Chaque modification est enregistrée comme une nouvelle version. Les bulletins déjà délivrés conservent leur version.",
+      "templatePrintsIt": "Le modèle de bulletin de l'établissement imprime cette rubrique quoi qu'il arrive ; modifiez le modèle pour la masquer.",
+      "takesEffect": "S'applique aux bulletins imprimés ou délivrés après l'enregistrement.",
+      "confirmTitle": "Enregistrer les rubriques du bulletin",
+      "confirmMessage": "Ceci devient la version %{version}. Masquées : %{hidden}. Les bulletins déjà délivrés conservent leur version ; les nouveaux utilisent celle-ci.",
+      "nothingHidden": "aucune",
+      "saved": "Rubriques du bulletin enregistrées (version %{version})",
+      "unchanged": "Rien à modifier",
+      "saveFailed": "Impossible d'enregistrer les rubriques du bulletin",
+      "unavailable": "Les rubriques du bulletin n'ont pas pu être chargées.",
+      "history": "Versions",
+      "hiddenCount": {
+        "one": "%{count} rubrique masquée",
+        "other": "%{count} rubriques masquées"
+      },
+      "section": {
+        "watermark": {
+          "label": "Logo en filigrane",
+          "desc": "Le logo de l'établissement imprimé en transparence derrière chaque bulletin."
+        },
+        "header": {
+          "label": "En-tête",
+          "desc": "Ministère, nom de l'établissement, logo, devise, titre du bulletin et examen ou année."
+        },
+        "studentInfo": {
+          "label": "Renseignements sur l'élève",
+          "desc": "Nom, matricule, sexe, date de naissance, classe et année."
+        },
+        "results": {
+          "label": "Résultats scolaires",
+          "desc": "Le tableau des matières : notes, coefficients, mentions, appréciations, rangs et totaux."
+        },
+        "performance": {
+          "label": "Performance",
+          "desc": "Rang, moyenne, mention générale et, sur le bulletin annuel, la décision."
+        },
+        "classProfile": {
+          "label": "Profil de la classe",
+          "desc": "Moyenne de la classe, plus forte et plus faible moyenne."
+        },
+        "conduct": {
+          "label": "Conduite",
+          "desc": "Les cases travail, conduite et observations remplies à la main."
+        },
+        "remarks": {
+          "label": "Appréciations et signatures",
+          "desc": "Les appréciations du professeur principal et du chef d'établissement, avec lignes de signature."
+        },
+        "verification": {
+          "label": "Code de vérification",
+          "desc": "Le code QR et le code de vérification, lorsqu'il existe."
+        },
+        "footer": {
+          "label": "Pied de page",
+          "desc": "Date de délivrance et nom de l'établissement."
+        }
+      }
+    },
+    "perm": {
+      "title": "Qui peut faire quoi",
+      "intro": "Chaque rôle démarre avec les droits nécessaires à son travail. Ajustez-les ici si votre établissement fonctionne autrement : un économe qui tient aussi le portail, ou un enseignant qui ne doit pas imprimer les relevés.",
+      "lockedIntro": "Certains droits ne peuvent pas être modifiés. Ils portent un cadenas et leur motif, car ce sont eux qui maintiennent la séparation des rôles : la personne qui encaisse l'argent n'est jamais celle qui peut modifier une note.",
+      "locked": "Verrouillé",
+      "reset": "Annuler les modifications",
+      "saved": "Droits mis à jour",
+      "saveFailed": "Impossible d'enregistrer les droits",
+      "loadFailed": "Impossible de charger les droits",
+      "unavailable": "Les droits ne sont pas disponibles pour cet établissement.",
+      "takesEffect": "Effectif à la prochaine requête de chaque personne — personne n'a besoin de se reconnecter.",
+      "addedToDefault": "ajouté",
+      "removedFromDefault": "retiré",
+      "heldCount": "%{held} droits sur %{total}",
+      "role": {
+        "bursar": "Économe",
+        "teacher": "Enseignant"
+      },
+      "module": {
+        "platform": "La plateforme",
+        "fees": "Frais de scolarité",
+        "expenses": "Dépenses",
+        "payroll": "Paie",
+        "finance": "Rapports financiers",
+        "students": "Élèves",
+        "teachers": "Enseignants",
+        "users": "Comptes",
+        "classes": "Classes",
+        "school": "Informations de l'établissement",
+        "timetable": "Emploi du temps",
+        "periods": "Créneaux",
+        "attendance": "Présences",
+        "exams": "Examens",
+        "results": "Résultats",
+        "reports": "Bulletins",
+        "promotion": "Fin d'année",
+        "documents": "Impression",
+        "exports": "Exports",
+        "gate": "Portail",
+        "announcements": "Communiqués",
+        "messages": "Messages",
+        "insights": "Élèves à surveiller",
+        "interventions": "Accompagnement des élèves",
+        "homework": "Devoirs",
+        "quiz": "Quiz",
+        "permissions": "Droits",
+        "approvals": "Validations",
+        "subjects": "Matières",
+        "dashboard": "Tableau de bord",
+        "settings": "Paramètres de l'établissement"
+      },
+      "key": {
+        "platform": {
+          "schools": "Voir tous les établissements de la plateforme",
+          "manageSchools": "Créer, décrire, activer ou désactiver des établissements",
+          "dashboard": "Chiffres de tous les établissements",
+          "audit": "Lire le journal d'audit de la plateforme",
+          "manageAdmins": "Gérer les administrateurs de la plateforme"
+        },
+        "fees": {
+          "view": "Consulter le registre des frais",
+          "manage": "Définir les frais et enregistrer les paiements",
+          "refund": "Rembourser",
+          "waive": "Réduire ou annuler des frais",
+          "remind": "Envoyer des rappels de frais",
+          "penalize": "Ajouter des pénalités de retard",
+          "plan": "Convenir des échéanciers"
+        },
+        "expenses": {
+          "view": "Consulter les dépenses",
+          "manage": "Enregistrer et annuler des dépenses"
+        },
+        "payroll": {
+          "view": "Consulter la paie et les salaires",
+          "process": "Préparer et verser la paie",
+          "setSalary": "Fixer la rémunération du personnel"
+        },
+        "finance": {
+          "reports": "Consulter les rapports financiers"
+        },
+        "students": {
+          "view": "Consulter la liste des élèves",
+          "viewTaught": "Consulter mes propres élèves",
+          "manage": "Ajouter et modifier des élèves",
+          "admit": "Approuver ou refuser les candidatures",
+          "delete": "Supprimer un élève",
+          "viewFull": "Consulter le dossier complet d'un élève"
+        },
+        "teachers": {
+          "manage": "Gérer le personnel et les affectations",
+          "view": "Consulter la liste du personnel"
+        },
+        "users": {
+          "manage": "Consulter et gérer les comptes"
+        },
+        "classes": {
+          "view": "Consulter la liste des classes",
+          "manage": "Ajouter et supprimer des classes"
+        },
+        "school": {
+          "view": "Consulter l'en-tête de l'établissement"
+        },
+        "timetable": {
+          "view": "Consulter l'emploi du temps",
+          "manage": "Modifier l'emploi du temps"
+        },
+        "periods": {
+          "view": "Consulter les créneaux",
+          "manage": "Modifier la journée scolaire"
+        },
+        "attendance": {
+          "view": "Consulter les présences",
+          "mark": "Faire l'appel des élèves",
+          "markStaff": "Pointer le personnel"
+        },
+        "exams": {
+          "view": "Consulter les examens",
+          "manage": "Créer et verrouiller les examens"
+        },
+        "results": {
+          "view": "Consulter les résultats et les bulletins",
+          "edit": "Saisir et modifier les notes",
+          "publish": "Publier et rééditer les résultats"
+        },
+        "reports": {
+          "viewIssued": "Consulter les bulletins délivrés",
+          "manage": "Modifier les modèles de bulletin"
+        },
+        "promotion": {
+          "run": "Faire passer l'établissement en classe supérieure"
+        },
+        "documents": {
+          "print": "Imprimer listes de classe et relevés",
+          "manage": "Photos, vérification et codes parents"
+        },
+        "exports": {
+          "roster": "Exporter la liste des élèves",
+          "finance": "Exporter les données financières",
+          "academic": "Exporter l'historique des classes"
+        },
+        "gate": {
+          "scan": "Scanner au portail",
+          "manage": "Rééditer les cartes et envoyer les alertes",
+          "verify": "Voir la situation des frais au portail",
+          "authorize": "Autoriser un élève au portail"
+        },
+        "announcements": {
+          "view": "Voir les annonces",
+          "create": "Publier un communiqué",
+          "manage": "Gérer tous les communiqués"
+        },
+        "messages": {
+          "audit": "Lire les messages des autres"
+        },
+        "insights": {
+          "view": "Consulter la liste de surveillance",
+          "viewTaught": "Consulter les forces et les risques par matière pour vos classes",
+          "review": "Indiquer si une conclusion de l’intelligence correspond à ce que vous observez en classe",
+          "pilot": "Ouvrir, faire avancer et conclure un pilote de validation de l'intelligence pour l'établissement"
+        },
+        "interventions": {
+          "view": "Consulter les actions de soutien de tout l’établissement",
+          "viewTaught": "Consulter les actions de soutien de vos classes",
+          "create": "Enregistrer une action de soutien pour un élève que vous enseignez",
+          "manage": "Gérer les actions de soutien et enregistrer leurs résultats"
+        },
+        "homework": {
+          "view": "Consulter les devoirs",
+          "manage": "Donner et noter les devoirs"
+        },
+        "quiz": {
+          "author": "Rédiger quiz et questions"
+        },
+        "permissions": {
+          "manage": "Modifier ces droits"
+        },
+        "approvals": {
+          "view": "Voir les demandes en attente",
+          "decide": "Valider ou refuser une demande",
+          "configure": "Définir les seuils de validation"
+        },
+        "subjects": {
+          "view": "Consulter toutes les matières",
+          "manage": "Ajouter, modifier et supprimer des matières"
+        },
+        "dashboard": {
+          "view": "Consulter les chiffres du tableau de bord"
+        },
+        "settings": {
+          "view": "Consulter les paramètres",
+          "manage": "Modifier les paramètres"
+        }
+      },
+      "note": {
+        "platform": {
+          "schools": "Dépasse les murs de cet établissement. Seul l'opérateur de la plateforme le détient, et aucun établissement ne peut l'accorder.",
+          "manageSchools": "Crée des établissements et les désactive. Ce n'est la décision d'aucun établissement.",
+          "dashboard": "Lit les chiffres de tous les établissements côte à côte. Un établissement voit les siens.",
+          "audit": "Le registre de ce qui a été fait à quel établissement, et par qui. Un établissement ne le modifie pas.",
+          "manageAdmins": "Les comptes qui administrent tout le déploiement. Créés et désactivés uniquement depuis la plateforme, jamais par un établissement."
+        },
+        "payroll": {
+          "setSalary": "Jamais la personne qui verse la paie. Quelqu'un qui peut à la fois augmenter un salaire et le payer n'est pas réellement contrôlé."
+        },
+        "students": {
+          "admit": "Décider qui rejoint l'établissement ne se délègue pas.",
+          "delete": "Supprimer un dossier élève efface l'historique derrière chaque reçu remis à cette famille.",
+          "view": "Noms, matricules, classes et coordonnées des parents. Aucune note.",
+          "viewFull": "Le dossier complet dans la console d'admission, par opposition aux données d'identité dont le service financier a besoin."
+        },
+        "teachers": {
+          "manage": "Affecter un enseignant à une classe détermine qui peut saisir les notes de qui."
+        },
+        "users": {
+          "manage": "Coordonnées du personnel et état des comptes. Un rôle qui gère les comptes peut s'en créer un."
+        },
+        "exams": {
+          "manage": "Composer les épreuves et verrouiller les résultats relève de l'autorité pédagogique."
+        },
+        "results": {
+          "edit": "Le verrou le plus important. La personne qui encaisse les frais ne doit jamais pouvoir modifier la note de l'enfant qui les a payés.",
+          "publish": "Publier ou rééditer remplace un document que le parent détient peut-être déjà."
+        },
+        "reports": {
+          "manage": "Le modèle à partir duquel tous les bulletins de l'établissement sont générés."
+        },
+        "promotion": {
+          "run": "Réécrit la classe de chaque enfant — l'acte le plus lourd de conséquences du système."
+        },
+        "documents": {
+          "manage": "Comprend la remise des codes du portail parents, qui sont des identifiants."
+        },
+        "messages": {
+          "audit": "Lire une conversation dont on ne fait pas partie. Enregistré, et jamais accordé comme effet secondaire du droit d'écrire."
+        },
+        "permissions": {
+          "manage": "Un rôle qui peut s'attribuer des droits n'a plus de limite, ni les personnes qu'il nomme."
+        },
+        "gate": {
+          "scan": "Dans un petit établissement, la personne au portail à huit heures est celle qui est là.",
+          "authorize": "Un laissez-passer concerne de l'argent dû à l'établissement — seul un administrateur peut l'accorder."
+        },
+        "approvals": {
+          "decide": "Jamais la personne qui a soumis la demande — vérifié demande par demande, par utilisateur, y compris pour un super administrateur.",
+          "configure": "Les montants à partir desquels une seconde signature est requise."
+        },
+        "settings": {
+          "manage": "Notation, année scolaire, cartes d'identité. Ces réglages déterminent l'interprétation de toutes les notes de l'établissement."
+        },
+        "fees": {
+          "refund": "Au-delà du seuil de remboursement, cette action crée une demande au lieu de verser l'argent.",
+          "waive": "Au-delà du seuil d'exonération, cette action crée une demande au lieu de réduire la facture.",
+          "penalize": "Ajoute de l'argent à la facture d'une famille : jamais automatique, l'économe les crée depuis un aperçu.",
+          "plan": "Modifie la date d'exigibilité, jamais le montant dû. Une famille qui respecte son échéancier n'est ni relancée ni pénalisée."
+        },
+        "insights": {
+          "pilot": "Conclure un pilote est une décision sur des preuves — l'échantillon suffisait, ou non — et le chef d'établissement la signe. Personne à qui il délègue ne doit pouvoir déclarer le moteur calibré."
+        }
+      }
+    },
+    "appr": {
+      "title": "Quand une seconde signature est requise",
+      "intro": "Indiquez le montant à partir duquel une dépense, un remboursement ou une exonération doit être validé par quelqu'un d'autre avant de prendre effet. Laissez un champ vide pour ne jamais exiger de validation.",
+      "fourEyes": "La personne qui soumet une demande ne peut jamais être celle qui la valide — pas même un administrateur pour sa propre demande. C'est à cela que servent les seuils.",
+      "allOff": "Aucune validation n'est requise actuellement. Toute personne pouvant enregistrer une dépense, un remboursement ou une exonération le fait seule, et rien n'est retenu pour une seconde signature.",
+      "amounts": "Montants",
+      "expenseThreshold": "Dépenses à partir de",
+      "refundThreshold": "Remboursements à partir de",
+      "waiverThreshold": "Exonérations à partir de",
+      "never": "Jamais de validation requise",
+      "always": "Validation toujours requise",
+      "atOrAbove": "À partir de %{amount}, validation requise",
+      "neverPlaceholder": "Vide = jamais",
+      "invalid": "Saisissez un nombre entier de XAF, ou laissez vide",
+      "recommendation": "Un bon point de départ est environ un trimestre de frais pour un élève : assez élevé pour ne pas bloquer les dépenses courantes, assez bas pour que tout montant inhabituel soit vu. Saisissez 0 pour exiger une validation à chaque fois.",
+      "payroll": "Paie",
+      "payrollRequired": "Une paie doit être validée avant d'être versée",
+      "payrollHint": "La personne qui prépare la paie ne peut alors pas être celle qui la débloque. Sans cela, celui qui génère une paie peut la confirmer seul.",
+      "saved": "Paramètres de validation enregistrés",
+      "saveFailed": "Impossible d'enregistrer les paramètres de validation",
+      "unavailable": "Les paramètres de validation ne sont pas disponibles pour cet établissement.",
+      "takesEffect": "S'applique aux demandes soumises désormais. Ce qui est déjà en attente conserve la règle en vigueur à sa soumission."
+    },
+    "payrollReview": {
+      "settingTitle": "Vérification de la paie par le personnel",
+      "settingHint": "Lorsque l'économe envoie une paie au personnel pour vérification, chacun peut faire des réclamations sur sa propre ligne pendant ce nombre de jours. La paie ne peut être approuvée ni payée avant la fin de la période (ou la clôture anticipée) et la réponse à chaque réclamation.",
+      "settingLabel": "Période de vérification (jours)",
+      "settingRange": "Nombre entier de jours, de 1 à 14",
+      "settingSaved": "Période de vérification enregistrée"
+    },
+    "noPermission": "Votre compte ne peut pas modifier ces paramètres."
+  },
+  "studentMore": {
+    "tryAgain": "Veuillez réessayer.",
+    "photoTitle": "Photo de la carte",
+    "photoHint": "Une photo nette de la tête et des épaules. C'est elle qui figure sur la carte de l'élève. JPEG, PNG ou WebP, jusqu'à 5 Mo.",
+    "photoAdd": "Ajouter une photo",
+    "photoChange": "Changer la photo",
+    "photoSaved": "Photo enregistrée",
+    "photoFailed": "Impossible d'enregistrer la photo",
+    "photoRemoveTitle": "Supprimer cette photo ?",
+    "photoRemoveBody": "La carte s'imprimera avec un cadre photo vide.",
+    "photoTooLarge": "Cette image dépasse 5 Mo. Choisissez-en une plus petite.",
+    "photoWrongType": "Choisissez une image JPEG, PNG ou WebP.",
+    "photoPermTitle": "Accès aux photos nécessaire",
+    "photoPermBody": "Autorisez l'accès à vos photos dans les réglages du téléphone pour choisir la photo de l'élève.",
+    "overviewResults": "Derniers résultats",
+    "overviewNoResults": "Aucun résultat publié pour l'instant.",
+    "overviewPosition": "%{position} sur %{outOf}",
+    "overviewAttendance": "Assiduité — %{days} derniers jours",
+    "overviewAttendanceBreakdown": "%{present} présent(s), %{late} retard(s), %{absent} absence(s), %{excused} excusée(s)",
+    "overviewNotMarked": "Pointé sur aucun registre pendant cette période.",
+    "overviewFees": "Frais %{year}",
+    "overviewOpenAccount": "Ouvrir le compte",
+    "overviewSettled": "Soldé",
+    "overviewFeesBreakdown": "Facturé %{charged} · payé %{paid}",
+    "overviewGuardian": "Tuteur",
+    "overviewNoGuardian": "Aucun contact de tuteur enregistré.",
+    "overviewUnavailable": "Le résumé n'a pas pu être chargé.",
+    "verifTitle": "Documents vérifiables",
+    "verifHint": "Codes de vérification imprimés sur les relevés et bulletins de cet élève. Quiconque détient le document peut le contrôler sur la page publique de vérification ; retirer un code fait répondre cette page « retiré par l'établissement ».",
+    "verifNone": "Aucun code émis pour l'instant — un code est créé à la première impression d'un relevé ou d'un bulletin.",
+    "verifTranscript": "Relevé de notes",
+    "verifReportCard": "Bulletin",
+    "verifLastPrinted": "Dernière impression %{date}",
+    "verifPrints": {
+      "one": "%{count} impression",
+      "other": "%{count} impressions"
+    },
+    "verifActive": "Valide",
+    "verifRevoked": "Retiré",
+    "verifRevoke": "Retirer",
+    "verifRestore": "Rétablir",
+    "verifReasonPh": "Motif (facultatif — visible par la personne qui vérifie)",
+    "verifConfirm": "Confirmer le retrait",
+    "verifRevokedOk": "Code retiré",
+    "verifRestoredOk": "Code rétabli",
+    "verifFailed": "Impossible de mettre à jour le code",
+    "state": "Région",
+    "nationalId": "Pièce d'identité",
+    "guardianEmail": "E-mail du parent",
+    "guardianRelation": "Lien de parenté",
+    "bloodGroup": "Groupe sanguin",
+    "medicalConditions": "Informations médicales",
+    "welfare": "Santé et notes",
+    "reasonHint": "Facultatif. Enregistré avec la modification.",
+    "lockedElsewhere": "Modifiez la classe depuis la fiche de l'élève, et le statut depuis les Admissions.",
+    "history": "Historique des corrections",
+    "historyEmpty": "Cette fiche n'a jamais été corrigée.",
+    "historyWas": "était",
+    "historyEmptyValue": "(vide)",
+    "historyBy": "par %{name}",
+    "dobFuture": "La date de naissance ne peut pas être dans le futur.",
+    "phoneInvalid": "Un numéro camerounais a 9 chiffres commençant par 6 ou 2 (ex. 677 12 34 56).",
+    "phoneHint": "Enregistré sous la forme +237 et 9 chiffres.",
+    "emailInvalid": "Cette adresse e-mail n'est pas valide.",
+    "ageUnusual": "%{age} ans est hors de la tranche habituelle %{min}–%{max} pour %{className}. Vérifiez la date — elle sera tout de même enregistrée."
+  },
+  "teacherMore": {
+    "statusActive": "Actifs uniquement",
+    "statusInactive": "Inactifs uniquement",
+    "statusAll": "Tous les enseignants",
+    "inactiveBadge": "Inactif",
+    "activeBadge": "Actif",
+    "serverListNote": "Les enseignants retirés sont lus depuis le serveur de l'établissement.",
+    "noneInactive": "Aucun enseignant retiré.",
+    "noneInactiveHint": "Un enseignant que vous retirez apparaît ici et peut être restauré.",
+    "loadFailed": "Impossible de charger les enseignants.",
+    "restore": "Restaurer",
+    "restoreConfirm": "Restaurer cet enseignant ?",
+    "restoreBody": "%{name} pourra se reconnecter, avec ses matières, ses notes et ses présences intactes. Un nouveau mot de passe temporaire est généré.",
+    "restored": "Enseignant restauré",
+    "restoredEmailed": "Un nouveau mot de passe lui a été envoyé par e-mail.",
+    "restoredPassword": "Mot de passe temporaire : %{password}",
+    "restoredNoPassword": "Il devra définir un nouveau mot de passe à la prochaine connexion.",
+    "errRestore": "Impossible de restaurer cet enseignant",
+    "resetPassword": "Réinitialiser le mot de passe",
+    "resetTitle": "Réinitialiser le mot de passe de cet enseignant ?",
+    "resetBody": "%{name} sera déconnecté et devra choisir un nouveau mot de passe à sa prochaine connexion.",
+    "passwordReset": "Mot de passe réinitialisé",
+    "resetEmailed": "Un nouveau mot de passe a été envoyé à l'enseignant par e-mail.",
+    "resetPasswordShown": "Mot de passe temporaire : %{password}",
+    "resetNoPassword": "L'enseignant devra définir un nouveau mot de passe à la prochaine connexion.",
+    "errResetPassword": "Impossible de réinitialiser le mot de passe",
+    "copyPassword": "Copier le mot de passe",
+    "tryAgain": "Veuillez réessayer."
+  },
+  "annMore": {
+    "edit": "Modifier",
+    "editTitle": "Modifier l'annonce",
+    "save": "Enregistrer",
+    "saveChanges": "Enregistrer les modifications",
+    "updatedTitle": "Annonce modifiée",
+    "updatedBody": "Vos modifications sont enregistrées. Elles parviendront à tous dès que ce téléphone sera synchronisé.",
+    "errUpdateTitle": "Enregistrement impossible",
+    "errUpdate": "Les modifications n'ont pas pu être enregistrées. Veuillez réessayer.",
+    "editRefused": "Le serveur a refusé cette modification ; l'annonce a été remise dans son état précédent.",
+    "ok": "OK",
+    "priorityHigh": "Haute",
+    "editSubjectFixed": "Une annonce de matière garde sa classe et sa matière. Vous pouvez modifier le texte, la priorité et l'expiration.",
+    "editAudienceFixed": "Cette annonce garde son public. Vous pouvez modifier le texte, la priorité et l'expiration.",
+    "expiry": "Expiration",
+    "expiryOn": "Expire le (facultatif)",
+    "expiryHint": "Affichée comme expirée après la fin de ce jour. Laissez vide pour ne pas fixer d'expiration.",
+    "expiryClear": "Retirer la date d'expiration",
+    "lifecycle": {
+      "live": "En ligne",
+      "scheduled": "Programmée",
+      "expired": "Expirée",
+      "inactive": "Inactive"
+    },
+    "markAllRead": "Tout marquer comme lu",
+    "markedRead": "Marquées comme lues",
+    "markedCount": {
+      "one": "%{count} annonce marquée comme lue.",
+      "other": "%{count} annonces marquées comme lues."
+    },
+    "markedQueued": {
+      "one": "%{count} annonce marquée comme lue sur ce téléphone. L'information sera envoyée dès que le téléphone sera en ligne.",
+      "other": "%{count} annonces marquées comme lues sur ce téléphone. L'information sera envoyée dès que le téléphone sera en ligne."
+    },
+    "nothingUnread": "Aucune annonce non lue.",
+    "errMarkRead": "Impossible de marquer les annonces comme lues.",
+    "audParents": "Parents",
+    "audParentsShort": "Parents",
+    "audParentsDesc": "Tous les parents et tuteurs, sur le portail parents",
+    "filterToParents": "Aux parents"
+  },
+  "gateMore": {
+    "auth": {
+      "title": "Laissez-passer",
+      "authorize": "Autoriser le passage",
+      "none": "Aucun laissez-passer en vigueur.",
+      "loadFailed": "Impossible de charger les laissez-passer.",
+      "range": "%{from} – %{until}",
+      "revoke": "Révoquer",
+      "needsConnection": "Nécessite une connexion",
+      "grantTitle": "Autoriser le passage — %{name}",
+      "grantBlurb": "Laisse passer cet élève au portail quelle que soit sa situation, aux dates ci-dessous. Cela ne modifie en rien les frais.",
+      "validFrom": "Du",
+      "validFromHint": "Laissez vide pour commencer aujourd'hui.",
+      "validUntil": "Au",
+      "endBeforeStart": "La date de fin précède la date de début.",
+      "reason": "Motif",
+      "grant": "Autoriser",
+      "granted": "Laissez-passer délivré",
+      "grantFailed": "Impossible de délivrer le laissez-passer",
+      "revokeTitle": "Révoquer le laissez-passer",
+      "revokeBlurb": "Révoquer le laissez-passer de %{name} (%{from} – %{until}) ? Sa situation de frais s'applique de nouveau dès maintenant.",
+      "revoked": "Laissez-passer révoqué",
+      "revokeFailed": "Impossible de révoquer le laissez-passer"
+    },
+    "directionLabel": "Sens",
+    "direction": {
+      "auto": "Automatique",
+      "in": "Entrée",
+      "out": "Sortie"
+    },
+    "dirIn": "Entrée",
+    "dirOut": "Sortie",
+    "dirLater": "Sens fixé à l'envoi",
+    "history": {
+      "title": "Serveur",
+      "empty": "Aucun passage pour l'instant.",
+      "offline": "Impossible de charger la liste du serveur — affichage de ce que contient ce téléphone.",
+      "waiting": "En attente d'envoi",
+      "synced": "Enregistré",
+      "voided": "Annulé"
+    },
+    "noAccessTitle": "Pas d'accès au portail",
+    "noAccess": "L'enregistrement des passages au portail nécessite l'autorisation « Scanner au portail ». Adressez-vous à l'administrateur de l'école.",
+    "teacherModTitle": "Portail",
+    "teacherModDesc": "Scanner les entrées et sorties des élèves pendant la surveillance du portail"
+  },
+  "dashMore": {
+    "approvalsDesc": "Demandes en attente de décision",
+    "watchDesc": "Élèves dont les résultats, l’assiduité ou les frais demandent de l’attention",
+    "portalCodesDesc": "Codes du portail parents, un code pour tous les enfants d’une famille",
+    "msgAuditDesc": "Lire les conversations pour la protection des élèves",
+    "messagesDesc": "Conversations avec le personnel, les élèves et les parents",
+    "progressionTitle": "Progression des classes",
+    "progressionDesc": "Classe suivante de chaque classe, et seuils de passage"
+  },
+  "navM": {
+    "group": {
+      "platform": "Plateforme",
+      "overview": "Vue d'ensemble",
+      "people": "Personnes",
+      "academics": "Scolarité",
+      "money": "Finances",
+      "documents": "Documents",
+      "communication": "Communication",
+      "administration": "Administration"
+    },
+    "platform": "Tableau de bord plateforme",
+    "schools": "Établissements",
+    "platformPerformance": "Performance inter-établissements",
+    "platformReports": "Rapports plateforme",
+    "platformAudit": "Journal d'audit",
+    "platformSettings": "Paramètres de la plateforme",
+    "intelligenceReview": "Revue de l'intelligence",
+    "termResults": "Résultats trimestriels",
+    "annualResults": "Résultats annuels",
+    "pages": {
+      "one": "%{count} page",
+      "other": "%{count} pages"
+    },
+    "menuLabel": "Menu",
+    "teacherAssignments": "Toutes les affectations de cet enseignant"
+  },
+  "fixes4": {
+    "exportResultsTitle": "Exporter les résultats (CSV)",
+    "exportResultsSub": "Les résultats de chaque élève, en fichier tableur à partager",
+    "exportResultsBusy": "Préparation du fichier…",
+    "exportResultsFailed": "Impossible d’exporter les résultats",
+    "uploadClassUploaded": "Envoyé",
+    "uploadClassQueued": "En attente, l’envoi se fera dès que le téléphone sera en ligne",
+    "uploadClassFailed": "Non envoyé : %{reason}",
+    "uploadPartialTitle": "Toutes les classes ne l’ont pas reçu",
+    "uploadPartialBody": "Envoyé à %{done} classe(s) sur %{total}. Les autres ont été refusées ; la raison est indiquée sous chaque classe.",
+    "uploadRetryFailed": "Réessayer pour les classes en échec",
+    "quizWindowTitle": "Disponibilité",
+    "quizOpens": "Ouvert à partir du",
+    "quizCloses": "Fermé après le",
+    "quizWindowHint": "Laissez vide pour ne pas limiter. Les élèves peuvent commencer le quiz du début du premier jour jusqu’à la fin du dernier.",
+    "quizWindowInvalid": "La date de fermeture doit être le même jour ou après la date d’ouverture.",
+    "quizClearDate": "Effacer (sans limite)"
   }
 }

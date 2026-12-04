@@ -36,6 +36,7 @@
  */
 
 const { randomUUID } = require("crypto");
+const CA = require("../../../../../shared/caAssessment");
 
 /** The exam subject this request is for, matched as the endpoint matches it. */
 const target = (docs, { examId, id, schoolId, requireLive }) => {
@@ -70,6 +71,7 @@ module.exports = [
      * exactly rather than approximated.
      */
     handler: ({ params, body }, { docs, session }) => {
+      if (!session?.permissions?.includes("exams.manage")) return null;
       const schoolId = body.schoolId ? String(body.schoolId).trim() : session?.schoolId;
       if (!schoolId) return null;
       if (!body.subjectId) return null;      // the endpoint's own 400
@@ -138,14 +140,34 @@ module.exports = [
         createdAt:        now,
         updatedAt:        now,
       };
+      const caExam = exam.type === CA.CA_TYPE ? null : docs.find("exam", {
+        parentExamId: String(exam._id), schoolId,
+      }).find((row) => row.type === CA.CA_TYPE && !row.deletedAt);
+      const existingCaSubject = caExam && docs.find("examSubject", {
+        examId: String(caExam._id), subjectId, classId, deletedAt: null,
+      })[0];
+      const caDoc = caExam && !existingCaSubject
+        ? {
+            ...doc,
+            _id:       body.caSubjectId ? String(body.caSubjectId) : randomUUID(),
+            examId:    String(caExam._id),
+            maxScore:  body.maxScore ?? caExam.totalMarks ?? 20,
+            passMark:  body.passMark ?? caExam.passMark ?? 10,
+          }
+        : null;
 
       return {
         collection: "examSubject",
         doc,
+        also: caDoc ? [{ collection: "examSubject", doc: caDoc }] : [],
         request: {
           method: "POST",
           path:   `/api/exams/${examId}/subjects`,
-          body:   { ...body, _id: id },
+          body:   {
+            ...body,
+            _id: id,
+            ...(caDoc ? { caSubjectId: caDoc._id } : {}),
+          },
         },
         response: { status: 201, data: { success: true, subject: doc } },
       };
@@ -245,6 +267,7 @@ module.exports = [
      * rejected, which is what a screen showing both would say.
      */
     handler: ({ params, body }, { docs, session }) => {
+      if (!session?.permissions?.includes("exams.manage")) return null;
       const schoolId = body.schoolId ? String(body.schoolId).trim() : session?.schoolId;
       if (!schoolId) return null;
 
@@ -307,6 +330,7 @@ module.exports = [
      * endpoint trims it, since it is what the teacher reads.
      */
     handler: ({ params, body }, { docs, session }) => {
+      if (!session?.permissions?.includes("exams.manage")) return null;
       const schoolId = body.schoolId ? String(body.schoolId).trim() : session?.schoolId;
       if (!schoolId) return null;
 
