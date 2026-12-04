@@ -41,6 +41,8 @@ export const refusalKey = (err: unknown): string | null => {
     : "";
   if (/\bOUTBOX_OTHER_ACCOUNT\b/.test(text)) return "sync.readOnlyOtherAccount";
   if (/\bOUTBOX_OWNERLESS\b/.test(text))     return "sync.readOnlyOwnerless";
+  if (/\bOUTBOX_OTHER_SERVER\b/.test(text))  return "sync.readOnlyOtherServer";
+  if (/\bOUTBOX_UNKNOWN_SERVER\b/.test(text)) return "sync.readOnlyUnknownServer";
   if (/\bNOT_SIGNED_IN\b/.test(text))         return "sync.refusedSignedOut";
   return null;
 };

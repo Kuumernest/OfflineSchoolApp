@@ -33,6 +33,14 @@ const { isPlanApplicable } = require("../../../shared/arrears");
 const { getStore } = require("../storage/fileStore");
 const { buildReceiptHtml } = require("../print/receipt");
 const { labelsFor, formatPrintDate } = require("../print/labels");
+const {
+  readIfMatch,
+  filterForVersion,
+  versionedUpdate,
+  versionedOptions,
+  sendVersionConflict,
+  sendInvalidIfMatch,
+} = require("../utils/optimisticWrite");
 
 // ─────────────────────────────────────────────────────────────────────────────
 // HELPERS
@@ -189,12 +197,21 @@ router.post("/structures", canWrite, asyncHandler(async (req, res) => {
 // PATCH /api/fees/structures/:id/deactivate
 router.patch("/structures/:id/deactivate", canWrite, asyncHandler(async (req, res) => {
   const schoolId = resolveSchoolId(req, req.body.schoolId);
+  const precondition = readIfMatch(req);
+  if (precondition.invalid) return sendInvalidIfMatch(res);
   const updated = await FeeStructure.findOneAndUpdate(
-    { _id: req.params.id, schoolId },
-    { isActive: false },
-    { returnDocument: 'after' }
+    filterForVersion({ _id: req.params.id, schoolId }, precondition),
+    versionedUpdate({ isActive: false }, precondition),
+    versionedOptions({ returnDocument: 'after' }, precondition)
   );
-  if (!updated) return res.status(404).json({ success: false, message: "Structure not found" });
+  if (!updated) {
+    if (precondition.provided) {
+      return sendVersionConflict(res, await FeeStructure.findOne({
+        _id: req.params.id, schoolId,
+      }).lean());
+    }
+    return res.status(404).json({ success: false, message: "Structure not found" });
+  }
   return res.json({ success: true, data: updated });
 }));
 
@@ -206,12 +223,19 @@ router.patch("/structures/:id/deactivate", canWrite, asyncHandler(async (req, re
 // clear error message is kinder than a MongoDB duplicate key error.
 router.patch("/structures/:id/activate", canWrite, asyncHandler(async (req, res) => {
   const schoolId = resolveSchoolId(req, req.body.schoolId);
+  const precondition = readIfMatch(req);
+  if (precondition.invalid) return sendInvalidIfMatch(res);
 
   const structure = await FeeStructure.findOne({
     _id: req.params.id, schoolId, deletedAt: null,
   });
   if (!structure) {
+    if (precondition.provided) return sendVersionConflict(res, null);
     return res.status(404).json({ success: false, message: "Structure not found" });
+  }
+  if (precondition.provided &&
+      new Date(structure.updatedAt).getTime() !== precondition.updatedAt.getTime()) {
+    return sendVersionConflict(res, structure.toObject());
   }
   if (structure.isActive) {
     return res.json({ success: true, data: structure });
@@ -253,10 +277,15 @@ router.patch("/structures/:id/activate", canWrite, asyncHandler(async (req, res)
   }
 
   const updated = await FeeStructure.findOneAndUpdate(
-    { _id: req.params.id, schoolId },
-    { isActive: true },
-    { returnDocument: 'after' }
+    filterForVersion({ _id: req.params.id, schoolId }, precondition),
+    versionedUpdate({ isActive: true }, precondition),
+    versionedOptions({ returnDocument: 'after' }, precondition)
   );
+  if (!updated && precondition.provided) {
+    return sendVersionConflict(res, await FeeStructure.findOne({
+      _id: req.params.id, schoolId, deletedAt: null,
+    }).lean());
+  }
   return res.json({ success: true, data: updated });
 }));
 

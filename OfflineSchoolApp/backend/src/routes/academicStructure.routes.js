@@ -7,6 +7,14 @@ const { requirePermission, requireAnyPermission } = require("../../middleware/pe
 const permissions = require("../services/permissions.service");
 const { resolveSchoolId, namedAnotherSchool, guardSchoolParam } = require("../utils/tenant");
 const { validateTerms, periodsStillHolding } = require("../../../shared/periodStructure");
+const {
+  readIfMatch,
+  filterForVersion,
+  versionedUpdate,
+  versionedOptions,
+  sendVersionConflict,
+  sendInvalidIfMatch,
+} = require("../utils/optimisticWrite");
 
 // The path names the school, and the door (middleware/auth.js) cannot see a
 // path parameter. This is the same refusal, applied where the parameter is.
@@ -131,6 +139,8 @@ router.put(
       }
       const schoolId = resolveSchoolId(req, req.params.schoolId);
       if (!schoolId) return res.status(400).json({ success: false, error: "No school on this session" });
+      const precondition = readIfMatch(req);
+      if (precondition.invalid) return sendInvalidIfMatch(res);
 
       const updates = req.body;
 
@@ -178,16 +188,32 @@ router.put(
 
       // A year created by this write starts from the previous year's bars.
       const exists = await AcademicStructure.exists({ schoolId, academicYear: year, deletedAt: null });
+      if (precondition.provided) {
+        const current = await AcademicStructure.findOne({
+          schoolId, academicYear: year, deletedAt: null,
+        }).lean();
+        if (!current || new Date(current.updatedAt).getTime() !== precondition.updatedAt.getTime()) {
+          return sendVersionConflict(res, current);
+        }
+      }
       const seeded = exists ? null : await barsFromPreviousYear(schoolId, year);
 
       const structure = await AcademicStructure.findOneAndUpdate(
-        { schoolId, academicYear: year, deletedAt: null },
-        { $set: sets, ...(exists ? {} : { $setOnInsert: {
+        filterForVersion({ schoolId, academicYear: year, deletedAt: null }, precondition),
+        versionedUpdate({ $set: sets, ...(exists ? {} : { $setOnInsert: {
           ...(seeded ? { rules: seeded.rules } : {}),
           ...(sets.terms === undefined ? { terms: await seededTerms(schoolId) } : {}),
-        } }) },
-        { returnDocument: 'after', upsert: true, setDefaultsOnInsert: true }
+        } }) }, precondition),
+        versionedOptions(
+          { returnDocument: 'after', upsert: !precondition.provided, setDefaultsOnInsert: true },
+          precondition
+        )
       );
+      if (!structure && precondition.provided) {
+        return sendVersionConflict(res, await AcademicStructure.findOne({
+          schoolId, academicYear: year, deletedAt: null,
+        }).lean());
+      }
 
       res.json({ success: true, structure });
     } catch (err) {

@@ -75,6 +75,26 @@ const check = (label, actual, expected) => {
     queued[0]?.body?.caExamId,
   ], ["client-paper", "client-ca"]);
 
+  docs.put("exam", {
+    _id: "server-exam",
+    schoolId: "S1",
+    name: "Midterm",
+    type: "test",
+    academicYear: "2026/2027",
+    term: 1,
+    deletedAt: null,
+    updatedAt: "2026-08-01T10:00:00.000Z",
+  });
+  await api.handle({
+    method: "PUT",
+    path: "/api/exams/server-exam",
+    body: { schoolId: "S1", name: "Midterm revised" },
+  }, ctx);
+  check("an offline edit retains the server version it was based on",
+    queued[1]?.ifMatch, "2026-08-01T10:00:00.000Z");
+  check("audited last-write-wins student edits are not given a timestamp precondition",
+    api.requiresIfMatch("PATCH", "/api/students/student-1"), false);
+
   await api.handle({
     method: "POST",
     path: "/api/exams/client-paper/subjects",
@@ -96,8 +116,8 @@ const check = (label, actual, expected) => {
     caSubject?.maxScore,
   ], [true, true, "sub1", 20]);
   check("the queued subject write carries the CA subject id for server parity", [
-    Boolean(queued[1]?.body?.caSubjectId),
-    queued[1]?.body?.caSubjectId,
+    Boolean(queued[2]?.body?.caSubjectId),
+    queued[2]?.body?.caSubjectId,
   ], [true, caSubject?._id]);
 
   await api.handle({

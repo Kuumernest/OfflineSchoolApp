@@ -67,7 +67,8 @@ const server = http.createServer((req, res) => {
 
   const blocked = queue.summary().stuck[0];
   check("the 410 blocks the entry, with the server's own sentence and status",
-    [blocked?.last_status, blocked?.last_error], [410, "This subject was deleted and cannot be recreated under the same id."]);
+    [blocked?.last_status, blocked?.last_code, blocked?.last_error],
+    [410, "RECORD_DELETED", "This subject was deleted and cannot be recreated under the same id."]);
 
   const row = queue.get(blocked.seq);
   const now = new Date("2026-10-17T12:00:00.000Z");
@@ -75,7 +76,7 @@ const server = http.createServer((req, res) => {
   check("the copy holds what was sent — method, path and the body as typed",
     copy.request, { method: "POST", path: "/api/admin/subjects", body });
   check("  why it was refused, and which record", [copy.refused, copy.record],
-    [{ status: 410, message: "This subject was deleted and cannot be recreated under the same id." }, { collection: "subject", id: "s1" }]);
+    [{ status: 410, code: "RECORD_DELETED", message: "This subject was deleted and cannot be recreated under the same id." }, { collection: "subject", id: "s1" }]);
   check("  when it was queued and when it was saved", [Boolean(copy.queuedAt), copy.savedAt], [true, "2026-10-17T12:00:00.000Z"]);
 
   const file = path.join(dir, suggestedName(row, now));

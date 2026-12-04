@@ -77,12 +77,68 @@ const open = (file) => {
   // database afterwards.
   try {
     migrate(db);
+    installScopedDocumentView(db);
   } catch (err) {
     try { db.close(); } catch { /* already gone; the original error is what matters */ }
     throw err;
   }
 
   return db;
+};
+
+// Keep existing local SQL handlers on a `docs` view, while the backing rows
+// remain partitioned by server address.
+const installScopedDocumentView = (db) => {
+  db.exec(`
+    CREATE TEMP TABLE active_server_scope (server_url TEXT NOT NULL);
+    INSERT INTO active_server_scope (server_url) VALUES ('');
+
+    CREATE TEMP VIEW docs AS
+      SELECT collection, id, school_id, updated_at, deleted_at, json, pending, base_json, base_state
+      FROM main.docs_store
+      WHERE server_url = (SELECT server_url FROM active_server_scope LIMIT 1);
+
+    CREATE TEMP TRIGGER docs_insert INSTEAD OF INSERT ON docs
+    BEGIN
+      INSERT INTO docs_store
+        (server_url, collection, id, school_id, updated_at, deleted_at, json, pending, base_json, base_state)
+      VALUES
+        ((SELECT server_url FROM active_server_scope LIMIT 1),
+         NEW.collection, NEW.id, NEW.school_id, NEW.updated_at, NEW.deleted_at,
+         NEW.json, NEW.pending, NEW.base_json, NEW.base_state)
+      ON CONFLICT(server_url, collection, id) DO UPDATE SET
+        school_id = excluded.school_id,
+        updated_at = excluded.updated_at,
+        deleted_at = excluded.deleted_at,
+        json = excluded.json,
+        pending = excluded.pending,
+        base_json = excluded.base_json,
+        base_state = excluded.base_state;
+    END;
+
+    CREATE TEMP TRIGGER docs_update INSTEAD OF UPDATE ON docs
+    BEGIN
+      UPDATE docs_store SET
+        collection = NEW.collection,
+        id = NEW.id,
+        school_id = NEW.school_id,
+        updated_at = NEW.updated_at,
+        deleted_at = NEW.deleted_at,
+        json = NEW.json,
+        pending = NEW.pending,
+        base_json = NEW.base_json,
+        base_state = NEW.base_state
+      WHERE server_url = (SELECT server_url FROM active_server_scope LIMIT 1)
+        AND collection = OLD.collection AND id = OLD.id;
+    END;
+
+    CREATE TEMP TRIGGER docs_delete INSTEAD OF DELETE ON docs
+    BEGIN
+      DELETE FROM docs_store
+      WHERE server_url = (SELECT server_url FROM active_server_scope LIMIT 1)
+        AND collection = OLD.collection AND id = OLD.id;
+    END;
+  `);
 };
 
 /**
@@ -178,8 +234,13 @@ const transactor = (db) => {
  *   { amount: { gt: 0 } }                  gt | gte | lt | lte
  *   { isActive: true }                      booleans, see bindable() below
  */
-const documents = (db) => {
+const documents = (db, { serverUrl = () => "" } = {}) => {
   const tx = transactor(db);
+  const normaliseScope = (value) => String(value ?? "").replace(/\/+$/, "");
+  const setServerUrl = (value) => db.prepare(
+    "UPDATE active_server_scope SET server_url = ?"
+  ).run(normaliseScope(value));
+  setServerUrl(serverUrl());
 
   // ── Reading ──────────────────────────────────────────────────────────────
 
@@ -253,6 +314,15 @@ const documents = (db) => {
     row ? { ...JSON.parse(row.json), _pending: row.pending === 1 } : null;
 
   return {
+    setServerUrl,
+    pinUnscopedToServer(server) {
+      const target = normaliseScope(server);
+      if (!target) return 0;
+      return Number(db.prepare(
+        "UPDATE docs_store SET server_url = ? WHERE server_url = ''"
+      ).run(target).changes);
+    },
+
     // ── Writing ────────────────────────────────────────────────────────────
 
     /**
@@ -282,9 +352,10 @@ const documents = (db) => {
       }
 
       db.prepare(`
-        INSERT INTO docs (collection, id, school_id, updated_at, deleted_at, json, pending, base_json, base_state)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(collection, id) DO UPDATE SET
+        INSERT INTO docs_store
+          (server_url, collection, id, school_id, updated_at, deleted_at, json, pending, base_json, base_state)
+        VALUES ((SELECT server_url FROM active_server_scope LIMIT 1), ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(server_url, collection, id) DO UPDATE SET
           school_id  = excluded.school_id,
           updated_at = excluded.updated_at,
           deleted_at = excluded.deleted_at,
@@ -467,6 +538,22 @@ const documents = (db) => {
         db.prepare("SELECT json, pending FROM docs WHERE collection = ? AND id = ?")
           .get(collection, id)
       );
+    },
+
+    /**
+     * The last server-confirmed document beneath a local write, or the current
+     * document when it is not pending. Used to attach a stale-write precondition
+     * to queued updates; local edits must not become their own server baseline.
+     */
+    base(collection, id) {
+      const row = db.prepare(
+        "SELECT json, pending, base_json, base_state FROM docs WHERE collection = ? AND id = ?"
+      ).get(collection, id);
+      if (!row) return null;
+      if (row.pending === 1) {
+        return row.base_state === 1 && row.base_json ? JSON.parse(row.base_json) : null;
+      }
+      return JSON.parse(row.json);
     },
 
     find(collection, filter = {}, { order, dir = "ASC", limit, offset } = {}) {

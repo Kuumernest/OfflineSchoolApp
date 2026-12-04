@@ -3,8 +3,9 @@
 /**
  * Does the desktop lose, duplicate or misroute a queued request?
  *
- * The outbox replays the exact HTTP requests the UI made, oldest first, and
- * stops at anything the server refuses. This runs the real store, outbox,
+ * The outbox replays the exact HTTP requests the UI made, oldest first. A
+ * permanent refusal holds dependent requests while unrelated work continues.
+ * This runs the real store, outbox,
  * client and engine against a fake server that keeps an idempotency memory
  * per (account, key) — as backend/middleware/idempotency.js does — and that
  * can be told to commit and then drop the connection, fail with 5xx for a
@@ -159,11 +160,42 @@ const main = async () => {
   try { await eng.cycle(); } catch (e) { threw = e.message; }
   check("the cycle does not throw", threw, null);
   check("the malformed row is blocked with a reason a person can read", queue.all().filter((r) => r.seq === badSeq).map((r) => [r.status, /body/i.test(r.last_error || "")]), [["blocked", true]]);
-  check("  the queue stops behind it, as it does for any refusal — the row after it is untouched", statusOf(behind), "pending");
+  check("  with dependencies unknowable, later work is held conservatively", statusOf(behind), "pending");
   check("  and the sync screen names it", queue.summary().head?.seq, badSeq);
   queue.discard(badSeq);
   await eng.cycle();
   check("once a person discards it the queue moves again", [statusOf(behind), st.applies.get("/api/exams/e1/scores")], ["gone", 1]);
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  console.log("\n--- 3b. a refusal holds dependent writes but does not freeze unrelated work ---");
+  st.rule.set("/api/admin/students/s-blocked", { status: 403, body: { message: "students.manage required" } });
+  const { seq: refusedStudent } = add("/api/admin/students/s-blocked", { _id: "s-blocked" }, {
+    collection: "student", docId: "s-blocked",
+  });
+  const { seq: dependentPayment } = add("/api/fees/payments", { _id: "p-blocked", studentId: "s-blocked" }, {
+    collection: "feePayment", docId: "p-blocked",
+  });
+  const { seq: dependentReversal } = add("/api/fees/payments/p-blocked/reverse", {
+    _id: "p-reversal", originalPaymentId: "p-blocked",
+  }, { collection: "feePayment", docId: "p-reversal" });
+  const { seq: unrelated } = add("/api/settings", { _id: "setting-1", value: "kept" }, {
+    collection: "schoolSettings", docId: "setting-1",
+  });
+  st.seen.length = 0;
+  await eng.cycle();
+  check("the refused create is surfaced and independent work still lands",
+    [statusOf(refusedStudent), statusOf(unrelated), st.seen.map((s) => s.path)],
+    ["blocked", "gone", ["/api/admin/students/s-blocked", "/api/settings"]]);
+  check("writes referencing the refused student and their dependent payment stay held",
+    [statusOf(dependentPayment), statusOf(dependentReversal)], ["pending", "pending"]);
+  check("the cycle remains visibly blocked for the unresolved refusal", eng.status().phase, "blocked");
+
+  st.rule.delete("/api/admin/students/s-blocked");
+  queue.unblock(refusedStudent);
+  dueNow();
+  await eng.cycle();
+  check("after the person resolves it, the dependent writes drain in order",
+    [statusOf(refusedStudent), statusOf(dependentPayment), statusOf(dependentReversal)], ["gone", "gone", "gone"]);
 
   // ═══════════════════════════════════════════════════════════════════════════
   console.log("\n--- 4. a server that is temporarily failing is retried until it recovers ---");

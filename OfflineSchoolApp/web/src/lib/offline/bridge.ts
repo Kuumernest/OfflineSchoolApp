@@ -27,6 +27,7 @@ export interface OutboxEntry {
   status:      string;
   attempts:    number;
   last_status: number | null;
+  last_code?:  string | null;
   last_error:  string | null;
   created_at:  string;
 }
@@ -40,13 +41,18 @@ export interface OutboxSummary {
    * nobody signed in. Absent from a main process older than this field.
    */
   mine?:   number;
+  /** Rows pinned to another configured server, preserved until switching back. */
+  otherServers?: number;
+  /** Legacy rows whose server was not recorded and could not be inferred. */
+  unknownServer?: number;
   /**
    * `owner`: whose the entry is for the account signed in — only "mine" may be
    * discarded, retried or copied (the main process refuses the rest). Absent
    * from a main process older than the field.
    */
   stuck:   Array<{
-    seq: number; method: string; path: string; last_status: number | null; last_error: string | null;
+    seq: number; method: string; path: string; last_status: number | null;
+    last_code?: string | null; last_error: string | null;
     owner?: "mine" | "other" | "none";
   }>;
   head:    OutboxSummary["stuck"][number] | null;

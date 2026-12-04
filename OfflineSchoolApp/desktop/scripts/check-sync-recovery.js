@@ -21,6 +21,10 @@
  *      yet. The record stays protected from the pull until the LAST one
  *      settles, so the screen keeps showing what was typed last.
  *
+ *   D. A first sync interrupted after one committed page. Reopening the
+ *      database must resume from that page's cursor and finish the initial
+ *      sync without skipping or duplicating documents.
+ *
  *   node scripts/check-sync-recovery.js
  */
 const fs   = require("fs");
@@ -64,6 +68,10 @@ const stubServer = () => {
     data:   { student: [], feePayment: [] },
     rule:   [],              // (method, path, body) => { status, body } | null
     health: 0,
+    pageSize: Infinity,
+    changeCalls: 0,
+    failChangeAt: 0,
+    changeCursors: [],
     tick,
   };
   const server = http.createServer((req, res) => {
@@ -76,17 +84,21 @@ const stubServer = () => {
       if (url.pathname === "/api/health") { st.health++; return send(200, { status: "ok" }); }
 
       if (url.pathname === "/api/sync/changes") {
+        st.changeCalls++;
+        if (st.changeCalls === st.failChangeAt) return send(503, { message: "interrupted pull" });
         const wanted = (url.searchParams.get("collections") || "").split(",").filter(Boolean);
         let cursors = {};
         try { cursors = JSON.parse(url.searchParams.get("cursors") || "{}"); } catch { /* none */ }
+        st.changeCursors.push(cursors);
         const collections = {};
         for (const name of wanted) {
           const after = cursors[name] ? JSON.parse(Buffer.from(cursors[name], "base64url").toString("utf8")) : null;
-          const page = (st.data[name] ?? [])
+          const remaining = (st.data[name] ?? [])
             .slice().sort((x, y) => (x.updatedAt === y.updatedAt ? String(x._id).localeCompare(String(y._id)) : x.updatedAt < y.updatedAt ? -1 : 1))
             .filter((d) => !after || d.updatedAt > after.at || (d.updatedAt === after.at && String(d._id) > after.id));
+          const page = remaining.slice(0, st.pageSize);
           collections[name] = {
-            documents: page, hasMore: false,
+            documents: page, hasMore: remaining.length > page.length,
             cursor: page.length
               ? Buffer.from(JSON.stringify({ at: page[page.length - 1].updatedAt, id: String(page[page.length - 1]._id) })).toString("base64url")
               : (cursors[name] ?? null),
@@ -360,7 +372,65 @@ const main = async () => {
     [docs.get("student", "s2")?.name ?? null, docs.get("student", "s2")?._pending ?? null], ["Bih A", false]);
   st.rule = [];
 
+  // ═══════════════════════════════════════════════════════════════════════════
+  console.log("\n--- D. resume a first sync after a process restart ---");
+  clearQueue();
+  st.data.recovery = [
+    { _id: "r1", updatedAt: "2026-04-01T00:00:00.000Z" },
+    { _id: "r2", updatedAt: "2026-04-02T00:00:00.000Z" },
+    { _id: "r3", updatedAt: "2026-04-03T00:00:00.000Z" },
+  ];
+  st.pageSize = 1;
+  st.changeCalls = 0;
+  st.changeCursors = [];
+  st.failChangeAt = 2;
+
   db.close();
+  let recoveryDb = store.open(file);
+  let recoveryDocs = store.documents(recoveryDb);
+  let recoveryQueue = outbox(recoveryDb);
+  let recoveryState = store.state(recoveryDb);
+  let recoveryMeta = store.meta(recoveryDb);
+  let recoveryApi = client({ meta: recoveryMeta });
+  recoveryApi.setServerUrl(serverUrl);
+  recoveryApi.setToken("token-u1");
+  let recoveryEngine = engine({
+    docs: recoveryDocs, queue: recoveryQueue, state: recoveryState,
+    client: recoveryApi, feedCollections: ["recovery"],
+    marks: recoveryMeta, scope: () => "recovery-server/recovery-school",
+  });
+
+  await recoveryEngine.cycle();
+  check("the interrupted pull reports an error but keeps its first page",
+    [recoveryEngine.status().phase, recoveryDocs.count("recovery"), recoveryEngine.status().initialSync],
+    ["error", 1, "pending"]);
+  const firstCursor = recoveryState.cursorFor("recovery");
+  check("that committed page has a durable cursor", Boolean(firstCursor), true);
+
+  recoveryDb.close();
+  st.failChangeAt = 0;
+  recoveryDb = store.open(file);
+  recoveryDocs = store.documents(recoveryDb);
+  recoveryQueue = outbox(recoveryDb);
+  recoveryState = store.state(recoveryDb);
+  recoveryMeta = store.meta(recoveryDb);
+  recoveryApi = client({ meta: recoveryMeta });
+  recoveryApi.setServerUrl(serverUrl);
+  recoveryApi.setToken("token-u1");
+  recoveryEngine = engine({
+    docs: recoveryDocs, queue: recoveryQueue, state: recoveryState,
+    client: recoveryApi, feedCollections: ["recovery"],
+    marks: recoveryMeta, scope: () => "recovery-server/recovery-school",
+  });
+  await recoveryEngine.cycle();
+
+  check("restart resumes from the saved cursor rather than clearing it",
+    st.changeCursors[1]?.recovery, firstCursor);
+  check("all pages arrive exactly once and initial sync completes",
+    [recoveryDocs.count("recovery"), recoveryDocs.find("recovery").map((row) => row._id).sort(), recoveryEngine.status().initialSync],
+    [3, ["r1", "r2", "r3"], "done"]);
+
+  recoveryDb.close();
   server.close();
   fs.rmSync(dir, { recursive: true, force: true });
 

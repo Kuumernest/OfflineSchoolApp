@@ -9,6 +9,14 @@ const Subject       = require("../db/models/Subject");
 const Period        = require("../db/models/Period");
 const { teachersFor } = require("../services/classSubjectTeacher.service");
 const { timetableSlotProblem } = require("../../../shared/timetableRules");
+const {
+  readIfMatch,
+  filterForVersion,
+  versionedUpdate,
+  versionedOptions,
+  sendVersionConflict,
+  sendInvalidIfMatch,
+} = require("../utils/optimisticWrite");
 
 /**
  * A lesson in a break, or taught by a teacher the class-subject assignment
@@ -510,9 +518,12 @@ router.put(
   adminOnly,
   asyncHandler(async (req, res) => {
     const { id } = req.params;
+    const precondition = readIfMatch(req);
+    if (precondition.invalid) return sendInvalidIfMatch(res);
 
     const slot = await TimetableSlot.findOne({ _id: id, ...NOT_DELETED });
     if (!slot) {
+      if (precondition.provided) return sendVersionConflict(res, null);
       return res.status(404).json({
         success: false,
         error:   "Timetable slot not found",
@@ -533,10 +544,15 @@ router.put(
     if (clientVersion !== undefined && slot.version !== Number(clientVersion)) {
       return res.status(409).json({
         success:  false,
+        code:     "VERSION_CONFLICT",
         error:    "Conflict: slot was modified by another user since you last loaded it",
         conflict: "version",
         current:  normalizeSlot(slot.toObject()),
       });
+    }
+    if (precondition.provided &&
+        new Date(slot.updatedAt).getTime() !== precondition.updatedAt.getTime()) {
+      return sendVersionConflict(res, normalizeSlot(slot.toObject()));
     }
 
     // ✅ strict=true — rejects anything not in the Mongoose enum
@@ -567,24 +583,34 @@ router.put(
       if (found.length) return conflictResponse(req, res, found);
     }
 
-    if (subjectId !== undefined) slot.subjectId = subjectId;
-    if (teacherId !== undefined) slot.teacherId = teacherId;
-    if (dayOfWeek !== undefined) slot.dayOfWeek = newDay;
-    if (periodId  !== undefined) slot.periodId  = periodId;
-    if (classId   !== undefined) slot.classId   = classId;
-    if (room      !== undefined) slot.room       = room?.trim() || null;
-
-    slot.version  += 1;
-    slot.updatedAt = new Date();
+    const updates = {
+      subjectId: newSubject,
+      teacherId: newTeacher,
+      dayOfWeek: newDay,
+      periodId: newPeriod,
+      classId: newClass,
+      room: room !== undefined ? room?.trim() || null : slot.room,
+      updatedAt: new Date(),
+    };
 
     try {
-      await slot.save();
+      const updated = await TimetableSlot.findOneAndUpdate(
+        filterForVersion({ _id: id, ...NOT_DELETED }, precondition),
+        versionedUpdate({ $set: updates, $inc: { version: 1 } }, precondition),
+        versionedOptions({ returnDocument: "after", runValidators: true }, precondition)
+      );
+      if (!updated) {
+        if (precondition.provided) {
+          const current = await TimetableSlot.findOne({ _id: id, ...NOT_DELETED }).lean();
+          return sendVersionConflict(res, current ? normalizeSlot(current) : null);
+        }
+        return res.status(404).json({ success: false, error: "Timetable slot not found" });
+      }
+      return res.json({ success: true, slot: normalizeSlot(updated.toObject()) });
     } catch (err) {
       if (isDuplicateKey(err)) return duplicateKeyResponse(res);
       throw err;
     }
-
-    res.json({ success: true, slot: normalizeSlot(slot.toObject()) });
   })
 );
 
@@ -598,20 +624,36 @@ router.delete(
   adminOnly,
   asyncHandler(async (req, res) => {
     const { id } = req.params;
+    const precondition = readIfMatch(req);
+    if (precondition.invalid) return sendInvalidIfMatch(res);
 
     const slot = await TimetableSlot.findOne({ _id: id, ...NOT_DELETED });
     if (!slot) {
+      if (precondition.provided) return sendVersionConflict(res, null);
       return res.status(404).json({
         success: false,
         error:   "Timetable slot not found",
       });
     }
 
-    slot.deletedAt = new Date();
-    slot.updatedAt = new Date();
-    slot.version  += 1;
-
-    await slot.save();
+    if (precondition.provided) {
+      const updated = await TimetableSlot.findOneAndUpdate(
+        filterForVersion({ _id: id, ...NOT_DELETED }, precondition),
+        versionedUpdate({ $set: { deletedAt: new Date() }, $inc: { version: 1 } }, precondition),
+        versionedOptions({ returnDocument: "after", runValidators: true }, precondition)
+      );
+      if (!updated) {
+        return sendVersionConflict(
+          res,
+          await TimetableSlot.findOne({ _id: id, ...NOT_DELETED }).lean()
+        );
+      }
+    } else {
+      slot.deletedAt = new Date();
+      slot.updatedAt = new Date();
+      slot.version  += 1;
+      await slot.save();
+    }
 
     res.json({ success: true, message: "Slot removed from timetable" });
   })

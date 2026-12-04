@@ -12,9 +12,8 @@
 //
 // So this says three things, in order of how much they matter:
 //
-//   BLOCKED   the server refused something and the queue has stopped. Nothing
-//             behind it is going anywhere until a person looks. This is the only
-//             state that asks for action, and it is the loudest.
+//   BLOCKED   the server refused something. Dependent changes remain held while
+//             independent work can continue; this still needs a person's action.
 //   WAITING   n changes recorded here and not yet sent. Normal offline, and
 //             reassuring rather than alarming — the number going down is the
 //             machine catching up.
@@ -113,6 +112,8 @@ export default function SyncIndicator() {
 
   const blocked = outbox?.blocked ?? 0;
   const waiting = outbox?.pending ?? 0;
+  const otherServers = outbox?.otherServers ?? 0;
+  const unknownServer = outbox?.unknownServer ?? 0;
   // Of those, the requests this account will NOT send: queued by another
   // account on this computer (sent when that person signs in here), or by
   // nobody — before the queue recorded who (sent by no account). Said, not
@@ -141,16 +142,18 @@ export default function SyncIndicator() {
   const signedOut = status?.phase === "unauthenticated" && status.sessionRejected === true;
 
   // Nothing worth saying. See the note above about always-present indicators.
-  if (!blocked && !waiting && !pullStalled && !offline && !errored && !syncing && !signedOut) return null;
+  if (!blocked && !waiting && !otherServers && !unknownServer && !pullStalled && !offline && !errored && !syncing && !signedOut) return null;
 
   const tone =
     blocked || signedOut ? "danger" :
-    offline || errored || pullStalled ? "warning" :
+    offline || errored || pullStalled || otherServers || unknownServer ? "warning" :
     "muted";
 
   const label =
     signedOut ? t("sync.signInAgainShort") :
     blocked ? t("sync.blocked", { count: blocked }) :
+    otherServers ? t("sync.heldForServer", { count: otherServers }) :
+    unknownServer ? t("sync.heldUnknownServer", { count: unknownServer }) :
     pullStalled ? t("sync.pullStalled") :
     offline ? t("sync.offline") :
     errored ? t("sync.error") :
@@ -160,7 +163,7 @@ export default function SyncIndicator() {
   const Icon =
     signedOut ? LogIn :
     blocked ? AlertTriangle :
-    pullStalled ? AlertTriangle :
+    pullStalled || otherServers || unknownServer ? AlertTriangle :
     offline ? CloudOff :
     errored ? AlertTriangle :
     RefreshCw;
@@ -199,7 +202,7 @@ export default function SyncIndicator() {
             <div className="px-4 py-3 text-xs text-gray-600">
               {/* Said plainly. "Everything here has reached the school" is the
                   sentence somebody is actually looking for. */}
-              {blocked === 0 && waiting === 0 && !pullStalled && (
+              {blocked === 0 && waiting === 0 && otherServers === 0 && unknownServer === 0 && !pullStalled && (
                 <p className="flex items-center gap-1.5 text-emerald-700">
                   <Check className="h-3.5 w-3.5" />
                   {t("sync.allSent")}
@@ -222,6 +225,8 @@ export default function SyncIndicator() {
               )}
               {otherAccounts > 0 && <p className="mt-1 text-blue-800">{t("sync.heldOtherAccount", { count: otherAccounts })}</p>}
               {ownerless > 0 && <p className="mt-1 text-blue-800">{t("sync.heldOwnerless", { count: ownerless })}</p>}
+              {otherServers > 0 && <p className="mt-1 text-blue-800">{t("sync.heldOtherServer", { count: otherServers })}</p>}
+              {unknownServer > 0 && <p className="mt-1 text-amber-700">{t("sync.heldUnknownServerBody", { count: unknownServer })}</p>}
               {offline && <p className="mt-1 text-amber-700">{t("sync.offlineBody")}</p>}
               {errored && (
                 <p className="mt-1 text-amber-700">
@@ -262,6 +267,9 @@ export default function SyncIndicator() {
                       {item.last_status === 410 && canActOn(item) && (
                         <p className="mt-1 text-xs text-amber-700">{t("sync.recordDeleted")}</p>
                       )}
+                      {item.last_code === "VERSION_CONFLICT" && canActOn(item) && (
+                        <p className="mt-1 text-xs text-amber-700">{t("sync.versionConflict")}</p>
+                      )}
                       {/* Another account's change, or one with no recorded
                           owner: read-only. The main process refuses these
                           actions too; this is so they are never offered. */}
@@ -291,7 +299,7 @@ export default function SyncIndicator() {
                         >
                           {t("sync.saveCopy")}
                         </button>
-                        {item.last_status !== 410 && (
+                        {item.last_status !== 410 && item.last_code !== "VERSION_CONFLICT" && (
                         <button
                           disabled={busy === item.seq}
                           onClick={async () => {

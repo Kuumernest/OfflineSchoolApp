@@ -30,6 +30,14 @@ const { withAssignedTeachers } = require("../services/classSubjectTeacher.servic
 const { currentYearOf } = require("../services/fees.service");
 const { calendarAcademicYear } = require("../../../shared/academicYear");
 const { examResultsCsv, examResultsCsvFileName } = require("../../../shared/examResultsCsv");
+const {
+  readIfMatch,
+  filterForVersion,
+  versionedUpdate,
+  versionedOptions,
+  sendVersionConflict,
+  sendInvalidIfMatch,
+} = require("../utils/optimisticWrite");
 
 /** The school's current year: its setting, else the calendar's. */
 const schoolYearOf = async (schoolId) => (await currentYearOf(schoolId)) || calendarAcademicYear();
@@ -862,6 +870,8 @@ router.post("/", adminOnly, asyncHandler(async (req, res) => {
 
 router.put("/:id", adminOnly, asyncHandler(async (req, res) => {
   const schoolId = resolveSchoolId(req, req.body.schoolId);
+  const precondition = readIfMatch(req);
+  if (precondition.invalid) return sendInvalidIfMatch(res);
   const {
     name, type, academicYear, term, sequenceNumber,
     startDate, endDate, description, instructions,
@@ -925,12 +935,20 @@ router.put("/:id", adminOnly, asyncHandler(async (req, res) => {
   }
 
   const exam = await Exam.findOneAndUpdate(
-    { _id: req.params.id, schoolId, deletedAt: null },
-    updates,
-    { returnDocument: 'after', runValidators: true }
+    filterForVersion({ _id: req.params.id, schoolId, deletedAt: null }, precondition),
+    versionedUpdate(updates, precondition),
+    versionedOptions({ returnDocument: 'after', runValidators: true }, precondition)
   ).lean();
 
-  if (!exam) return res.status(404).json({ message: "Exam not found" });
+  if (!exam) {
+    if (precondition.provided) {
+      return sendVersionConflict(
+        res,
+        await Exam.findOne({ _id: req.params.id, schoolId, deletedAt: null }).lean()
+      );
+    }
+    return res.status(404).json({ message: "Exam not found" });
+  }
   console.log(`✅ Exam updated: ${exam.name}`);
   return res.json({ success: true, exam });
 }));
@@ -941,6 +959,8 @@ router.put("/:id", adminOnly, asyncHandler(async (req, res) => {
 
 router.patch("/:id/status", adminOnly, asyncHandler(async (req, res) => {
   const schoolId = resolveSchoolId(req, req.body.schoolId);
+  const precondition = readIfMatch(req);
+  if (precondition.invalid) return sendInvalidIfMatch(res);
   const { status } = req.body;
 
   const validStatuses = [
@@ -956,19 +976,29 @@ router.patch("/:id/status", adminOnly, asyncHandler(async (req, res) => {
     updates.resultsPublished   = true;
     updates.resultsPublishedAt = new Date();
     updates.publishedBy        = req.user?._id;
+  }
+
+  const exam = await Exam.findOneAndUpdate(
+    filterForVersion({ _id: req.params.id, schoolId, deletedAt: null }, precondition),
+    versionedUpdate(updates, precondition),
+    versionedOptions({ returnDocument: 'after' }, precondition)
+  ).lean();
+
+  if (!exam) {
+    if (precondition.provided) {
+      return sendVersionConflict(
+        res,
+        await Exam.findOne({ _id: req.params.id, schoolId, deletedAt: null }).lean()
+      );
+    }
+    return res.status(404).json({ message: "Exam not found" });
+  }
+  if (status === "published") {
     await ResultSummary.updateMany(
       { examId: req.params.id, schoolId },
       { isPublished: true, publishedAt: new Date() }
     );
   }
-
-  const exam = await Exam.findOneAndUpdate(
-    { _id: req.params.id, schoolId, deletedAt: null },
-    updates,
-    { returnDocument: 'after' }
-  ).lean();
-
-  if (!exam) return res.status(404).json({ message: "Exam not found" });
   console.log(`✅ Exam status → ${status}: ${exam.name}`);
   return res.json({ success: true, exam });
 }));
@@ -979,14 +1009,24 @@ router.patch("/:id/status", adminOnly, asyncHandler(async (req, res) => {
 
 router.delete("/:id", adminOnly, asyncHandler(async (req, res) => {
   const schoolId = resolveSchoolId(req, req.query.schoolId);
+  const precondition = readIfMatch(req);
+  if (precondition.invalid) return sendInvalidIfMatch(res);
 
   const exam = await Exam.findOneAndUpdate(
-    { _id: req.params.id, schoolId, deletedAt: null },
-    { deletedAt: new Date(), status: "archived" },
-    { returnDocument: 'after' }
+    filterForVersion({ _id: req.params.id, schoolId, deletedAt: null }, precondition),
+    versionedUpdate({ deletedAt: new Date(), status: "archived" }, precondition),
+    versionedOptions({ returnDocument: 'after' }, precondition)
   ).lean();
 
-  if (!exam) return res.status(404).json({ message: "Exam not found" });
+  if (!exam) {
+    if (precondition.provided) {
+      return sendVersionConflict(
+        res,
+        await Exam.findOne({ _id: req.params.id, schoolId, deletedAt: null }).lean()
+      );
+    }
+    return res.status(404).json({ message: "Exam not found" });
+  }
 
   /*
    * The sequence's continuous assessment goes with its paper.
@@ -1149,6 +1189,8 @@ router.put(
   adminOnly,
   asyncHandler(async (req, res) => {
     const schoolId = resolveSchoolId(req, req.body.schoolId);
+    const precondition = readIfMatch(req);
+    if (precondition.invalid) return sendInvalidIfMatch(res);
     const { maxScore, passMark, weight, teacherId, isPractical, isTheory, isOral } = req.body;
 
     const updates = {};
@@ -1177,11 +1219,20 @@ router.put(
     }
 
     const es = await ExamSubject.findOneAndUpdate(
-      { _id: req.params.id, examId: req.params.examId, schoolId, deletedAt: null },
-      updates,
-      { returnDocument: 'after', runValidators: true }
+      filterForVersion({
+        _id: req.params.id, examId: req.params.examId, schoolId, deletedAt: null,
+      }, precondition),
+      versionedUpdate(updates, precondition),
+      versionedOptions({ returnDocument: 'after', runValidators: true }, precondition)
     ).lean();
-    if (!es) return res.status(404).json({ message: "Exam subject not found" });
+    if (!es) {
+      if (precondition.provided) {
+        return sendVersionConflict(res, await ExamSubject.findOne({
+          _id: req.params.id, examId: req.params.examId, schoolId, deletedAt: null,
+        }).lean());
+      }
+      return res.status(404).json({ message: "Exam subject not found" });
+    }
 
     // A changed coefficient or maxScore makes already-computed averages stale.
     // Recomputing silently would rewrite results an admin may have published,
