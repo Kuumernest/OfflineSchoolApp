@@ -47,6 +47,11 @@ const reads = [
   ...require("./handlers/attendance"),
   ...require("./handlers/exams"),
   ...require("./handlers/results"),
+  ...require("./handlers/periodResults"),
+  ...require("./handlers/adminStats"),
+  ...require("./handlers/classSubjects"),
+  ...require("./handlers/studentOverview"),
+  ...require("./handlers/interventions"),
   ...require("./handlers/announcements"),
   ...require("./handlers/templates"),
   ...require("./handlers/settings"),
@@ -56,6 +61,7 @@ const reads = [
   // Student intelligence, computed locally by shared/intelligence — the same
   // functions the server calls, over this machine's mirrored rows.
   ...require("./handlers/intelligence"),
+  ...require("./handlers/intelligenceReads"),
   // Messaging: a read-through cache of what the server showed this account,
   // and sends queued when it cannot be reached. Asynchronous — see the file.
   ...require("./handlers/messages"),
@@ -136,6 +142,8 @@ const handle = (req, ctx) => {
       // body it would rather the server validated — and that has to fall through
       // to the network rather than return a subtly different answer.
       if (!result) return null;
+
+      if (result.localResponse) return result.localResponse;
 
       // An asynchronous read (handlers/messages.js asks the server first) fails
       // the same way a synchronous one does: to the network, said out loud.

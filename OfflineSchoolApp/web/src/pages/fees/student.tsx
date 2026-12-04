@@ -108,9 +108,10 @@ export default function StudentFeeAccountPage() {
         reference:    form.reference.trim() || null,
         note:         form.note.trim() || null,
       };
-      return recordPayment({ _id: attemptId(payload), ...payload });
+      return recordPayment({ _id: attemptId.forAttempt(payload), ...payload });
     },
     onSuccess: async ({ payment }) => {
+      attemptId.created();
       // Recorded on this desktop and not yet on the server: the receipt that
       // can be printed now is provisional, and the bursar should know before
       // handing it over.

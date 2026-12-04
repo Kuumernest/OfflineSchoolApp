@@ -87,6 +87,21 @@ if (mod) {
   finally { Object.defineProperty(globalThis, "crypto", { configurable: true, value: real }); }
 }
 
+console.log("--- payment and expense attempts ---");
+const attemptHook = read("src/hooks/useAttemptId.ts");
+check("the attempt hook uses the shared success-resettable id manager",
+  /createIds\(\)/.test(attemptHook), true);
+for (const [label, file] of [
+  ["payment", "src/pages/fees/student.tsx"],
+  ["expense", "src/pages/finance/expenses.tsx"],
+]) {
+  const source = read(file);
+  check(`${label} id is kept for the identical retry`,
+    /attemptId\.forAttempt\(payload\)/.test(source), true);
+  check(`${label} success rotates the id for the next identical record`,
+    /onSuccess:[\s\S]*?attemptId\.created\(\)/.test(source), true);
+}
+
 console.log("--- the services send it ---");
 const classSvc = read("src/services/class.service.ts");
 check("createClass posts with an id",

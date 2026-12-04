@@ -66,7 +66,7 @@ const studentsOfClass = (docs, { schoolId, classId }) =>
  * endpoint's $set touches are changed.
  */
 const markFor = (docs, { schoolId, classId, subjectId, periodId, studentId, date, status, note, by }) => {
-  const _id = attendanceId({ schoolId, classId, subjectId, studentId, date });
+  const _id = attendanceId({ schoolId, classId, subjectId, periodId, studentId, date });
   const now = new Date().toISOString();
 
   // _pending is added when a row is read, not a field of the document — see the
@@ -152,6 +152,7 @@ module.exports = [
      * register in which no id belongs to the class.
      */
     handler: ({ body }, { docs, session }) => {
+      if (!session?.permissions?.includes("attendance.mark")) return null;
       const schoolId = body.schoolId ? String(body.schoolId).trim() : session?.schoolId;
       if (!schoolId) return null;
 
@@ -229,6 +230,7 @@ module.exports = [
      * would stop the outbox.
      */
     handler: ({ body }, { docs, session }) => {
+      if (!session?.permissions?.includes("attendance.mark")) return null;
       const schoolId = body.schoolId ? String(body.schoolId).trim() : session?.schoolId;
       if (!schoolId) return null;
 

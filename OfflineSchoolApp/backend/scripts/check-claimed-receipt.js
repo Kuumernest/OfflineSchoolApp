@@ -32,6 +32,7 @@ const express  = require("express");
 const mongoose = require("mongoose");
 const jwt      = require("jsonwebtoken");
 const path     = require("path");
+const { formatDeviceReceipt, parseDeviceReceipt } = require("../../shared/receipts");
 
 const ROOT = path.join(__dirname, "..");
 const SRC  = path.join(ROOT, "src");
@@ -41,6 +42,12 @@ const ok = (label, cond, detail) => {
   if (cond) { pass++; console.log(`  ok   ${label}`); }
   else { fail++; console.log(`  FAIL ${label}${detail ? `\n       ${detail}` : ""}`); }
 };
+
+const slashYearReceipt = formatDeviceReceipt("2026/2027", "CB6F", 41);
+ok("a console slash-year formats and parses as a device receipt",
+  slashYearReceipt === "RCT-2026-2027-CB6F-0041" &&
+  parseDeviceReceipt(slashYearReceipt, "2026/2027")?.seq === 41,
+  slashYearReceipt);
 
 (async () => {
   process.env.JWT_SECRET = process.env.JWT_SECRET || "test-only-secret";

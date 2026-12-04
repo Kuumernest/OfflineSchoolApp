@@ -134,6 +134,17 @@ const main = () => {
   console.log("--- declined to the server ---");
   ctx.session = { ...session, permissions: ["students.view"] };
   check("no fees.view: declined", receipt(payment._id), null);
+  const queuedBeforeDeniedWrites = queue.all().length;
+  check("no fees.manage: payment is not recorded locally",
+    call("POST", "/api/fees/payments", { body: {
+      schoolId: "S1", studentId: "kid-a", academicYear: YEAR, amount: 1000,
+    } }), null);
+  check("no expenses.manage: expense is not recorded locally",
+    call("POST", "/api/finance/expenses", { body: {
+      schoolId: "S1", categoryId: "cat-1", amount: 1000,
+    } }), null);
+  check("unauthorized money writes do not enter the outbox",
+    queue.all().length, queuedBeforeDeniedWrites);
   ctx.session = session;
   check("another school's id in the query: declined",
     call("GET", `/api/fees/receipt/${payment._id}`, { query: { schoolId: "S2" } }), null);

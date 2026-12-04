@@ -123,6 +123,13 @@ export default function SyncIndicator() {
   const otherAccounts = outbox?.mine === undefined
     ? 0
     : Math.max(0, waiting + blocked - outbox.mine - ownerless);
+  const heldCollections = [...new Set((status?.heldBack ?? [])
+    .map((row) => row.split("/")[0])
+    .filter(Boolean))].sort();
+  const refusedCollections = [...new Set((status?.refused ?? [])
+    .map((row) => row.collection)
+    .filter(Boolean))].sort();
+  const pullStalled = heldCollections.length > 0 || refusedCollections.length > 0;
   const offline = status?.phase === "offline";
   // The server answered, but with a fault or a refusal of the whole pull. Shown
   // like offline: it was reported as "idle" before, so it showed nothing.
@@ -134,16 +141,17 @@ export default function SyncIndicator() {
   const signedOut = status?.phase === "unauthenticated" && status.sessionRejected === true;
 
   // Nothing worth saying. See the note above about always-present indicators.
-  if (!blocked && !waiting && !offline && !errored && !syncing && !signedOut) return null;
+  if (!blocked && !waiting && !pullStalled && !offline && !errored && !syncing && !signedOut) return null;
 
   const tone =
     blocked || signedOut ? "danger" :
-    offline || errored ? "warning" :
+    offline || errored || pullStalled ? "warning" :
     "muted";
 
   const label =
     signedOut ? t("sync.signInAgainShort") :
     blocked ? t("sync.blocked", { count: blocked }) :
+    pullStalled ? t("sync.pullStalled") :
     offline ? t("sync.offline") :
     errored ? t("sync.error") :
     syncing ? t("sync.syncing") :
@@ -152,6 +160,7 @@ export default function SyncIndicator() {
   const Icon =
     signedOut ? LogIn :
     blocked ? AlertTriangle :
+    pullStalled ? AlertTriangle :
     offline ? CloudOff :
     errored ? AlertTriangle :
     RefreshCw;
@@ -190,7 +199,7 @@ export default function SyncIndicator() {
             <div className="px-4 py-3 text-xs text-gray-600">
               {/* Said plainly. "Everything here has reached the school" is the
                   sentence somebody is actually looking for. */}
-              {blocked === 0 && waiting === 0 && (
+              {blocked === 0 && waiting === 0 && !pullStalled && (
                 <p className="flex items-center gap-1.5 text-emerald-700">
                   <Check className="h-3.5 w-3.5" />
                   {t("sync.allSent")}
@@ -198,6 +207,19 @@ export default function SyncIndicator() {
               )}
               {signedOut && <p className="mb-1 font-semibold text-danger-text">{t("sync.signInAgainBody")}</p>}
               {waiting > 0 && <p>{t("sync.waitingBody", { count: waiting })}</p>}
+              {heldCollections.length > 0 && (
+                <p className="mt-1 text-amber-700">
+                  {t("sync.heldRows", {
+                    count: status?.heldBack?.length ?? 0,
+                    collections: heldCollections.join(", "),
+                  })}
+                </p>
+              )}
+              {refusedCollections.length > 0 && (
+                <p className="mt-1 text-amber-700">
+                  {t("sync.refusedCollections", { collections: refusedCollections.join(", ") })}
+                </p>
+              )}
               {otherAccounts > 0 && <p className="mt-1 text-blue-800">{t("sync.heldOtherAccount", { count: otherAccounts })}</p>}
               {ownerless > 0 && <p className="mt-1 text-blue-800">{t("sync.heldOwnerless", { count: ownerless })}</p>}
               {offline && <p className="mt-1 text-amber-700">{t("sync.offlineBody")}</p>}

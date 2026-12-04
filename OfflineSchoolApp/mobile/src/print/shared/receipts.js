@@ -57,6 +57,9 @@ const DEVICE_RECEIPT = /^RCT-(\d{4}-\d{4})-([0-9A-F]{4})-(\d{4,})$/;
 /** A server-issued number, for telling the two apart when reconciling. */
 const SERVER_RECEIPT = /^RCT-(\d{4}-\d{4})-(\d{4,})$/;
 
+const normalizeAcademicYear = (academicYear) =>
+  String(academicYear).replace(/^(\d{4})\/(\d{4})$/, "$1-$2");
+
 /**
  * Is this a receipt number a device issued for this academic year?
  *
@@ -73,7 +76,7 @@ const parseDeviceReceipt = (value, academicYear) => {
   // The year inside the number must be the year the payment claims. Otherwise a
   // client could file a payment under one year carrying a number that reads as
   // another, and the year is what the counter and every report are keyed by.
-  if (match[1] !== String(academicYear)) return null;
+  if (match[1] !== normalizeAcademicYear(academicYear)) return null;
 
   return { code: match[2], seq: Number(match[3]) };
 };
@@ -90,7 +93,7 @@ const isServerReceipt = (value) =>
  * @param {number} seq           this device's own count, from 1
  */
 const formatDeviceReceipt = (academicYear, deviceCode, seq) =>
-  `RCT-${academicYear}-${String(deviceCode).toUpperCase()}-${String(seq).padStart(4, "0")}`;
+  `RCT-${normalizeAcademicYear(academicYear)}-${String(deviceCode).toUpperCase()}-${String(seq).padStart(4, "0")}`;
 
 /** Was this issued by a device, whatever its year? */
 const isDeviceReceipt = (value) =>

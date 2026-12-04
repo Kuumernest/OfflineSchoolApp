@@ -45,6 +45,7 @@ const rows = {
   ],
   studentApplication: [
     { _id: "a1", schoolId: "S1", status: "pending", studentName: "Ada" },
+    { _id: "a-approved", schoolId: "S1", status: "approved", studentName: "Bea" },
   ],
 };
 
@@ -61,7 +62,10 @@ const ctx = {
     },
     tx: (fn) => fn(),
   },
-  session: { userId: "admin-1", schoolId: "S1" },
+  session: {
+    userId: "admin-1", schoolId: "S1",
+    permissions: ["students.manage", "students.admit", "students.delete"],
+  },
   queue: { add: (r) => ({ seq: 1, duplicate: false }) },
 };
 
@@ -75,6 +79,11 @@ const check = (what, got, want) => {
 const call = (method, path, body = {}) => api.handle({ method, path, query: {}, body }, ctx);
 
 // ── suspend ──────────────────────────────────────────────────────────────────
+check("a session without students.manage cannot suspend a pupil locally",
+  api.handle({ method: "PATCH", path: "/api/admin/students/p1/suspend", query: {}, body: {} }, {
+    ...ctx, session: { ...ctx.session, permissions: [] },
+  }),
+  null);
 const suspended = call("PATCH", "/api/admin/students/p1/suspend");
 check("suspend writes the record suspended",
   [suspended !== null, rows.student[0].status, rows.student[0].isActive],
@@ -108,28 +117,21 @@ check("move within the school lands",
   [moved !== null, rows.student[0].classId, rows.student[0].className],
   [true, "c2", "P5"]);
 
-// ── approve (application path) ───────────────────────────────────────────────
+// ── approve (server creates login credentials and sends email) ───────────────
 const approved = call("PUT", "/api/admin/students/a1/approve", { classId: "c1" });
-check("approve promotes the pending application",
-  [approved !== null, rows.studentApplication[0].status, rows.studentApplication[0].classId],
-  [true, "approved", "c1"]);
-check("re-approving answers the replay, not a conflict",
-  [approved.data.replay, approved.status],
-  [undefined, 200]);
-
-// a second approval of the now-approved record is the replay answer
-const again = call("PUT", "/api/admin/students/a1/approve", { classId: "c1" });
-check("the replayed approval answers replay:true",
-  [again !== null, again.data.replay], [true, true]);
+check("approval falls through to the server without changing the pending application",
+  [approved, rows.studentApplication[0].status, rows.studentApplication[0].classId],
+  [null, "pending", undefined]);
 
 // ── reject ───────────────────────────────────────────────────────────────────
 rows.studentApplication.push({ _id: "a2", schoolId: "S1", status: "pending", studentName: "BTree" });
 const rejected = call("PUT", "/api/admin/students/a2/reject", { reason: "Duplicate" });
+const rejectedApplication = rows.studentApplication.find((row) => row._id === "a2");
 check("reject stamps reason and status",
-  [rows.studentApplication[1].status, rows.studentApplication[1].rejectionReason],
+  [rejectedApplication.status, rejectedApplication.rejectionReason],
   ["rejected", "Duplicate"]);
 check("reject of an approved record declines",
-  call("PUT", "/api/admin/students/a1/reject", { reason: "x" }), null);
+  call("PUT", "/api/admin/students/a-approved/reject", { reason: "x" }), null);
 
 // ── withdraw (DELETE) ────────────────────────────────────────────────────────
 const gone = call("DELETE", "/api/admin/students/p1");
@@ -240,7 +242,10 @@ const { open, documents } = require("../src/main/db/store");
 const db = open(":memory:");
 const realCtx = {
   docs: documents(db),
-  session: { userId: "admin-1", schoolId: "S1" },
+  session: {
+    userId: "admin-1", schoolId: "S1",
+    permissions: ["students.manage", "students.admit", "students.delete"],
+  },
   queue: { add: (r) => ({ seq: 1, duplicate: false }) },
 };
 
@@ -272,10 +277,10 @@ check("real store: own-school pupil suspends and queues",
   [true, "suspended", false]);
 check("real store: a foreign class is not a destination",
   realCall("PATCH", "/api/admin/students/p1/move", { classId: "cX" }), null);
-check("real store: application lookup with school clause approves",
-  [realCall("PUT", "/api/admin/students/a1/approve", { classId: "c1" }) !== null,
+check("real store: admission approval remains online-only",
+  [realCall("PUT", "/api/admin/students/a1/approve", { classId: "c1" }),
    realCtx.docs.get("studentApplication", "a1").status],
-  [true, "approved"]);
+  [null, "pending"]);
 
 console.log(failed === 0 ? "REAL STORE: ALL PASS" : `REAL STORE: ${failed} FAILURE(S)`);
 process.exit(failed === 0 ? 0 : 1);

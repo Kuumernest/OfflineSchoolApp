@@ -191,6 +191,7 @@ module.exports = [
 
       const school = docs.get("school", schoolId);
       if (!school) return null;
+      const includeLogo = ["1", "true"].includes(String(query.includeLogo ?? "").toLowerCase());
 
       const info = {
         // B5: the school's current year, by the server's rule.
@@ -208,6 +209,11 @@ module.exports = [
         motto:              school.motto               || null,
         schoolType:         school.schoolType          || "primary",
         termSystem:         school.termSystem          || "trimester",
+        defaultLanguage:    school.defaultLanguage    || "en",
+        settings: {
+          academicYear:      school.settings?.academicYear      ?? null,
+          studentAgeRanges:  school.settings?.studentAgeRanges  ?? null,
+        },
         registrationNumber: school.registrationNumber  || null,
         // The delegations the report-card header prints down its margins.
         region:             school.region              || null,
@@ -227,7 +233,8 @@ module.exports = [
         applicationsOpen:   school.applicationsOpen    ?? true,
         isActive:           school.isActive            ?? true,
         updatedAt:          school.updatedAt            || null,
-        logoLen:            school.logoBase64?.length   ?? school.logoLen ?? 0,
+        logo:               includeLogo ? school.logo ?? null : null,
+        logoLen:            school.logo?.length         ?? school.logoBase64?.length ?? school.logoLen ?? 0,
       };
 
       return ok({ school: info });

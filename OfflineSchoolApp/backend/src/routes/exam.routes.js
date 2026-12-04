@@ -1127,7 +1127,7 @@ router.post("/:examId/subjects", adminOnly, asyncHandler(async (req, res) => {
    * ensureCaExam is.
    */
   if (exam.type !== "ca") {
-    await sequenceAssessment.mirrorSubjectToCa(exam, es)
+    await sequenceAssessment.mirrorSubjectToCa(exam, es, req.body.caSubjectId || null)
       .catch((err) => console.error("[exams] CA subject not mirrored:", err.message));
   }
 

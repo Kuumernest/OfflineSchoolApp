@@ -425,7 +425,7 @@ async function ensureCaExam({ paper, settings = null, userId = null, caExamId = 
  * A subject attached to the paper after the CA was created would otherwise be
  * markable in one half of the sequence and not the other.
  */
-async function mirrorSubjectToCa(paper, examSubject) {
+async function mirrorSubjectToCa(paper, examSubject, caSubjectId = null) {
   const caExam = await findCaExam(paper);
   if (!caExam) return null;
 
@@ -437,7 +437,7 @@ async function mirrorSubjectToCa(paper, examSubject) {
 
   const { v4: uuidv4 } = require("uuid");
   return ExamSubject.create({
-    _id:              uuidv4(),
+    _id:              caSubjectId || uuidv4(),
     examId:           caExam._id,
     subjectId:        examSubject.subjectId,
     classId:          examSubject.classId,

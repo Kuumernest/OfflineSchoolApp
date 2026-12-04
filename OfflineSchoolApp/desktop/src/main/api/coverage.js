@@ -212,6 +212,357 @@ const ONLINE_ONLY = [
     endpoint: "DELETE /documents/guardian-access/:id",
     because: "As above — withdrawing access must not wait in a queue.",
   },
+  {
+    endpoint: "GET /admin/action-items",
+    because:
+      "The overdue-fees item includes the number of families, derived from " +
+      "GuardianAccess. That collection is deliberately not mirrored, and " +
+      "shared guardian names, emails or phone numbers are not a safe substitute; " +
+      "a partial bell would hide school actions or miscount families.",
+  },
+  {
+    endpoint: "GET /sync/overwrites/mine",
+    because:
+      "SyncOverwrite is an instruction for one specific device, not state to " +
+      "mirror. Its result must come from the server rather than a stale local copy.",
+  },
+  {
+    endpoint: "GET /explorations/activities",
+    because:
+      "The response combines the shipped catalog with active school-added " +
+      "activities. ExplorationActivity is deliberately excluded from the sync " +
+      "feed, so a local answer could silently omit activities the school added.",
+  },
+  {
+    endpoint: "GET /students/:id/history",
+    because:
+      "StudentChangeLog contains previous values of sensitive pupil fields and " +
+      "is deliberately not mirrored. The change history must be fetched from " +
+      "the server rather than reconstructed from the current student row.",
+  },
+  {
+    endpoint: "GET /teacher/my-classes",
+    because:
+      "The server derives this list from a teacher's assignments and subjects. " +
+      "The sync feed deliberately does not mirror those collections to teacher " +
+      "accounts, so the exact assigned-class list is unavailable offline.",
+  },
+  {
+    endpoint: "GET /gate/authorizations",
+    because:
+      "GateAuthorization is deliberately excluded from the sync feed; access " +
+      "grants must be read from the server rather than a potentially stale copy.",
+  },
+  {
+    endpoint: "GET /gate/history",
+    because:
+      "GateEvent is deliberately excluded from the sync feed because scans are " +
+      "live safeguarding records; the history must come from the server.",
+  },
+  {
+    endpoint: "GET /gate/search",
+    because:
+      "Gate search is authorized by gate.scan, not the student-roster permission. " +
+      "The device cannot assume it has the student fields needed to reproduce the search.",
+  },
+  {
+    endpoint: "GET /gate/snapshot",
+    because:
+      "The snapshot includes GateAuthorization rows, which are deliberately not " +
+      "mirrored; an offline snapshot could miss a revoked or newly-issued pass.",
+  },
+  {
+    endpoint: "GET /gate/verify/:id",
+    because:
+      "Verification combines the student's gate card with live fee-compliance " +
+      "facts. The gate.verify capability does not guarantee those source rows " +
+      "are present in this machine's mirror.",
+  },
+  {
+    endpoint: "POST /gate/authorizations",
+    because:
+      "Issuing a pass changes a safeguarding grant that is deliberately not " +
+      "mirrored; it must not appear successful before the server records it.",
+  },
+  {
+    endpoint: "POST /gate/authorizations/:id/revoke",
+    because:
+      "Revocation must take effect on the server immediately. GateAuthorization " +
+      "is deliberately not mirrored, so a local queued revoke could leave a " +
+      "pass active while the screen says it was withdrawn.",
+  },
+  {
+    endpoint: "POST /gate/scan",
+    because:
+      "The server deduplicates scans, records live GateEvent history, and may " +
+      "notify a guardian. A queued local success cannot reproduce those effects " +
+      "or the server's compliance response.",
+  },
+  {
+    endpoint: "GET /templates/layout",
+    because:
+      "The layout is stored in ReportTemplateVersion, a collection the sync " +
+      "feed deliberately excludes; it cannot be reconstructed from templates.",
+  },
+  {
+    endpoint: "GET /templates/layout/versions",
+    because:
+      "ReportTemplateVersion is deliberately excluded from the sync feed, so " +
+      "version history must be fetched from the server.",
+  },
+  {
+    endpoint: "PUT /templates/layout",
+    because:
+      "Updating the layout creates immutable ReportTemplateVersion history, " +
+      "which this machine does not mirror and cannot safely version locally.",
+  },
+  {
+    endpoint: "POST /templates/presets/:id/use",
+    because:
+      "Applying a preset writes the server's built-in report HTML and CSS into " +
+      "a template. Those layout assets are not shared with the desktop, so it " +
+      "cannot create the same template locally.",
+  },
+  {
+    endpoint: "GET /insights/pilot",
+    because:
+      "IntelligencePilot is deliberately excluded from the sync feed so each " +
+      "validation exercise has one authoritative record on the server.",
+  },
+  {
+    endpoint: "GET /insights/pilot/:id/report",
+    because:
+      "The report reads the server-only IntelligencePilot record and its " +
+      "validation findings; neither is mirrored to classroom devices.",
+  },
+  {
+    endpoint: "GET /insights/pilot/evidence",
+    because:
+      "Pilot evidence is scoped to the server-only IntelligencePilot record; " +
+      "the pilot's authoritative evidence set is not mirrored.",
+  },
+  {
+    endpoint: "GET /insights/pilot/history",
+    because:
+      "Pilot history is server-owned validation state. IntelligencePilot is " +
+      "deliberately excluded from the sync feed.",
+  },
+  {
+    endpoint: "GET /insights/pilot/preflight",
+    because:
+      "Preflight evaluates the server's current validation-pilot state; " +
+      "IntelligencePilot is deliberately not mirrored.",
+  },
+  {
+    endpoint: "PATCH /insights/pilot/:id",
+    because:
+      "Changing a validation pilot mutates its single server-owned record; " +
+      "IntelligencePilot is deliberately excluded from the sync feed.",
+  },
+  {
+    endpoint: "PATCH /insights/pilot/:id/findings/:id",
+    because:
+      "A finding changes the server-owned validation record, which is not " +
+      "mirrored. Offline edits could conflict with the official pilot decision.",
+  },
+  {
+    endpoint: "POST /insights/pilot",
+    because:
+      "A validation pilot is the one authoritative server-side exercise, not " +
+      "a classroom record; IntelligencePilot is deliberately not mirrored.",
+  },
+  {
+    endpoint: "POST /insights/pilot/:id/findings",
+    because:
+      "Pilot findings belong to the server-owned validation record; that record " +
+      "is deliberately excluded from the sync feed.",
+  },
+  {
+    endpoint: "GET /insights/student/:id/development-plans",
+    because:
+      "DevelopmentPlan is deliberately excluded from the sync feed because it " +
+      "contains pupil reflections, adaptations and constraints; plans are read online.",
+  },
+  {
+    endpoint: "POST /insights/student/:id/development-plans",
+    because:
+      "Creating a plan writes to DevelopmentPlan, which is deliberately not " +
+      "mirrored; an offline plan cannot be read back with the server's viewer policy.",
+  },
+  {
+    endpoint: "PATCH /insights/student/:id/development-plans/:id",
+    because:
+      "Plan actions update DevelopmentPlan, which is deliberately excluded from " +
+      "the sync feed and cannot be safely edited from a stale local copy.",
+  },
+  {
+    endpoint: "POST /insights/student/:id/development-plans/:id/milestones/:id",
+    because:
+      "Milestone transitions mutate DevelopmentPlan, a deliberately unmirrored " +
+      "record with pupil reflections and constraints.",
+  },
+  {
+    endpoint: "POST /insights/student/:id/development-plans/:id/review",
+    because:
+      "A plan review changes the server-owned DevelopmentPlan record and relies " +
+      "on its current system assessment; that record is deliberately not mirrored.",
+  },
+  {
+    endpoint: "GET /insights/student/:id/profile",
+    because:
+      "The response includes the pupil's prior StrengthProfileSnapshot history, " +
+      "which the sync feed deliberately excludes.",
+  },
+  {
+    endpoint: "GET /insights/student/:id/profile/changes",
+    because:
+      "Comparing with the prior profile requires StrengthProfileSnapshot rows, " +
+      "which are deliberately not mirrored.",
+  },
+  {
+    endpoint: "GET /insights/student/:id/development",
+    because:
+      "Development history is built from dated StrengthProfileSnapshot rows; " +
+      "that longitudinal record is deliberately kept on the server.",
+  },
+  {
+    endpoint: "GET /insights/student/:id/development/guidance",
+    because:
+      "Guidance depends on the dated development history in StrengthProfileSnapshot, " +
+      "which the sync feed deliberately excludes.",
+  },
+  {
+    endpoint: "GET /insights/student/:id/learning-changes",
+    because:
+      "The comparison and timeline use LearningEvidenceSnapshot history, which " +
+      "is deliberately not mirrored.",
+  },
+  {
+    endpoint: "POST /insights/student/:id/learning-evidence/rebuild",
+    because:
+      "Rebuilding persists an immutable LearningEvidenceSnapshot; that record " +
+      "is deliberately excluded from the sync feed.",
+  },
+  {
+    endpoint: "POST /insights/student/:id/profile/rebuild",
+    because:
+      "Rebuilding persists an immutable StrengthProfileSnapshot, which the " +
+      "sync feed deliberately excludes.",
+  },
+  {
+    endpoint: "POST /insights/student/:id/profile/snapshot",
+    because:
+      "Taking a profile snapshot writes server-owned longitudinal history; " +
+      "StrengthProfileSnapshot is deliberately not mirrored.",
+  },
+  {
+    endpoint: "GET /insights/student/:id/explorations",
+    because:
+      "The response applies the pupil's sharing choices to ExplorationReflection. " +
+      "Those private reflections are deliberately excluded from the sync feed.",
+  },
+  {
+    endpoint: "GET /super-admin/audit",
+    because:
+      "AuditLog is deliberately excluded from every device mirror; platform " +
+      "audit history must be read from its authoritative server-side store.",
+  },
+  {
+    endpoint: "GET /super-admin/intelligence/calibration",
+    because:
+      "Calibration includes the server-only IntelligencePilot records, which " +
+      "are deliberately excluded from the sync feed.",
+  },
+  {
+    endpoint: "GET /insights/review-cases",
+    because:
+      "The review queue consumes server-owned IntelligenceAnalysisRun reports, " +
+      "which are deliberately not mirrored; this surface reads the current run online.",
+  },
+  {
+    endpoint: "GET /super-admin/admins",
+    because:
+      "Platform administrator accounts are global records. A super_admin has " +
+      "no school-local sync scope, so this directory is not present on the device.",
+  },
+  {
+    endpoint: "GET /super-admin/dashboard",
+    because:
+      "This dashboard aggregates every school's platform data. Super-admin " +
+      "sessions have no school-local sync scope, so the complete cohort is absent offline.",
+  },
+  {
+    endpoint: "GET /super-admin/filters",
+    because:
+      "The platform filter options span all schools and years; a super_admin " +
+      "has no school-local sync scope from which to build them.",
+  },
+  {
+    endpoint: "GET /super-admin/performance",
+    because:
+      "The comparison aggregates schools across the platform, while the desktop " +
+      "sync scope is school-local and unavailable to a super_admin session.",
+  },
+  {
+    endpoint: "GET /super-admin/schools",
+    because:
+      "The school directory and its cross-school counts are platform data. A " +
+      "super_admin has no school-local sync scope, so the directory is not mirrored.",
+  },
+  {
+    endpoint: "GET /super-admin/schools/:id",
+    because:
+      "The school detail joins platform-wide staff and audit data; those sources " +
+      "are not available in a super_admin's schoolless local sync scope.",
+  },
+  {
+    endpoint: "PATCH /super-admin/admins/:id",
+    because:
+      "Platform administrator account changes require the live control plane and " +
+      "its audit trail; neither is part of school-local sync.",
+  },
+  {
+    endpoint: "PATCH /super-admin/schools/:id",
+    because:
+      "Changing a school's platform identity must update the authoritative " +
+      "school record and platform audit trail, not a local school mirror.",
+  },
+  {
+    endpoint: "POST /super-admin/admins",
+    because:
+      "Creating a platform administrator is a global account operation with " +
+      "credential delivery and audit requirements; it cannot be queued offline.",
+  },
+  {
+    endpoint: "POST /super-admin/admins/:id/reset-password",
+    because:
+      "The server generates, hashes and emails the new credential. A local " +
+      "password cannot match the platform account.",
+  },
+  {
+    endpoint: "POST /super-admin/schools",
+    because:
+      "Creating a school also initializes server-side school services and audit " +
+      "records; those platform operations are not available in the local mirror.",
+  },
+  {
+    endpoint: "POST /super-admin/schools/:id/activate",
+    because:
+      "Activation changes whether the platform serves the school. It must take " +
+      "effect on the authoritative server rather than wait in an offline queue.",
+  },
+  {
+    endpoint: "POST /super-admin/schools/:id/deactivate",
+    because:
+      "Deactivation is the platform's immediate sign-in and service off-switch; " +
+      "a queued local action would leave the school active while reporting otherwise.",
+  },
+  {
+    endpoint: "POST /super-admin/schools/:id/enter",
+    because:
+      "Entering a school is a live platform context operation and records an " +
+      "audit event; it has no local state to replay.",
+  },
 
   // ── It is a file ────────────────────────────────────────────────────────
   {
@@ -354,7 +705,7 @@ const ONLINE_ONLY = [
 
   // ── Pupil records: the writes that carry a credential or a minted number ──
   //
-  // The record writes themselves — suspend, restore, move, approve, reject,
+  // The record writes themselves — suspend, restore, move, reject,
   // withdraw — ARE answered offline, in writes/students.js. What remains here
   // is the part of the lifecycle that only the server can do honestly.
   {
@@ -366,6 +717,14 @@ const ONLINE_ONLY = [
       "the renumber route for exactly this reason — and the temporary password " +
       "the response carries, which the office hands to the parent as the child's " +
       "login. A local answer would show a credential the server will replace.",
+  },
+  {
+    endpoint: "PUT /admin/students/:id/approve",
+    because:
+      "Approval creates the student's login, enrollment number and fees, then " +
+      "emails the temporary password. These effects and the credentials exist " +
+      "only after the server completes the approval, so the desktop must require " +
+      "a connection rather than show a success for a pending queue entry.",
   },
   {
     endpoint: "POST /students/:id/reset-password",
@@ -536,8 +895,139 @@ const ONLINE_ONLY = [
       "computed from the server's state at REPLAY time.",
   },
 
+  // ── Intelligence: inputs and history the feed deliberately omits ─────────
+  {
+    endpoint: "GET /insights/student/:id/consistency",
+    because:
+      "This is a live-versus-offline calibration report, not a pupil reading. " +
+      "It also compares development histories kept in StrengthProfileSnapshot, " +
+      "which the feed deliberately excludes.",
+  },
+  {
+    endpoint: "GET /insights/student/:id/evidence",
+    because:
+      "The strength profile includes learning evidence from Quiz and QuizAttempt; " +
+      "both are part of the deliberately excluded QuizModule feed entry, so the " +
+      "local evidence list would be incomplete.",
+  },
+  {
+    endpoint: "GET /insights/student/:id/learning-evidence",
+    because:
+      "The reading joins Homework, marks, attendance and QuizModule attempts. " +
+      "QuizModule (including answers and attempts) is deliberately not mirrored.",
+  },
+  {
+    endpoint: "GET /insights/student/:id/strengths",
+    because:
+      "The profile fuses learning evidence from QuizModule with academic and " +
+      "exploration records; QuizModule is deliberately excluded from sync.",
+  },
+  {
+    endpoint: "GET /insights/student/:id/interventions",
+    because:
+      "Its triggers and proposals depend on development history in " +
+      "StrengthProfileSnapshot, an intentionally unmirrored longitudinal record.",
+  },
+  {
+    endpoint: "POST /insights/reviews",
+    because:
+      "The route verifies the judgement against the live engine case and stamps " +
+      "the open pilot. IntelligencePilot is excluded from sync, so a local " +
+      "review could be attached to the wrong validation run.",
+  },
+  {
+    endpoint: "POST /insights/student/:id/interventions",
+    because:
+      "A proposal must match a trigger supported by the pupil's development " +
+      "history, which reads excluded StrengthProfileSnapshot rows.",
+  },
+  {
+    endpoint: "POST /insights/student/:id/interventions/:id/review",
+    because:
+      "The saved outcome compares before/after development observations from " +
+      "StrengthProfileSnapshot, which the feed deliberately excludes.",
+  },
+  {
+    endpoint: "POST /explorations/:id/observation",
+    because:
+      "School-created ExplorationActivity definitions are excluded from sync. " +
+      "The server uses their evidence rules when turning an observation into " +
+      "ExplorationEvidence, which the local mirror cannot reproduce.",
+  },
+  {
+    endpoint: "POST /explorations/:id/performance",
+    because:
+      "Performance criteria come from ExplorationActivity definitions, and " +
+      "school-created activities are deliberately excluded from sync.",
+  },
+  {
+    endpoint: "POST /term-results/compute",
+    because:
+      "The calculation resolves and persists an immutable AcademicPolicySnapshot " +
+      "whose collection is excluded from sync; results also carry its hash, so " +
+      "the desktop cannot authoritatively reproduce the policy-linked result.",
+  },
+  {
+    endpoint: "POST /annual-results/compute",
+    because:
+      "The calculation resolves and persists an immutable AcademicPolicySnapshot " +
+      "whose collection is excluded from sync; annual results carry its hash.",
+  },
+
   // ── Templates: unknown token vocabulary ───────────────────────────────────
   //
+  // ── Result unpublishing: excluded audit trail ────────────────────────────
+  {
+    endpoint: "POST /results/:id/unpublish",
+    because:
+      "Unpublishing writes both a ResultChangeLog and AuditLog entry. Those " +
+      "history collections are excluded from sync, so a queued local change " +
+      "could not produce the server's required audit record.",
+  },
+  {
+    endpoint: "POST /term-results/unpublish",
+    because:
+      "Unpublishing writes an AuditLog entry, which is excluded from sync; " +
+      "the server also validates the class and records the reason.",
+  },
+  {
+    endpoint: "POST /annual-results/unpublish",
+    because:
+      "Unpublishing writes an AuditLog entry, which is excluded from sync, " +
+      "and is refused while a draft or committed promotion run exists.",
+  },
+  {
+    endpoint: "PATCH /fees/plans/:id",
+    because:
+      "A changed fee agreement is a new proposal that enters the server's " +
+      "four-eyes approval queue and appends before/after history. Queueing a " +
+      "local plan edit would bypass that approval.",
+  },
+  {
+    endpoint: "POST /sync/overwrites/seen-all",
+    because:
+      "SyncOverwrite is device-specific conflict history and is deliberately " +
+      "excluded from the mirror; the server marks only this user's unseen rows.",
+  },
+  {
+    endpoint: "DELETE /admin/assignments/:id",
+    because:
+      "This endpoint hard-deletes a TeacherAssignment. The local write contract " +
+      "can queue document upserts, not a deletion that must disappear from the mirror.",
+  },
+  {
+    endpoint: "DELETE /admin/classes/:id",
+    because:
+      "Deleting a class also hard-deletes its subjects and teacher assignments. " +
+      "The queued-write contract cannot represent that multi-collection deletion.",
+  },
+  {
+    endpoint: "DELETE /admin/subjects/:id",
+    because:
+      "This endpoint hard-deletes a subject after checking for assignments; " +
+      "the local write contract cannot send a hard deletion to the server.",
+  },
+
   // ── Payroll: money moves ──────────────────────────────────────────────────
   //
   // Confirming or reversing a payroll payment is a real financial transaction.
@@ -803,6 +1293,28 @@ const PARTIAL = [
     because:
       "As for classes. The bulk create (POST /admin/teacher-assignments/bulk) stays " +
       "online-only: the server mints an id for every row it makes.",
+  },
+  {
+    endpoint: "PUT /academic-structure/:id/:id",
+    except:   "a missing initial sync, a new year, fields other than terms, or a term change that would orphan an exam",
+    because:
+      "The local handler only edits an existing year's validated term layout. " +
+      "Creating a year also seeds rules from prior years and school defaults; " +
+      "other settings and unsupported shapes are left to the server.",
+  },
+  {
+    endpoint: "PATCH /insights/student/:id/interventions/:id",
+    except:   "a teacher or pupil session",
+    because:
+      "The local transition handler is admin-only. Teacher assignment scope is " +
+      "not mirrored, and a pupil may act only on their own record.",
+  },
+  {
+    endpoint: "POST /insights/student/:id/evidence",
+    except:   "a teacher or pupil session",
+    because:
+      "The local writer records office evidence only. A teacher's class scope " +
+      "and a pupil's own-profile mapping cannot be proven from the shared mirror.",
   },
   // REMOVED: PATCH /exams/:id/status — now fully handled offline including "published"
   {

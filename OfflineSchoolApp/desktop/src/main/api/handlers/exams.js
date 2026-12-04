@@ -453,5 +453,15 @@ module.exports = [
       }) });
     },
   },
-
 ];
+
+const { guardReads } = require("./readPermissions");
+
+guardReads(module.exports, Object.fromEntries(
+  module.exports
+    .filter(({ route }) => route.startsWith("GET "))
+    .map(({ route }) => [
+      route,
+      { permissions: [route === "GET /api/admin/exams/stats" ? "dashboard.view" : "exams.view"] },
+    ]),
+));

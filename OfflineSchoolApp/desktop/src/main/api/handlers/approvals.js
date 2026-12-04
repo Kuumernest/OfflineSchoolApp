@@ -119,3 +119,10 @@ module.exports = [
     },
   },
 ];
+
+const { guardReads } = require("./readPermissions");
+
+guardReads(module.exports, {
+  "GET /api/approvals": { permissions: ["approvals.view"] },
+  "GET /api/approvals/summary": { permissions: ["approvals.view"] },
+});
