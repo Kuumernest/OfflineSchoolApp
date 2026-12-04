@@ -145,6 +145,12 @@ check("a second withdraw is refused", call("DELETE", "/api/admin/students/p1"), 
 check("renumber is declined to the queue",
   call("POST", "/api/admin/students/p1/enrollment-number"), null);
 
+// ── approval: credentials, number, fees and email require the server ─────────
+const offlineApproval = call("PUT", "/api/admin/students/a1/approve", { classId: "c1" });
+check("admission approval is not reported or queued offline",
+  [offlineApproval, rows.studentApplication[0].status],
+  [null, "pending"]);
+
 // ── no session school → decline ──────────────────────────────────────────────
 check("a body schoolId that disagrees with the session declines",
   api.handle({ method: "PATCH", path: "/api/admin/students/p1/suspend", query: {}, body: { schoolId: "S2" } }, ctx),

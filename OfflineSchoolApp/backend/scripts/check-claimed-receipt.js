@@ -146,6 +146,19 @@ ok("a console slash-year formats and parses as a device receipt",
       html.includes(KEPT) && !anyReplaces(html, lang));
   }
 
+  console.log("\n--- a duplicate device receipt is reissued with an audit link ---");
+  const collision = await pay({ _id: "pay-collision", studentId: "st-2", amount: 5100,
+    receiptNo: KEPT, source: "desktop" }, "k-collision");
+  const pc = await stored("pay-collision");
+  ok(`accepted (${collision.status})`, collision.status === 201, collision.text.slice(0, 200));
+  ok("the server reissued a unique official number and retained the claimed one",
+    /^RCT-2026-2027-\d{4,}$/.test(pc?.receiptNo ?? "") &&
+    pc?.receiptNo !== KEPT && pc?.claimedReceiptNo === KEPT,
+    `${pc?.receiptNo} / ${pc?.claimedReceiptNo}`);
+  const collisionHtml = (await call("GET", "/api/fees/receipt/pay-collision?lang=en")).text;
+  ok("the official receipt identifies the provisional number it replaces",
+    collisionHtml.includes(line("en", KEPT)) && collisionHtml.includes(pc.receiptNo));
+
   // ── refused ──────────────────────────────────────────────────────────────
   console.log("\n--- a claimed number the server refuses (wrong year) ---");
   const CLAIM = "RCT-2025-2026-CB6F-0042";
@@ -243,6 +256,47 @@ ok("a console slash-year formats and parses as a device receipt",
     body: { schoolId: S, reason: "wrong pupil", _id: "rev-2" },
   });
   ok(`a browser reversal is still web (${rvWeb.status})`, (await stored("rev-2"))?.source === "web");
+
+  console.log("\n--- duplicate reversal receipts are reissued, concurrent reversals are unique ---");
+  const collisionReversal = await call("POST", "/api/fees/payments/pay-collision/reverse", {
+    key: "k-rev-collision",
+    body: { schoolId: S, reason: "receipt collision", _id: "rev-collision",
+      receiptNo: KEPT, source: "desktop" },
+  });
+  const pcr = await stored("rev-collision");
+  ok(`collision reversal accepted (${collisionReversal.status})`, collisionReversal.status === 201);
+  ok("the credit note keeps its claimed number beside a new official number",
+    /^RCT-2026-2027-\d{4,}$/.test(pcr?.receiptNo ?? "") &&
+    pcr?.receiptNo !== KEPT && pcr?.claimedReceiptNo === KEPT,
+    `${pcr?.receiptNo} / ${pcr?.claimedReceiptNo}`);
+
+  await pay({ _id: "pay-race", studentId: "st-1", amount: 4300 }, "k-race-payment");
+  const concurrent = await Promise.all([
+    call("POST", "/api/fees/payments/pay-race/reverse", {
+      key: "k-race-reverse-1",
+      body: { schoolId: S, reason: "correction one", _id: "rev-race-1" },
+    }),
+    call("POST", "/api/fees/payments/pay-race/reverse", {
+      key: "k-race-reverse-2",
+      body: { schoolId: S, reason: "correction two", _id: "rev-race-2" },
+    }),
+  ]);
+  ok("only one concurrent reversal is accepted",
+    concurrent.map((r) => r.status).sort((a, b) => a - b), [201, 409]);
+  ok("only one reversal row exists for the original",
+    await FeePayment.countDocuments({ schoolId: S, reversesId: "pay-race" }), 1);
+  const winner = concurrent.findIndex((r) => r.status === 201);
+  const replay = await call("POST", "/api/fees/payments/pay-race/reverse", {
+    key: "k-race-replay",
+    body: {
+      schoolId: S, reason: `correction ${winner + 1}`,
+      _id: `rev-race-${winner + 1}`,
+    },
+  });
+  ok("replaying the winning reversal is still idempotent",
+    [replay.status, replay.json?.replay], [200, true]);
+  ok("the replay did not add another reversal row",
+    await FeePayment.countDocuments({ schoolId: S, reversesId: "pay-race" }), 1);
 
   console.log(`\n  ${pass} passed, ${fail} failed`);
   server.close();

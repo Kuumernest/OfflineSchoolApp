@@ -17,12 +17,12 @@
  * this file and the endpoint compute it the same way. That is what makes the
  * whole thing safe rather than merely queued:
  *
- *   the endpoints upsert on (school, class, subject, student, day), so marking a
- *   register twice corrects the row instead of adding one. But if the id were
- *   invented, a register marked here while the office marked the same class from
- *   the web would leave the server holding that row under a different id — the
- *   queued request would correctly update the server's row, and the next pull
- *   would hand this machine a SECOND row for the same child on the same day.
+ *   the endpoints upsert on (school, class, subject, period, student, day), so
+ *   marking a register twice corrects the row instead of adding one. But if the
+ *   id were invented, a register marked here while the office marked the same
+ *   class from the web would leave the server holding that row under a different
+ *   id — the queued request would update the server's row, and the next pull
+ *   would hand this machine a SECOND row for the same child, period and day.
  *
  * With the id derived, both sides land on the same row whoever writes first, and
  * a replay is simply another upsert. No reconciliation, and no duplicate to find

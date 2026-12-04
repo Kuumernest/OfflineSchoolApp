@@ -373,6 +373,7 @@ export default function StudentFeeAccountPage() {
                           <button
                             type="button"
                             onClick={() => askReverse(p._id, p.amount)}
+                            disabled={reverseMutation.isPending}
                             className="inline-flex items-center gap-1 rounded-control px-2 py-1 text-xs font-medium text-ink-muted transition-colors hover:bg-canvas hover:text-danger-text"
                           >
                             <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />

@@ -58,8 +58,30 @@ module.exports = [
 
       // Its two 409s. Both would stop the queue, and both are states a screen
       // working from a stale list could easily offer.
-      if (original.reversedById) return null;   // ALREADY_REVERSED
-      if (original.reversesId)   return null;   // IS_REVERSAL
+      if (original.reversedById) {
+        return {
+          localResponse: {
+            status: 409,
+            data: {
+              success: false,
+              code: "ALREADY_REVERSED",
+              message: "That payment has already been reversed",
+            },
+          },
+        };
+      }
+      if (original.reversesId) {
+        return {
+          localResponse: {
+            status: 409,
+            data: {
+              success: false,
+              code: "IS_REVERSAL",
+              message: "That row is itself a reversal and cannot be reversed",
+            },
+          },
+        };
+      }
 
       const id  = randomUUID();
       const now = new Date().toISOString();
