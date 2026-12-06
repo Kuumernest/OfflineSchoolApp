@@ -42,7 +42,9 @@ const check = (label, actual, expected) => {
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "school-outbox-owner-"));
 const db    = store.open(path.join(dir, "school.db"));
 const docs  = store.documents(db);
-const queue = outbox(db);
+let activeServer = "https://school-a.example";
+docs.setServerUrl(activeServer);
+const queue = outbox(db, { serverUrl: () => activeServer });
 
 let signedIn = "usr-a";
 const actions = ownOutboxActions({ queue, docs, currentUser: () => signedIn });
@@ -132,6 +134,15 @@ check("…gone", queue.get(theirs), null);
 check("the ownerless one is still read-only", refusal(() => actions.discard(ownerless)), "OUTBOX_OWNERLESS");
 check("…and still queued", Boolean(queue.get(ownerless)), true);
 
+console.log("\n--- a change from another server is not actionable here ---");
+signedIn = "usr-a";
+const fromSchoolA = blockedPayment("pay-server-a", "usr-a");
+activeServer = "https://school-b.example";
+docs.setServerUrl(activeServer);
+check("the old server's change is reported as held", queue.summary({ userId: "usr-a" }).otherServers > 0, true);
+check("discard is refused until switching back", refusal(() => actions.discard(fromSchoolA)), "OUTBOX_OTHER_SERVER");
+check("save a copy is likewise refused", refusal(() => actions.entryForCopy(fromSchoolA)), "OUTBOX_OTHER_SERVER");
+
 console.log("\n--- main.js routes every action through the guard ---");
 const main = fs.readFileSync(path.join(__dirname, "..", "src", "main", "main.js"), "utf8");
 const handler = (name) => {
@@ -147,6 +158,13 @@ check("no handler reaches the queue's unguarded unblock, discard or get",
   ["outbox:unblock", "outbox:discard", "outbox:saveCopy"]
     .some((n) => /queue\.(unblock|discard|get)\(/.test(handler(n))), false);
 check("the guard reads the session's account", /ownOutboxActions\(\{[^}]*currentUser:\s*\(\)\s*=>\s*session\?\.userId/.test(main), true);
+const preload = fs.readFileSync(path.join(__dirname, "..", "src", "main", "preload.js"), "utf8");
+const bridge = fs.readFileSync(path.join(__dirname, "..", "..", "web", "src", "lib", "offline", "bridge.ts"), "utf8");
+check("the renderer has no direct document-store read surface", /ipcMain\.handle\("docs:/.test(main) || /ipcRenderer\.invoke\("docs:/.test(preload) || /\n\s*docs:\s*\{/.test(bridge), false);
+const serverChange = handler("server:set");
+check("server changes wait for the in-flight sync cycle", /await sync\?\.pause\(\)/.test(serverChange), true);
+check("server changes switch the active document mirror", /docs\.setServerUrl\(normalised\.url\)/.test(serverChange), true);
+check("legacy queued changes are assigned only after a server is configured", /queue\.pinUnassignedToServer\(normalised\.url\)/.test(serverChange), true);
 
 db.close();
 try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}

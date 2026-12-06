@@ -33,10 +33,8 @@ import { HeaderIcon, IconSquare } from "../../../src/components/Tinted";
  * Continuous assessment is deliberately NOT offered here.
  *
  * A CA belongs to a sequence — that binding is what pairs it with the paper
- * and what makes its marks count for anything. This screen does not collect a
- * sequence number at all (it sends `term` and nothing finer), so a CA created
- * from it would be attached to no sequence, would appear on no report card,
- * and would count towards no average, with nothing on screen to say so.
+ * and what makes its marks count for anything. A CA made by hand here, apart
+ * from its paper, could be paired with the wrong one.
  *
  * There is no gap for a school: creating a sequence exam creates its CA
  * automatically, server-side, whichever client asked for it. The exam list and
@@ -117,7 +115,7 @@ const FieldInput = ({ label, required, error, ...props }) => (
 
 const DateInput = DateField; // shared native calendar picker (YYYY-MM-DD in/out)
 
-const PickerRow = ({ label, required, options, value, onChange }) => (
+const PickerRow = ({ label, required, options, value, onChange, error, hint }) => (
   <View style={fs.field}>
     {label && <FieldLabel label={label} required={required} />}
     <ScrollView
@@ -143,6 +141,8 @@ const PickerRow = ({ label, required, options, value, onChange }) => (
         );
       })}
     </ScrollView>
+    {error ? <Text style={fs.errorText}>{error}</Text>
+      : hint ? <Text style={fs.hintText}>{hint}</Text> : null}
   </View>
 );
 
@@ -150,6 +150,7 @@ const fs = StyleSheet.create({
   field:      { marginBottom: 20 },
   label:      { fontSize: 13, fontWeight: "600", color: COLORS.text, marginBottom: 8 },
   errorText:  { fontSize: 11, color: "#DC2626", marginTop: 4 },
+  hintText:   { fontSize: 11, color: COLORS.textSecondary, marginTop: 4 },
   input: {
     backgroundColor:   COLORS.surface,
     borderRadius:      10,
@@ -263,7 +264,7 @@ const si = StyleSheet.create({
 // STEP 1 — EXAM DETAILS
 // ─────────────────────────────────────────────────────────
 
-const StepDetails = ({ form, onChange, errors, termOptions }) => {
+const StepDetails = ({ form, onChange, errors, termOptions, sequenceOptions }) => {
   const { t } = useTranslation();
 
   return (
@@ -307,6 +308,21 @@ const StepDetails = ({ form, onChange, errors, termOptions }) => {
         value={form.term}
         onChange={(v) => onChange("term", v)}
       />
+
+      {/* Which sequence this is decides which report card the exam feeds; the
+          server stores it (exam.routes.js POST) and web requires it. A
+          practical belongs to no sequence, as on web. */}
+      {form.type !== "practical" && (
+        <PickerRow
+          label={t("examNew.labelSequence")}
+          required={form.type !== "promotion_exam"}
+          options={sequenceOptions}
+          value={form.sequenceNumber}
+          onChange={(v) => onChange("sequenceNumber", form.sequenceNumber === v ? "" : v)}
+          error={errors.sequenceNumber}
+          hint={t("examNew.sequenceHint")}
+        />
+      )}
     </View>
 
     <View style={styles.section}>
@@ -918,7 +934,7 @@ const st = StyleSheet.create({
 // STEP 3 — REVIEW
 // ─────────────────────────────────────────────────────────
 
-const StepReview = ({ form, assignments, termOptions }) => {
+const StepReview = ({ form, assignments, termOptions, sequenceOptions }) => {
   const { t } = useTranslation();
 
   const totalSubjects = useMemo(
@@ -940,6 +956,7 @@ const StepReview = ({ form, assignments, termOptions }) => {
           { label: t("examNew.reviewType"),        value: examTypeOptions(t).find((o) => o.value === form.type)?.label || form.type },
           { label: t("examNew.labelAcademicYear"), value: form.academicYear },
           { label: t("examNew.reviewTerm"),        value: termOptions.find((o) => o.value === form.term)?.label || form.term },
+          { label: t("examNew.labelSequence"),     value: sequenceOptions.find((o) => o.value === form.sequenceNumber)?.label || "—" },
           { label: t("examNew.reviewStatus"),      value: statusOptions(t).find((o) => o.value === form.status)?.label || form.status },
           { label: t("examNew.labelStartDate"),    value: form.startDate || "—" },
           { label: t("examNew.labelEndDate"),      value: form.endDate   || "—" },
@@ -1112,6 +1129,8 @@ export default function CreateExamScreen() {
     // One of termOptions' values. "Term 1" matched none of them, and was sent
     // as is when the picker was left alone: the server refuses it (400).
     term:         "1",
+    // "" until picked; one of sequenceOptions' values ("1".."6").
+    sequenceNumber: "",
     status:       "draft",
     startDate:    "",
     endDate:      "",
@@ -1132,6 +1151,21 @@ export default function CreateExamScreen() {
     if (!termOptions.some((o) => o.value === form.term)) onChange("term", termOptions[0]?.value ?? "1");
   }, [termOptions, form.term, onChange]);
 
+  // The picked term's sequences: the school's own, or the fixed two.
+  const sequenceOptions = useMemo(
+    () => (termOptions.find((o) => o.value === form.term)?.sequences ?? []).map((sq) => ({
+      value: String(sq.number),
+      label: sq.name || t("examNew.sequenceN", { n: sq.number }),
+    })),
+    [termOptions, form.term, t]
+  );
+  // A sequence of another term is no longer offered: cleared, not kept.
+  useEffect(() => {
+    if (form.sequenceNumber && !sequenceOptions.some((o) => o.value === form.sequenceNumber)) {
+      onChange("sequenceNumber", "");
+    }
+  }, [sequenceOptions, form.sequenceNumber, onChange]);
+
   const [assignments, setAssignments] = useState({});
 
   const detailErrors = useMemo(() => {
@@ -1139,6 +1173,10 @@ export default function CreateExamScreen() {
     const tm = Number(form.totalMarks);
     const pm = Number(form.passMark);
     if (!form.name.trim())          e.name       = t("examNew.errNameRequired");
+    // As on web: required except for a promotion exam (the annual report
+    // either way) and a practical (no sequence offered).
+    if (form.type === "test" && !form.sequenceNumber)
+      e.sequenceNumber = t("examNew.errSequenceRequired");
     if (isNaN(tm) || tm <= 0)       e.totalMarks = t("examNew.errPositiveNumber");
     if (isNaN(pm) || pm < 0 || pm > tm)
       e.passMark = t("examNew.errPassRange", { max: tm });
@@ -1185,6 +1223,15 @@ export default function CreateExamScreen() {
         type:         form.type,
         academicYear: form.academicYear,
         term:         Number(form.term),
+        sequenceNumber: form.type !== "practical" && form.sequenceNumber
+          ? Number(form.sequenceNumber)
+          : null,
+        // The classes the exam covers, as web sends them. The server reads
+        // them only from this body (exam.routes.js resolveClassIdsFromBody);
+        // assigning subjects afterwards does not add them, so without this an
+        // exam from a phone had no class: class filters, teacher access and
+        // report-card class lists all missed it.
+        classIds:     Object.keys(assignments),
         status:       form.status,
         startDate:    form.startDate.trim()    || null,
         endDate:      form.endDate.trim()      || null,
@@ -1328,9 +1375,9 @@ export default function CreateExamScreen() {
       <StepIndicator steps={stepList(t)} currentStep={currentStep} />
 
       <View style={{ flex: 1 }}>
-        {currentStep === "details"  && <StepDetails  form={form} onChange={onChange} errors={detailErrors} termOptions={termOptions} />}
+        {currentStep === "details"  && <StepDetails  form={form} onChange={onChange} errors={detailErrors} termOptions={termOptions} sequenceOptions={sequenceOptions} />}
         {currentStep === "subjects" && <StepSubjects schoolId={schoolId} form={form} assignments={assignments} setAssignments={setAssignments} />}
-        {currentStep === "review"   && <StepReview   form={form} assignments={assignments} termOptions={termOptions} />}
+        {currentStep === "review"   && <StepReview   form={form} assignments={assignments} termOptions={termOptions} sequenceOptions={sequenceOptions} />}
       </View>
 
       <View style={styles.bottomNav}>

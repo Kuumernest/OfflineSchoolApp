@@ -34,7 +34,11 @@ const fr = JSON.parse(read("src/i18n/locales/fr.json"));
 const get = (obj, key) => key.split(".").reduce((o, k) => (o && typeof o === "object" ? o[k] : undefined), obj);
 
 console.log("\n--- the way in ---");
-check("the home offers a Fees tile that opens /student/fees", /route:\s*"\/student\/fees"/.test(home) && /studentHome\.qaFees/.test(home), true);
+// The home's tiles became its grouped menu (NavMenu over STUDENT_NAV in
+// src/config/navigation.js): the Fees entry lives there, under Money.
+const navCfg = read("src/config/navigation.js");
+check("the home's menu offers a Fees entry that opens /student/fees",
+  /<NavMenu surface="student"/.test(home) && /labelKey: "studentHome\.qaFees",[^\n]*route: "\/student\/fees"/.test(navCfg), true);
 
 console.log("\n--- the pupil's own, read-only ---");
 check("the service reads GET /student/fees", /api\.get\(\s*"\/student\/fees"/.test(service), true);
@@ -49,7 +53,7 @@ check("the screen shows what the server answered: items, amounts, what was paid,
 check("the screen says payments are the office's to record", /studentFees\.askOffice/.test(screen), true);
 
 console.log("\n--- every string in both languages ---");
-const keys = [...new Set([...(screen + home).matchAll(/t\("([a-zA-Z.]+)"/g)].map((m) => m[1]))].filter((k) => /^(studentFees|fees|portal|studentHome\.qaFees|common)\./.test(k) || k === "studentHome.qaFees");
+const keys = [...new Set([...(screen + home + navCfg).matchAll(/t\("([a-zA-Z.]+)"/g)].map((m) => m[1]))].filter((k) => /^(studentFees|fees|portal|studentHome\.qaFees|common)\./.test(k) || k === "studentHome.qaFees");
 const missing = keys.filter((k) => typeof get(en, k) !== "string" || typeof get(fr, k) !== "string");
 check(`the ${keys.length} keys the screen and the tile use exist in en and fr`, missing, []);
 

@@ -197,12 +197,12 @@ annual, cards and promotion (rows below "Term average") are shared by both.
 | CA blend | `sequenceAssessment.blendSubject` `:289` → `caAssessment.combineSequenceMark` `:202` | weights from `GradingConfig.caWeight/testWeight`; a missing part is dropped and the weights renormalised (not zero) |
 | Subject grade/pass | `grading.gradeSubject` `:102-127` | **built-in** scale `shared/gradeScale.GRADE_SCALE`; pass = **hard-coded** `≥ 10/20` (`:46`) |
 | Sequence average | `grading.calculateOverallResult` `:150-280` | coefficient-weighted mean of **GPA points** (0–4); overall grade = `lookupGrade(avg×5)`; pass = `avg ≥ 2.0` |
-| Sequence rank | `results.service.js:321-382` | competition ranking (1,1,3) on `average` (GPA points) within class, "grade" (= same `className`), school; fully-absent pupils unranked |
+| Sequence rank | `results.service.js:321-382` | competition ranking (1,1,3) on `average` (GPA points) within class, "grade" (= same `className`), school; fully-absent students unranked |
 | Term average | `termGrading.termResultFields` `:121-171` | sequence-weight-weighted mean of `ResultSummary.average`; grade `lookupGrade(avg)` on /20; pass = `avg ≥ GradingConfig.passMark` |
 | Term rank | `termGrading.computeTermPositions` `:360-399` | competition ranking within class only |
 | Annual average | `annualGrading.annualRowFor` `:100-157` | term-weight-weighted mean of `termAverage`; pass `≥ GradingConfig.passMark` |
 | Annual promotion status | same, `:136-154` | all 3 terms passed AND each promotion exam `average ≥ AcademicStructure.promotionThreshold`. *Since Phase 6* (then the `legacy` rule): every term of the year's structure complete and passed, not 3 (`check:periodshapes`). *Since the decision* (§21.1), for every school: `promotionUnderRules`, the annual average against the class's bar once every term is complete; a final-year class graduates (`annualGrading.service.js:153-164`; `check:agreedcalc`, `check:agreedfollowup`) |
-| Promotion proposal | `promotion.proposeFor` `promotion.service.js:82-124` | if `Class.promotionAverage` (0–100) set: mean of published `ResultSummary.average` vs it; else majority of published summaries passing. *Since the decision* (§21.1) this `legacy` reader is removed. Every run proposes by `proposeUnderRules` (`promotion.service.js:87`) from published annual and term results; a pupil with none needs a decision (`check:agreedcalc`) |
+| Promotion proposal | `promotion.proposeFor` `promotion.service.js:82-124` | if `Class.promotionAverage` (0–100) set: mean of published `ResultSummary.average` vs it; else majority of published summaries passing. *Since the decision* (§21.1) this `legacy` reader is removed. Every run proposes by `proposeUnderRules` (`promotion.service.js:87`) from published annual and term results; a student with none needs a decision (`check:agreedcalc`) |
 | Card subject rows (term/annual) | `reportCardData.subjectRowsFor` `:192-238` | rebuilt live from marks; grade from the school's **current** `GradingConfig.grades`; pass `≥ current passMark` |
 
 ---
@@ -339,7 +339,7 @@ multiplies by 5 for sequence cards. But:
   the /20 weighted mean (`:649-651`).
 
 **Reproduction** (scratch script, in-memory MongoDB, real services; not
-committed): one pupil, two sequences of term 1, CA off, Maths 15/20 coefficient
+committed): one student, two sequences of term 1, CA off, Maths 15/20 coefficient
 2, English 9/20 coefficient 1.
 
 ```
@@ -348,7 +348,7 @@ coefficient-weighted /20 mean of the marks: 13.00
 TermResult: {"termAverage":2.53,"overallGrade":"F","isPassing":false,"seq":[2.53,2.53]}
 ```
 
-A pupil who passes both sequences with B is stored as failing the term with
+A student who passes both sequences with B is stored as failing the term with
 F. The term card prints `2.53 /20`, F, "Failed" and ranks on it, above subject
 rows that say ≈13/20 (report-card trace: `reportCardData.service.js:469-479`,
 `reportHtml.service.js:221-230,589-593`). The QR verification snapshot carries
@@ -441,7 +441,7 @@ Today, "which configuration produced this result?" has no answer.
 1. `AnnualResult.promotionStatus`: all terms passed plus promotion exams
    (`annualGrading.service.js:136-154`).
 2. `PromotionDecision`: per-class average or majority of published summaries
-   (`promotion.service.js:82-124`). This is what moves pupils.
+   (`promotion.service.js:82-124`). This is what moves students.
 3. `ResultSummary.promotionStatus`: a field nothing writes.
 
 Annual cards print (1) (`reportCardData.service.js:575-623`). The rollover
@@ -449,7 +449,7 @@ acts on (2). They can disagree, and both are affected by §4.1.
 
 *On real data the equivalent is §4.7.* (1) reads term averages built from
 raw-mark means (§4.7d). Under `legacy`, (2) finds no published summary with
-an `academicYear`, so every pupil is proposed `unassigned`/`no_results`
+an `academicYear`, so every student is proposed `unassigned`/`no_results`
 (§4.7e; `check:academic`). *Since the decision* (§21.1, 2026-10-16), one
 rule decides (1) and (2) for every school, through one function,
 `promotionUnderRules` (`shared/academicRules.js`; `check:rulesmatrix`,
@@ -490,7 +490,7 @@ each finding's current status and the test that pins it.
 | h | Annual card's French remark reads `termAverage ?? annualAverage` | `reportCardData.service.js:580` | **Fixed:** reads `annualAverage` (`check:cards`) |
 | i | Super admin with no school selected: academic-structure, term, annual and promotion routes refuse with 400; `/api/exams` and `/api/templates` had no explicit guard. At audit time a probe showed `Exam.countDocuments({schoolId: undefined})` across two schools returns **0** on Mongoose 9.9.1, so the list failed closed by accident, not by design (§17.3) | `exam.routes.js:20-23,194-200` (at audit time); scratch probe | **Fixed in Phase 2(e)** (`85e71f8`): `tenant.requireSchool()` refuses with 400 `SCHOOL_REQUIRED` on every exam, template and issued-card route (`check:schoolguard`, 170; §17.4). Originally verified by probe only |
 | j | Teachers lack `settings.view` (ADMIN only, delegable) and cannot read `AcademicStructure` over REST, yet the desktop feed ships it to `exams.view` | `permissions.js:329`, `syncFeed.js:295` | **Fixed (D4):** the year's shape on `exams.view` (`check:authz`, `check:feed`) |
-| k | A pupil with **no term result** is written an `AnnualResult` of 0, grade F, and ranked last; the term layer deliberately writes no row in that case | `annualGrading.service.js` `computeClassAnnualAverages` (one op per active pupil) | **Fixed:** no row; an unpublished stale row is removed, a published one kept as issued and not ranked (`check:annualnoterms`; `check:academic` pins moved) |
+| k | A student with **no term result** is written an `AnnualResult` of 0, grade F, and ranked last; the term layer deliberately writes no row in that case | `annualGrading.service.js` `computeClassAnnualAverages` (one op per active student) | **Fixed:** no row; an unpublished stale row is removed, a published one kept as issued and not ranked (`check:annualnoterms`; `check:academic` pins moved) |
 | l | The sequence card's subject pass flag is the paper's `StudentScore.isPassing`, not the blended mark the row prints: CA 12/20 + paper 9/20 → 10.2, grade C, "not passing" against a pass mark of 10 | `results.controller.js:612` | **Fixed:** for a summary computed by the decided calculation (`exam-process/3`), each card row passes on the blended mark it prints, as the stored summary counts it (`results.controller.js` `isPassing: onSequenceMark || agreed`; `check:cardstored`). A card for an older `exam-process/1` row keeps the paper's stored flag, as it always printed (`check:cardstored`, old-row section) |
 
 ---
@@ -499,7 +499,7 @@ each finding's current status and the test that pins it.
 
 `check:academic` builds the same synthetic school twice. The second copy is
 processed through `POST /api/exams/:examId/process` with the real router and
-auth, exactly as the apps send it. One pupil, Ama, has Maths 15/20
+auth, exactly as the apps send it. One student, Ama, has Maths 15/20
 (coefficient 2) with CA 8/10, and English 9/20 with CA 6/10:
 
 | | Unrouted `processResults` | **Live `/process`** |
@@ -521,10 +521,10 @@ Defects on the live route, each pinned:
 - **(b) Coefficients are ignored** in every stored figure. The card applies
   them.
 - **(c) An absent subject counts as zero** in the average (`round(11/2) = 6`
-  for a pupil absent in Maths, giving F). Its maximum also stays in the
-  percentage. A pupil absent in every subject was stored at 0, 0 % and
+  for a student absent in Maths, giving F). Its maximum also stays in the
+  percentage. A student absent in every subject was stored at 0, 0 % and
   ranked last (pinned then by `check:weightednomarks`; that section was
-  removed with the decision). Since the decision such a pupil has no
+  removed with the decision). Since the decision such a student has no
   summary at all (`check:weightednomarks`, `check:agreedcalc`).
 - **(d) Averages are whole numbers.** `Math.round` of a raw-mark mean, on the
   scale the papers are marked on (/20 here; /100 if papers are /100, the
@@ -532,9 +532,9 @@ Defects on the live route, each pinned:
   /20.
 - **(e) No `academicYear` or `term` on the summary**, and nothing backfills
   them. `promotion.resultsByStudent` selects published summaries by
-  `academicYear`, so **the promotion run finds no results for any pupil**.
-  Every pupil is proposed on basis `no_results`, which meant "promoted"
-  wherever the class has a next class, including a pupil the annual
+  `academicYear`, so **the promotion run finds no results for any student**.
+  Every student is proposed on basis `no_results`, which meant "promoted"
+  wherever the class has a next class, including a student the annual
   results mark "repeated". **Fixed (validation pass):** no result is now
   "unassigned", as under every other rule, so the run cannot be committed
   until someone decides. The blindness itself was D1b. **Decided (§21.1,
@@ -566,7 +566,7 @@ live route computes the decided calculation for every school, stamped
 - **(a), (b):** CA is blended by the school's split when it has CA on, and
   coefficients are carried.
 - **(c):** a subject with no paper mark is left out, mark and coefficient. A
-  pupil with none at all gets no summary.
+  student with none at all gets no summary.
 - **(d):** the average is /20, to two decimals.
 - **(e):** paper summaries carry `academicYear` and `term`.
 - **(f):** the card prints what is stored.
@@ -587,7 +587,7 @@ simply not what the CA work intended.
 
 Separate three things that are currently mixed:
 
-1. **Evidence**: what was assessed and what the pupil scored. Raw,
+1. **Evidence**: what was assessed and what the student scored. Raw,
    append-audited, never reinterpreted. `Exam`, `ExamSubject`, `StudentScore`
    already are this.
 2. **Policy**: how evidence becomes results. Structure, weights, grading,
@@ -1239,17 +1239,17 @@ That is already true. What is new is that the edit becomes visible as
 - Ties use competition ranking (1, 1, 3).
 - Scopes: class, a "grade" that groups by `className`, and school for
   sequences; class only for term and annual.
-- Fully absent pupils are excluded.
+- Fully absent students are excluded.
 - Positions are written onto result rows.
 
 *Corrected:* the basis and scopes above are the unrouted `processResults`.
 Before the decision, the live route ranked on the integer `percentage`,
-class only, and ranked a fully absent pupil at 0 %.
+class only, and ranked a fully absent student at 0 %.
 
 *Since the decision (§21.1):* the live route ranks every school on the
 decided /20 average, with competition places, class only
 (`examProcess.service.js:227`; `check:agreedcalc`, `check:rulesmatrix`). A
-pupil with no paper mark has no summary and is not ranked. There is one
+student with no paper mark has no summary and is not ranked. There is one
 ranker, `shared/ranking.js` `competitionPlaces`, used by the sequence route,
 term (`termGrading.service.js:420`) and annual
 (`annualGrading.service.js:427`).
@@ -1337,12 +1337,12 @@ calculation"):* `annual_average_at_least` for every school, with no choice.
 - Promotion exams do not count.
 - A stored `manual_only` is still honoured, and nothing can set it.
 - The legacy reader (`resultsByStudent`, `proposeFor`) is removed.
-- A final-year pupil: the run graduates them, and since the follow-up pass
+- A final-year student: the run graduates them, and since the follow-up pass
   the annual row and the annual card say "graduated" too, never "promoted"
   or "repeated". Average, grade and place are unchanged; a French card prints
   DIPLÔMÉ(E) (`annualGrading.service.js:153-164`; `check:agreedfollowup`).
   Until then the annual row compared them with the bar like any other
-  pupil.
+  student.
 
 ---
 
@@ -1874,7 +1874,7 @@ Checked against docs/37:
       are published (they keep their figures) and how many are unpublished
       (they follow the new rules when next processed).
   - **Tests:** `check:academicrules`, 63 checks. They include stored average
-    === card `weightedAverage` for every pupil, and run proposals === annual
+    === card `weightedAverage` for every student, and run proposals === annual
     status. Mutations: no CA blend fails 8, class bar ignored fails 2, the
     route ignoring `refuse` fails 2.
   - **Not done from the Phase 4 row:**
@@ -1972,7 +1972,7 @@ Checked against docs/37:
   school, and no default changed except where stated below.**
 
   **Environment.** The configured database is `school_db` on Atlas, holding
-  one school (GVA001, 22 active pupils). The project owner confirmed it is a
+  one school (GVA001, 22 active students). The project owner confirmed it is a
   demo school. It was **read only, once**, and copied into an in-memory
   MongoDB; every destructive run went to that copy or to synthetic fixtures.
   Nothing was written to Atlas.
@@ -1982,8 +1982,8 @@ Checked against docs/37:
 
   | What | Test |
   |---|---|
-  | Every rule, end to end through `POST /exams/:examId/process` → term → annual → promotion, on hand-worked figures: defaults; invalid values and incoherent sets refused (400) with nothing stored or audited; each rule's preview (what moves, what it reaches, nothing stored); each change audited with before/after and reason (null when absent); `raw_mean` vs `weighted_20`; `split` vs `school_bands` at the 10 and 14 band edges; ties (competition places); an absent subject vs a genuine zero; a pupil with no marks; incomplete and complete years under all four promotion rules, annual status === run proposal; `calcVersion` and `policyHash` per rule, the snapshot recording exactly the rules in force; a rule change rewrites no row; legacy `policyHash: null` rows read as stored and left alone; `overwrite` recomputes published term/annual rows in place and keeps them published; `refuse` blocks sequence, term and annual (class and whole-school) and writes nothing; unpublish-then-recompute goes through | `check:rulesmatrix` (new, 81) |
-  | Promotion: no result is no evidence. Under `legacy` a pupil with no published result was proposed "promoted"; now "unassigned" (`no_results`), as under every other rule. **A behaviour change of the default run:** on the live route, whose summaries carry no `academicYear` (D1b), every pupil of a `raw_mean` school is now unassigned, and the head decides each before committing. There is no bulk decision on the promotion screen | `check:academic` (2 pins moved), `check:rulesmatrix` |
+  | Every rule, end to end through `POST /exams/:examId/process` → term → annual → promotion, on hand-worked figures: defaults; invalid values and incoherent sets refused (400) with nothing stored or audited; each rule's preview (what moves, what it reaches, nothing stored); each change audited with before/after and reason (null when absent); `raw_mean` vs `weighted_20`; `split` vs `school_bands` at the 10 and 14 band edges; ties (competition places); an absent subject vs a genuine zero; a student with no marks; incomplete and complete years under all four promotion rules, annual status === run proposal; `calcVersion` and `policyHash` per rule, the snapshot recording exactly the rules in force; a rule change rewrites no row; legacy `policyHash: null` rows read as stored and left alone; `overwrite` recomputes published term/annual rows in place and keeps them published; `refuse` blocks sequence, term and annual (class and whole-school) and writes nothing; unpublish-then-recompute goes through | `check:rulesmatrix` (new, 81) |
+  | Promotion: no result is no evidence. Under `legacy` a student with no published result was proposed "promoted"; now "unassigned" (`no_results`), as under every other rule. **A behaviour change of the default run:** on the live route, whose summaries carry no `academicYear` (D1b), every student of a `raw_mean` school is now unassigned, and the head decides each before committing. There is no bulk decision on the promotion screen | `check:academic` (2 pins moved), `check:rulesmatrix` |
   | §4.6 a, f, g, k, and the term labels — the five integrity items (see the table and Phase 6 notes) | `check:marks`, `check:reportlayout`, `check:annualnoterms` (new, 11) |
   | §4.6 b, c, e, h, j (see the table) | `check:desktop`, `check:reportcard`, `check:cards`, `check:authz`, `check:feed` |
   | D4: teachers read the year's shape on `exams.view`; the desktop answers the same read offline by the same rule | `check:authz`, `check:feed`, `check:desktop` (parity) |
@@ -1998,12 +1998,12 @@ Checked against docs/37:
   session scratchpad, not committed; output carries counts and pseudonyms only):
   - Re-running the default (`raw_mean`) over the 100 stored summaries
     reproduces 96 exactly. The 4 that differ are explained: positions were
-    stored among 50 pupils, 48 of whom (the seed, docs/33) are now
+    stored among 50 students, 48 of whom (the seed, docs/33) are now
     soft-deleted, so a recompute ranks 2; and one stored average (13) predates
     a mark being recorded absent, so the recompute gives 12. That published
     summary is stale, which is a data fact, not a code defect.
   - **The 13.67-vs-12 discrepancy on real marks:** on the 12 summaries of
-    active pupils the card's average and the stored average disagree on 4,
+    active students the card's average and the stored average disagree on 4,
     by up to 1.03 (stored 12, card 13.03). Cause, as in §4.7(f): `raw_mean`
     stores the whole-number mean of paper marks (no CA, no coefficients,
     absent as zero); the card rebuilds the coefficient-weighted, CA-blended
@@ -2012,7 +2012,7 @@ Checked against docs/37:
     pass/fail changed in this small cohort; the largest term move was 0.12.
   - The legacy promotion run on the copy: 16 unassigned (no results), 6
     graduated — it would have proposed those 16 "promoted". Under
-    `weighted_20` it finds results for the 2 pupils who have them.
+    `weighted_20` it finds results for the 2 students who have them.
   - 3 of 8 exams store `term` as the text "Term 1", which the schema cannot
     write; they predate the picker fixes or came in by a raw path. Not
     repaired: it is the demo school's data, and none is a sequence paper.
@@ -2037,11 +2037,11 @@ Checked against docs/37:
     a product decision, so nothing was built. Options:
     1. *Archive at first print after publication, as sequence cards do.*
        Needs a document key on `GeneratedReport` — the unique sparse index
-       `{examId, studentId}` makes a term and an annual card of one pupil
+       `{examId, studentId}` makes a term and an annual card of one student
        collide (both index as `examId: null`) — a migration of that index,
        term/annual reissue routes, and portal routes (the portal serves no
        term or annual card today).
-    2. *Issue at publish:* render and archive every pupil's card when
+    2. *Issue at publish:* render and archive every student's card when
        term/annual results are published. Heavier publish; unpublishing must
        define what happens to issued codes.
     3. *Freeze the QR only:* write the snapshot once, when the result is
@@ -2114,7 +2114,7 @@ Checked against docs/37:
   `summary`). Under `weighted_20` the stored figure is the card's, equal for
   every cause once processed (pinned). **Fixed:** on non-/20 papers the
   headline grade was looked up on the raw-scale figure read as /20, so a
-  pupil on 65% (13/20) was headlined "A+". It now reads that stored figure
+  student on 65% (13/20) was headlined "A+". It now reads that stored figure
   through its own percentage (13 → B). Cards on /20 papers are unchanged
   (when every paper is /20 the figure is used as before). **Not changed:**
   which figure a `raw_mean` card prints, and the stale case. Term and annual
@@ -2190,7 +2190,7 @@ Checked against docs/37:
   |---|---|---|---|
   | Immutability | the paper, from first print after publication | the paper, from publication | the QR page only; the paper re-renders |
   | Corrections | reissue (exists for sequence cards; to build for term/annual) | unpublish → correct → republish or reissue; codes on unpublish to define | reissue refreshes the QR; the paper follows live data |
-  | Traceability | archive + layout version per card | the same, complete for every pupil at once | snapshot only; the paper cannot be reproduced |
+  | Traceability | archive + layout version per card | the same, complete for every student at once | snapshot only; the paper cannot be reproduced |
   | QR behaviour | snapshot frozen at issue | frozen at publication; drafts get no code | frozen at publication; drafts get no code |
   | Impact | `GeneratedReport` key/index migration (term and annual collide on `examId: null`), term/annual reissue and portal routes | as 1, plus a batch render at publish (heavy; partial failures) | `documentVerify` and its model only; reverses the stated design |
 
@@ -2251,7 +2251,7 @@ Checked against docs/37:
   promotion outcome changed.
 
   **Environment.** `school_db` on Atlas, read only (counts and codes): one
-  school (GVA001), 22 active pupils and 49 soft-deleted, 100 summaries, 50
+  school (GVA001), 22 active students and 49 soft-deleted, 100 summaries, 50
   term rows, no annual rows or promotion runs, and one structure with
   `rules: null` (every rule at its default). It is the demo school recorded
   in the validation pass. Nothing was written to it. Every test ran on an
@@ -2269,18 +2269,18 @@ Checked against docs/37:
   | `weighted_20`, `school_bands`, all four promotion rules, `refuse` | matrix figures re-worked: ama 12/13, bih 15/14, cho 5/10, dan 5/3.33; places 1,2,2,4,4 and 1,2,2,4,5; dan 7.33 → term 5.33 → year 4.33; `annual_average_at_least` 12 holds cho (10) back, a class bar of 10 does not | `check:rulesmatrix`, `check:academicrules` |
   | Legacy rows and defaults | `policyHash: null` term rows read as stored; the year `(11·33.33 + 12·33.33 + 13·33.34)/100 = 12.0001 → 12` (the test's comment said 12.0034; corrected) | `check:rulesmatrix`, `check:academic` |
 
-  **Fixed: under `weighted_20`, a pupil absent or exempt in every subject
+  **Fixed: under `weighted_20`, a student absent or exempt in every subject
   was given a sequence result of 0.** The rule leaves absent subjects out,
-  so such a pupil has nothing to average. The route stored 0, F, failing,
+  so such a student has nothing to average. The route stored 0, F, failing,
   ranked last, and the term layer averaged that 0 in as a sequence sat. A
-  pupil absent for one whole sequence and on 13 in the other got a term of
+  student absent for one whole sequence and on 13 in the other got a term of
   6.5 and failed, where the rule gives 13. It is the sequence-level twin of
   §4.6k and is handled the same way: no summary. An unpublished stale summary
   is removed. A published one is kept exactly as issued and left out of the
   places. Under `weighted_20` the sequence card prints no average for that
-  pupil, where it printed a rebuilt 0 (stored and card still agree). The
+  student, where it printed a rebuilt 0 (stored and card still agree). The
   default (`raw_mean`) is unchanged and pinned: absent counts as zero, so the
-  same pupil still gets 0 there. `exam.routes.js` (`/process`, weighted
+  same student still gets 0 there. `exam.routes.js` (`/process`, weighted
   branch); `results.controller.js` (the card's average). Test:
   `check:weightednomarks` (new, 15; 9 fail on the pre-change code).
 
@@ -2302,7 +2302,7 @@ Checked against docs/37:
     re-syncs from scratch. A soft delete needs the `/process` upsert to clear
     `deletedAt`, which touches the default path; not done.
   - **`weighted_20` with CA, paper absent.** A subject whose paper is marked
-    absent is left out even when the pupil has a CA mark, while a subject with
+    absent is left out even when the student has a CA mark, while a subject with
     CA and *no* paper row counts the CA alone. The card does the same, so the
     two agree; whether a recorded absence should discard the CA is the
     school's rule, not decided here.
@@ -2351,9 +2351,9 @@ Checked against docs/37:
   - Term and annual rows carry the school's bands.
   - Promotion is the published annual average, out of 20, against the
     class's bar for the year:
-    - below the bar, the pupil repeats; at or above, promoted;
+    - below the bar, the student repeats; at or above, promoted;
     - a final-year class graduates;
-    - with no published annual result, the pupil needs a decision.
+    - with no published annual result, the student needs a decision.
   - The school sets bars, not a rule.
 
   The verification pass found four places where the code differed from the
@@ -2369,7 +2369,7 @@ Checked against docs/37:
      **removed**, as an absence: the card prints the CA on the row and does
      not count it.
   4. **An incomplete year.** `annual_average_at_least` also needs every term
-     published. **Kept:** without them the pupil needs a decision.
+     published. **Kept:** without them the student needs a decision.
 
   **Effective date: every unpublished result from the release.**
   - Published rows keep their figures and `calcVersion` and are read as
@@ -2406,7 +2406,7 @@ Checked against docs/37:
     counted. A card for an older summary keeps its arithmetic.
   - Term and annual (`termGrading.service.js`, `annualGrading.service.js`):
     - school bands always;
-    - the published-row refusal always, on the per-pupil functions too;
+    - the published-row refusal always, on the per-student functions too;
     - promotion from `promotionUnderRules`, with the pass mark as the default
       bar;
     - promotion exams are no longer read.
@@ -2421,7 +2421,7 @@ Checked against docs/37:
       bars (`barsFromPreviousYear`; no copy path existed before).
   - Progression (`promotion.routes.js`):
     - `GET /progression?year=` returns, per class, the bar, whether it is
-      confirmed for the year, the bar in force, pupils, and published annual
+      confirmed for the year, the bar in force, students, and published annual
       results;
     - `PUT /progression` no longer writes `promotionAverage` (it nulled it
       when absent).
@@ -2473,7 +2473,7 @@ Checked against docs/37:
   - `check:agreedcalc` (new, 31): 24 failures, then a crash, on the old code.
     It covers:
     - CA on and off; a coefficient-2 subject; absent against an entered 0;
-      CA with no paper row; a pupil absent in everything;
+      CA with no paper row; a student absent in everything;
     - stored = card; a published result refused; a mixed term at
       percentage ÷ 5; the Phase 4 choices refused;
     - promotion at, just above and just below a bar; a class with no bar
@@ -2502,7 +2502,7 @@ Checked against docs/37:
 
   **Where the code differed from the brief:**
   - The four points answered above.
-  - The annual row knows nothing of final years. A final-year pupil below
+  - The annual row knows nothing of final years. A final-year student below
     the bar is "repeated" on the annual row and the card, while the run
     graduates them (`check:agreedcalc` pins both). **Not changed** (a
     document decision).
@@ -2543,8 +2543,8 @@ Checked against docs/37:
 - **Follow-up to the agreed calculation (2026-10-16).** Same branch. Three
   fixes decided by the project owner, and the documents brought into line.
 
-  **1. A final-year pupil's annual row says "graduated".**
-  - For a pupil in a class with `isFinalYear`, the annual row's
+  **1. A final-year student's annual row says "graduated".**
+  - For a student in a class with `isFinalYear`, the annual row's
     `promotionStatus` is `graduated`, never `promoted` or `repeated`, as the
     run proposes (`annualGrading.service.js:153-164`). Average, grade and
     place are unchanged.
@@ -2565,19 +2565,19 @@ Checked against docs/37:
   **2. "Calculate & save".**
   - The route is `POST /results/:examId/student/:studentId/reportcard/
     calculate`, not `…/reportcard`, which is the GET.
-  - **One screen calls it:** the mobile admin pupil-result screen
+  - **One screen calls it:** the mobile admin student-result screen
     (`mobile/app/admin/exams/results/[examId]/student/[studentId].js:399-440`,
     "Calculate & Generate Report Card"). Web and desktop do not.
   - It built a summary from the marks, coefficients, scale and pass mark
     the phone sent, and kept the row's `calcVersion`. It now runs exactly
-    what `/process` runs, for the pupil's class, on the stored marks and CA,
+    what `/process` runs, for the student's class, on the stored marks and CA,
     stamped `exam-process/3`. The body's numbers are not read.
   - The `/process` core moved to `services/examProcess.service.js`
     (`processExam`, with `computeGrade`); `/process` and this route both
     call it.
   - A published summary is refused with 409 `PUBLISHED_RESULTS` and nothing
     written. That holds even for an admin with a reason, who could override
-    before. A pupil with no paper mark gets 404 `NO_RESULT`. An unpublished
+    before. A student with no paper mark gets 404 `NO_RESULT`. An unpublished
     recompute is audited (`ResultChangeLog`, old → new average).
   - The class-wide run means the call is also refused when a classmate's
     summary for the exam is published, as `/process` is.
@@ -2607,8 +2607,8 @@ Checked against docs/37:
   **Tests.**
   - `check:agreedfollowup` (new, 14): fails 9 on the previous commit
     (`5e4b80e`). It covers:
-    - a final-year pupil below and above the bar;
-    - a non-final-year pupil unchanged;
+    - a final-year student below and above the bar;
+    - a non-final-year student unchanged;
     - a published row kept;
     - the run and the card agreeing, in English and in French;
     - calculate & save from stored marks (the body ignored), audited,
@@ -2620,7 +2620,7 @@ Checked against docs/37:
       it was 423 and 200-with-reason.
 
   **Not done, or not verified:**
-  - The mobile pupil-result screen still shows editable marks and the
+  - The mobile student-result screen still shows editable marks and the
     scale/pass-mark settings for calculate & save. Their values are ignored
     now and the confirmation says so; the screen is not reworked.
   - Nothing run on a device, in Electron or in a browser; there are no web
@@ -2641,7 +2641,7 @@ Checked against docs/37:
 - **Mobile "Calculate & save" screen, and four doc passages
   (2026-10-16).** Same branch.
 
-  **The mobile pupil-result screen**
+  **The mobile student-result screen**
   (`mobile/app/admin/exams/results/[examId]/student/[studentId].js`).
   - **Before:** the "Setup" tab showed each subject's mark as text, but its
     coefficient as an editable field. A "Calculation settings" card had
@@ -2659,7 +2659,7 @@ Checked against docs/37:
     - the figures shown (rows, weighted average, coefficient total,
       passed/failed) are the server's report-card payload, not a phone
       calculation;
-    - the button first asks for confirmation: "This recalculates every pupil
+    - the button first asks for confirmation: "This recalculates every student
       of this class for this exam from the stored marks, with the school's
       coefficients and CA. It is refused if any result in the class is
       published." (FR: « Cela recalcule tous les élèves de cette classe pour
@@ -2678,7 +2678,7 @@ Checked against docs/37:
     → Progression;
   - §4.7(e): D1b decided;
   - §4.7(f): decided, the card prints what is stored;
-  - §14: a final-year pupil shows "graduated" on the annual row and card.
+  - §14: a final-year student shows "graduated" on the annual row and card.
 
   **Tests.** New mobile `check:reportcardcalc` (12):
   - the real service against the real backend route: the whole class
@@ -2706,7 +2706,7 @@ Checked against docs/37:
       MongoDB;
     - reprocesses its unpublished results for the year with this branch's
       code;
-    - reports, with salted pseudonymous pupil ids only: averages and
+    - reports, with salted pseudonymous student ids only: averages and
       positions changed per layer, the largest change, and each annual
       promotion status that would change.
 
@@ -2775,7 +2775,7 @@ Checked against docs/37:
       run selects published summaries by `academicYear`
       (`promotion.service.js:53`), so after a revert it finds results where
       it found none before, and compares their /20 average with the old
-      0–100 class bar (50 in the test: every Form 1 pupil proposed
+      0–100 class bar (50 in the test: every Form 1 student proposed
       "repeated", where before the run proposed `no_results`).
   - So a code revert is clean only if nothing was reprocessed; docs/40 1.4's
     decision wording is unchanged.
@@ -2795,12 +2795,12 @@ Checked against docs/37:
   threshold, version or published row changed.
   - **The previous code does write a year and term itself:** "Calculate &
     save" (`POST /api/results/:examId/student/:studentId/reportcard/calculate`,
-    `results.routes.js:210`) creates a summary with them when the pupil has
+    `results.routes.js:210`) creates a summary with them when the student has
     none (`results.controller.js:1333` at `origin/master`, `:1406` at
     `097de9c`); the previous mobile app calls it. No other routed writer
     sets them: the process route's `$set` omits them, `processResults`
     (which sets them) is not routed, and sync push writes only periods and
-    pupils.
+    students.
   - **New `backend/scripts/revert-cleanup-agreed-calc.js`:**
     - `--record` before the revert (read-only) lists the ids of the
       summaries stamped `exam-process/3`;
@@ -2861,12 +2861,12 @@ Checked against docs/37:
   - **Fixed, each with a test that failed before:**
     - the analysis code digest threw in the Docker image (no `backend/`
       folder there), so every analysis run would fail in production;
-    - the staff/pupil unread badge was always 0; a refused message showed
+    - the staff/student unread badge was always 0; a refused message showed
       "queued" for ever (now failed, tap to retry); the composer was offered
       on read-only threads; a guardian's retried send could post twice;
     - the six message screens had no safe-area insets; the web messages
       page was unusable at 360 px; the portal tabs wrapped; this branch's
-      pupil-result screen overlapped at 360 px and printed "12.50" in French;
+      student-result screen overlapped at 360 px and printed "12.50" in French;
     - the phone's outbox kept every sent row and a gate phone every scan;
       `outboxRowsForTable` never found a row (unquoted SQL);
     - notifications were always English; coded server refusals
@@ -2879,7 +2879,7 @@ Checked against docs/37:
     - out-of-date comments in `AcademicStructure.js`,
       `annualGrading.service.js` and `shared/ranking.js`.
   - **New checks:** backend `check:complexitycalc` (queries per call flat
-    for 5 and 40 pupils, with ceilings, on every path this branch changed);
+    for 5 and 40 students, with ceilings, on every path this branch changed);
     mobile `check-screen-details.js` and `check-hardcoded-strings.js` (any
     new hard-coded text fails; 87 known ones in its baseline).
   - **Not fixed (decisions or larger work, docs/41 §6–§7):** no client can
@@ -3037,7 +3037,7 @@ Checked against docs/37:
     with `--ref 097de9c`. No other file changed, so the other suites stand
     at the pass above (backend 6,437; desktop 275; mobile 719; web).
 
-- **The head's title, and the pupil ID card (2026-10-16).** Same branch.
+- **The head's title, and the student ID card (2026-10-16).** Same branch.
   No calculation, engine, threshold, version constant, published row or
   recorded decision changed.
   - **DIPLÔMÉ(E):** §14 corrected; §20.0 history entries left as written.
@@ -3051,7 +3051,7 @@ Checked against docs/37:
     `labels.fr.headTeacher` (class lists, transcripts). English unchanged:
     the card ("Principal's Remark") and the settings field ("Principal")
     already agree.
-  - **The pupil ID card** (`GET /api/documents/id-cards/:classId`,
+  - **The student ID card** (`GET /api/documents/id-cards/:classId`,
     `print/idCard.js`, labels in `print/labels.js`; printed from the web
     documents page, from mobile through `document.service.js`, and from the
     desktop through the web console, the server's route):
@@ -3060,7 +3060,7 @@ Checked against docs/37:
       line; the head's title stays as the label under it ("Principal",
       French "Chef d'établissement"). No signature or stamp image exists in
       the data model.
-    - added the school's address and phone, the pupil's sex and date of
+    - added the school's address and phone, the student's sex and date of
       birth, the validity date (the school's own or the end of the academic
       year, `expiryFor`) and an emergency contact (guardian's name and
       phone); already there: school name and logo, photo (or the framed
@@ -3111,7 +3111,7 @@ Checked against docs/37:
     time zone defaults to "UTC" (`School.js:255-257`); the code has no SMS
     channel; the boot log verifies only the analysis index
     (`analysisRuns.service.js:706-707`); `scripts/seed-form1-students.js`
-    creates pupils with a known password. Each is a §0 step; none was
+    creates students with a known password. Each is a §0 step; none was
     changed here.
   - docs/41 notes the first launch. No suite was run: no code changed.
 
@@ -3223,7 +3223,7 @@ Academic Settings
 ├─ Grading               scale, bands EN/FR, pass marks, rounding, show grades
 ├─ Ranking               on/off, scopes, tie rule, show on cards/portal
 ├─ Promotion             rule, threshold on the grading scale, per-class overrides, promotion exam
-└─ Report card           section list: enable/disable/reorder, per-section options, preview with a real pupil
+└─ Report card           section list: enable/disable/reorder, per-section options, preview with a real student
 ```
 
 **Dangerous settings: each requires a confirmation dialog that states the
@@ -3295,10 +3295,10 @@ consequence:**
 - **D1b. Promotion is blind on real data (§4.7e).** Until summaries carry
   `academicYear`, every proposal is "no results". Decide whether the run
   should read `AnnualResult` (the §14 recommendation) or summaries with a
-  backfilled year. Either changes which pupils a run proposes to hold back.
+  backfilled year. Either changes which students a run proposes to hold back.
 
   **Decided (2026-10-16, project owner):** the run reads published
-  `AnnualResult` and `TermResult`. A pupil with no published annual result,
+  `AnnualResult` and `TermResult`. A student with no published annual result,
   or a year with a term not published, needs a decision (answer of the same
   day). Paper summaries also carry `academicYear` and `term` again.
 - **D2. Which promotion rule is authoritative** (§4.4), and whether

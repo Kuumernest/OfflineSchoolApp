@@ -45,12 +45,13 @@ const PULL_TIMEOUT_MS = 90_000;
  * only one worth retrying blindly.
  */
 class SyncError extends Error {
-  constructor(message, { status = null, code = null, body = null } = {}) {
+  constructor(message, { status = null, code = null, body = null, retryAfter = null } = {}) {
     super(message);
     this.name   = "SyncError";
     this.status = status;
     this.code   = code;
     this.body   = body;
+    this.retryAfter = retryAfter;
   }
 }
 
@@ -70,7 +71,7 @@ const client = ({ meta }) => {
   /**
    * @param {string} [idemKey] Sent as Idempotency-Key. See replay() below.
    */
-  const request = async (method, path, body, idemKey, { timeoutMs = TIMEOUT_MS } = {}) => {
+  const request = async (method, path, body, idemKey, { timeoutMs = TIMEOUT_MS, ifMatch = null } = {}) => {
     const base = baseUrl();
     if (!base)  throw new SyncError("No server address configured", { code: "NO_SERVER" });
     if (!token) throw new SyncError("Not signed in", { code: "NO_TOKEN" });
@@ -86,6 +87,7 @@ const client = ({ meta }) => {
           "content-type": "application/json",
           authorization:  `Bearer ${token}`,
           ...(idemKey ? { "Idempotency-Key": String(idemKey) } : {}),
+          ...(ifMatch ? { "If-Match": String(ifMatch) } : {}),
         },
         body:   body === undefined || body === null ? undefined : JSON.stringify(body),
         signal: AbortSignal.timeout(timeoutMs),
@@ -104,7 +106,12 @@ const client = ({ meta }) => {
     if (!res.ok) {
       throw new SyncError(
         payload?.message || `${method} ${path} failed with ${res.status}`,
-        { status: res.status, code: payload?.code ?? null, body: payload }
+        {
+          status: res.status,
+          code: payload?.code ?? null,
+          body: payload,
+          retryAfter: res.headers.get("retry-after"),
+        }
       );
     }
 
@@ -157,8 +164,15 @@ const client = ({ meta }) => {
      * replayable without changing a hundred endpoints, and the outbox's own
      * unique idem_key is exactly the value it wants.
      */
-    replay({ method, path, body, idem_key: idemKey }) {
-      return request(method, path, body, idemKey);
+    replay({ method, path, body, idem_key: idemKey, if_match: ifMatch, server_url: requestServer }) {
+      if (requestServer !== null && requestServer !== undefined &&
+          String(requestServer).replace(/\/+$/, "") !== baseUrl()) {
+        throw new SyncError("Queued change belongs to a different server", {
+          status: 409,
+          code: "SERVER_MISMATCH",
+        });
+      }
+      return request(method, path, body, idemKey, { ifMatch });
     },
 
     request,

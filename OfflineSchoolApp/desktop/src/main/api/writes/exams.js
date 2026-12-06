@@ -39,6 +39,7 @@
 
 const { randomUUID } = require("crypto");
 const { computeGrade } = require("../gradeUtils");
+const CA = require("../../../../../shared/caAssessment");
 
 /** Exam.term as the server's schema holds it: an integer 1-3 (a numeric string casts). */
 const isTermNumber = (term) => {
@@ -119,6 +120,7 @@ module.exports = [
      * cannot be queued rather than a capability that is missing.
      */
     handler: ({ body }, { docs, session }) => {
+      if (!session?.permissions?.includes("exams.manage")) return null;
       const schoolId = body.schoolId ? String(body.schoolId).trim() : session?.schoolId;
       if (!schoolId) return null;
 
@@ -132,7 +134,7 @@ module.exports = [
 
       if (Array.isArray(body.subjects) && body.subjects.length > 0) return null;
 
-      const id  = randomUUID();
+      const id  = String(body._id ?? "").trim() || randomUUID();
       const now = new Date().toISOString();
       const cls = classData(docs, classIdsFrom(body));
 
@@ -172,21 +174,60 @@ module.exports = [
         updatedAt:          now,
       };
 
+      const caEnabled = CA.caSettings(docs.find("gradingConfig", { schoolId })[0] ?? null).caEnabled;
+      const caExam = doc.type !== CA.CA_TYPE && doc.sequenceNumber != null && caEnabled
+        ? {
+            _id:          String(body.caExamId ?? "").trim() || randomUUID(),
+            schoolId,
+            classId:      doc.classId,
+            className:    doc.className,
+            classIds:     doc.classIds,
+            classNames:   doc.classNames,
+            name:         `${doc.name} — CA`,
+            type:         CA.CA_TYPE,
+            parentExamId: String(id),
+            sequenceNumber: doc.sequenceNumber,
+            academicYear: doc.academicYear,
+            term:         doc.term,
+            startDate:    doc.startDate,
+            endDate:      doc.endDate,
+            totalMarks:   doc.totalMarks,
+            passMark:     doc.passMark,
+            status:       doc.status === "archived" ? "draft" : doc.status,
+            resultsPublished:   false,
+            resultsLockedAt:    null,
+            resultsPublishedAt: null,
+            publishedBy:        null,
+            createdBy:    session?.userId ?? null,
+            syncStatus:   "synced",
+            lastSyncedAt: null,
+            deletedAt:    null,
+            createdAt:    now,
+            updatedAt:    now,
+          }
+        : null;
+
       return {
         collection: "exam",
         doc,
+        also: caExam ? [{ collection: "exam", doc: caExam }] : [],
         request: {
           method: "POST",
           path:   "/api/exams",
           // The id goes INTO the body: it is what makes the replay find the row
           // rather than create a second exam.
-          body:   { ...body, _id: id },
+          body:   { ...body, _id: id, ...(caExam ? { caExamId: caExam._id } : {}) },
         },
         // 201 and the endpoint's own shape, including the empty subjects array a
         // freshly created exam carries.
         response: {
           status: 201,
-          data: { success: true, exam: { ...doc, subjects: [] }, serverId: id },
+          data: {
+            success: true,
+            exam: { ...doc, subjects: [] },
+            caExam: caExam ? { _id: caExam._id, name: caExam.name, type: caExam.type } : null,
+            serverId: id,
+          },
         },
       };
     },
@@ -202,6 +243,7 @@ module.exports = [
      * whole document would quietly revert a change made elsewhere.
      */
     handler: ({ params, body }, { docs, session }) => {
+      if (!session?.permissions?.includes("exams.manage")) return null;
       const schoolId = body.schoolId ? String(body.schoolId).trim() : session?.schoolId;
       if (!schoolId) return null;
 
@@ -272,17 +314,15 @@ module.exports = [
      * exams.manage; a session that cannot prove that capability would have this
      * accepted locally, show published results on the strength of it, and then
      * be refused by the server — which stops the outbox for the entire school.
-     * So publishing specifically is checked here.
+     * So the same permission gate as the server applies to every status change.
      */
     handler: ({ params, body }, { docs, session }) => {
+      if (!session?.permissions?.includes("exams.manage")) return null;
       const schoolId = body.schoolId ? String(body.schoolId).trim() : session?.schoolId;
       if (!schoolId) return null;
 
       const status = body.status;
       if (!STATUSES.includes(status)) return null;   // the server's 400
-
-      if (status === "published"
-          && !session?.permissions?.includes("exams.manage")) return null;
 
       const row = target(docs, { params, schoolId });
       if (!row) return null;
@@ -352,22 +392,45 @@ module.exports = [
      * no guard. Pinned by the parity round trip.
      */
     handler: ({ params, query }, { docs, session }) => {
+      if (!session?.permissions?.includes("exams.manage")) return null;
       const schoolId = query.schoolId ? String(query.schoolId).trim() : session?.schoolId;
       if (!schoolId) return null;
 
       const row = target(docs, { params, schoolId });
       if (!row) return null;
 
+      const now = new Date().toISOString();
       const doc = {
         ...row,
         status:    "archived",
-        deletedAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
+        deletedAt: now,
+        updatedAt: now,
+        ...(row.resultsPublished ? { resultsPublished: false, resultsPublishedAt: null } : {}),
       };
+      const cas = row.type === CA.CA_TYPE ? [] : docs.find("exam", {
+        parentExamId: String(row._id), schoolId,
+      }).filter((ca) => ca.type === CA.CA_TYPE && !ca.deletedAt);
+      // Its published results are taken back with it, as the endpoint does
+      // (unpublish.service retractExamResults; owner, 2026-12-06).
+      const examIds = new Set([String(row._id), ...cas.map((ca) => String(ca._id))]);
+      const retracted = docs.find("resultSummary", { schoolId })
+        .filter((r) => examIds.has(String(r.examId)) && !r.deletedAt && r.isPublished === true);
+      const also = [
+        ...cas.map((ca) => ({
+          collection: "exam",
+          doc: { ...ca, status: "archived", deletedAt: now, updatedAt: now,
+            ...(ca.resultsPublished ? { resultsPublished: false, resultsPublishedAt: null } : {}) },
+        })),
+        ...retracted.map((r) => ({
+          collection: "resultSummary",
+          doc: { ...r, isPublished: false, publishedAt: null, updatedAt: now },
+        })),
+      ];
 
       return {
         collection: "exam",
         doc,
+        also,
         request: {
           method: "DELETE",
           // The query goes back with it: this endpoint reads schoolId from the
@@ -379,7 +442,7 @@ module.exports = [
           body: null,
         },
         // The endpoint returns a message, not the exam.
-                response: { status: 200, data: { success: true, message: "Exam archived" } },
+                response: { status: 200, data: { success: true, message: "Exam archived", resultsRetracted: retracted.length } },
       };
     },
   },
@@ -400,6 +463,7 @@ module.exports = [
     route: "POST /api/exams/:examId/scores/bulk",
 
     handler: ({ params, body }, { docs, session }) => {
+      if (!session?.permissions?.includes("exams.view")) return null;
       const schoolId = body.schoolId ? String(body.schoolId).trim() : session?.schoolId;
       if (!schoolId) return null;
 
@@ -419,6 +483,34 @@ module.exports = [
       if (!draft && Array.isArray(body.scores) && body.scores.some(isBlank)) return null;
       const scores = Array.isArray(body.scores) && draft ? body.scores.filter((r) => !isBlank(r)) : body.scores;
       if (!Array.isArray(scores) || scores.length === 0) return null;
+
+      const protectedResults = docs.find("resultSummary", { examId, schoolId })
+        .filter((summary) => !summary.deletedAt && (summary.isLocked || summary.isPublished));
+      if (protectedResults.length) {
+        const isLocked = protectedResults.some((summary) => summary.isLocked);
+        const isAdmin = ["admin", "school_admin", "super_admin"].includes(session?.role);
+        const reason = String(body.changeReason ?? body.reason ?? "").trim();
+        if (!isAdmin || !reason) {
+          return {
+            localResponse: {
+              status: 423,
+              data: {
+                success: false,
+                code: isAdmin
+                  ? "REASON_REQUIRED"
+                  : isLocked ? "RESULTS_LOCKED" : "RESULTS_PUBLISHED",
+                message: isAdmin
+                  ? isLocked
+                    ? "These results are locked. Send a `changeReason` to record why you are overriding the lock."
+                    : "These results are published. Send a `changeReason` to record why you are correcting them."
+                  : isLocked
+                    ? "These results are locked. Ask an administrator to unlock them before editing."
+                    : "These results are already published. Ask an administrator to make a correction.",
+              },
+            },
+          };
+        }
+      }
 
       // By schoolId: GradingConfig's _id is a Mongo ObjectId, not the school's
       // id, so get(…, schoolId) never found the school's bands and every mark
@@ -446,13 +538,20 @@ module.exports = [
           || null;
         const maxScore = Number(es?.maxScore ?? row.maxScore ?? 100);
         const computed = computeGrade(row.score, maxScore, gradingConfig);
+        const scoreSubjectId = row.subjectId ?? subjectId ?? null;
+        const existingScore = docs.find("studentScore", {
+          examId, studentId, subjectId: String(scoreSubjectId ?? ""), schoolId,
+        })[0];
+        const scoreId = existingScore?._id
+          ? String(existingScore._id)
+          : row._id ? String(row._id) : randomUUID();
 
         const doc = {
-          _id:           row._id ? String(row._id) : randomUUID(),
+          _id:           scoreId,
           examId,
           examSubjectId: row.examSubjectId ?? null,
           studentId,
-          subjectId:     row.subjectId ?? subjectId ?? null,
+          subjectId:     scoreSubjectId,
           classId:       row.classId ?? classId ?? exam.classId ?? null,
           schoolId,
           score:         row.score         ?? null,
@@ -472,7 +571,6 @@ module.exports = [
           lastSyncedAt:  now,
         };
 
-        docs.put("studentScore", doc);
         saved.push(doc);
       }
 

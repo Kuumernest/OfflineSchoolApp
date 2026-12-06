@@ -68,8 +68,8 @@ const feePaymentSchema = new mongoose.Schema(
 
     /**
      * The device-issued number this payment arrived with, when the server
-     * refused it and issued its own (shared/receipts.js rejectedDeviceReceipt —
-     * today, a number whose academic year is not the payment's).
+     * refused it and issued its own (shared/receipts.js rejectedDeviceReceipt,
+     * or a collision with another device's receipt).
      *
      * The bursar may already have handed the parent a provisional receipt under
      * that number, so the official receipt says which paper it replaces. Null
@@ -131,6 +131,14 @@ feePaymentSchema.index({ schoolId: 1, receivedAt: -1 });
 feePaymentSchema.index(
   { schoolId: 1, receiptNo: 1 },
   { unique: true, partialFilterExpression: { receiptNo: { $type: "string" } } }
+);
+feePaymentSchema.index(
+  { schoolId: 1, reversesId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { reversesId: { $type: "string" } },
+    name: "feePayment_one_reversal_per_original",
+  }
 );
 
 

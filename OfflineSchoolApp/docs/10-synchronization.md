@@ -103,7 +103,7 @@ dropped. Only raw driver writes (`Model.collection.*`) bypass both.
 row of any entity in `SyncTombstone.ENTITIES`, paged on `(updatedAt, _id)` like
 every collection. Scoped to what the caller may mirror, derived from each
 entity's own FEED entry (`tombstonesVisible`, `syncFeed.js`): the same
-capability, and for pupils of a teacher with only `students.viewTaught` the
+capability, and for students of a teacher with only `students.viewTaught` the
 classes they teach (the tombstone keeps `classId`); refused by name to anyone
 else. Results are also tombstoned with reason **`"unpublished"`** when
 unpublished: non-admins mirror published results only, so their copy must go;
@@ -261,28 +261,28 @@ pages and commit-safe positions, and **`/sync/pull`'s audience and row shapes**:
 | Role | Receives |
 |---|---|
 | school_admin, bursar, teacher (super_admin with `schoolId`) | the six collections as `/sync/pull` sent them; `students` needs `students.view` or `students.viewTaught` (else refused by name); a teacher's `students` is their classes only (below) |
-| student | own pupil row only; teacher **names** only (no email, account state or staff number — also in each assignment's joined teacher); only their own pupil tombstone |
+| student | own student row only; teacher **names** only (no email, account state or staff number — also in each assignment's joined teacher); only their own student tombstone |
 
-Rows: pupils normalised as `/sync/pull` normalises them (off the roster → a
+Rows: students normalised as `/sync/pull` normalises them (off the roster → a
 removal row); assignments with teacher/class/subject names joined; tombstones as
 `{ collection: "subjects"|"assignments"|"students", _id, deletedAt }`. The desktop
 never sends `profile`, and its default list (`FEED`) and `KNOWN_GAPS` are
 unchanged. `check:phonefeed` compares every role row-for-row with `/sync/pull`.
 
-**A teacher's phone holds only their classes' pupils (owner decision, 2026-11)**,
-through both `?profile=phone` and `/sync/pull`, pupil tombstones included
-(`teacherRosterClassIds` in `config/syncFeed.js`; the phone purges local pupils
-by the same rule): a pupil whose class is one where the teacher has an **active**
+**A teacher's phone holds only their classes' students (owner decision, 2026-11)**,
+through both `?profile=phone` and `/sync/pull`, student tombstones included
+(`teacherRosterClassIds` in `config/syncFeed.js`; the phone purges local students
+by the same rule): a student whose class is one where the teacher has an **active**
 `TeacherAssignment` (`isActive !== false`, `teacher`/`teacherId` either spelling;
 `validFrom`/`validUntil` are not consulted, as nowhere on the server) **or** whose
 `Class.classTeacherId` is the teacher (class not soft-deleted). By role, as the
 desktop's `taughtStudentsOnly`: a teacher granted `students.view` is still
 narrowed. Classes and assignments still arrive whole, so a lost class reaches the
 phone as the assignment/class change it purges by. A gained class's unchanged
-pupils: the feed stamps the teacher's `students` cursor with a fingerprint of the
+students: the feed stamps the teacher's `students` cursor with a fingerprint of the
 roster classes and re-reads the collection when it differs; `/sync/pull` adds the
-live pupils of every roster class whose grant changed since `lastSync`. Known
-gap (as on the desktop): a pupil moved out of a teacher's class is not sent to
+live students of every roster class whose grant changed since `lastSync`. Known
+gap (as on the desktop): a student moved out of a teacher's class is not sent to
 that teacher, so the phone keeps the old copy until a full re-sync.
 `check:teacherroster`.
 
@@ -292,12 +292,12 @@ its cursor; re-asks only collections that said `hasMore`; applies through the
 same `syncClasses … syncStudents` functions, so the **pull-protection rule** (a
 pulled row never overwrites one with `_synced != 1`) holds for classes, teachers,
 subjects, periods (`dirty`) and now also teacher assignments (by id or by the
-teacher/class/subject key) and pupils. Pupils pulled from the server are
-written as synced, every genuine local pupil change sets `_synced = 0` (and an
-admission decision made on the phone also `_local_decision`), and a pupil with
+teacher/class/subject key) and students. Students pulled from the server are
+written as synced, every genuine local student change sets `_synced = 0` (and an
+admission decision made on the phone also `_local_decision`), and a student with
 work in the outbox is skipped by the pull (`mobile/src/db/pupilSync.js`); only
-decisions made on the phone are sent, so a pulled pupil never produces an
-approve. A teacher's phone then drops locally stored pupils outside its classes
+decisions made on the phone are sent, so a pulled student never produces an
+approve. A teacher's phone then drops locally stored students outside its classes
 by the same rule the server uses for its feed (`purgeOutOfScopePupils`), never
 one with an unsent change. A server without the profile (every collection
 refused `UNKNOWN_COLLECTION`) → the phone falls back to `/sync/pull`. Students'
@@ -384,7 +384,7 @@ The 16 exclusions and why:
 | `SyncLog` | operational, not school data |
 | `SyncOverwrite` | an instruction *to* a specific device, consumed by the mobile engine |
 | `Conversation`, `Message` | private correspondence; `messages.audit` is an audit capability, not a licence to mirror |
-| `GuardianAccess` | a stale mirror of who may see which pupil is the wrong thing to be stale |
+| `GuardianAccess` | a stale mirror of who may see which student is the wrong thing to be stale |
 | `GateEvent` | written by the gate device and read live |
 | `DocumentVerification` | reached by its own unauthenticated route |
 | `GeneratedReport`, `Content` | files, not documents — they belong in a file cache |
@@ -488,7 +488,7 @@ be wrong about them. See [07-mobile.md](07-mobile.md).
 
 ## Sync performance — MEASURED
 
-From `backend/scripts/check-query-plans.js` at ~2 000 pupils across two schools:
+From `backend/scripts/check-query-plans.js` at ~2 000 students across two schools:
 
 | Query | Plan | Returned | Examined | Latency |
 |---|---|---|---|---|

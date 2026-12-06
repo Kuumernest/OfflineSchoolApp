@@ -782,8 +782,8 @@ const openQueryCount = (schoolId, runId) =>
  * Refuse approval or payment while a staff review is still running.
  * Called by confirmRun and by the request-approval route.
  */
-const assertReviewSettled = async (run) => {
-  if (reviewState(run) === "open") {
+const assertReviewSettled = async (run, now = new Date()) => {
+  if (reviewState(run, now) === "open") {
     throw fail(
       `This run is with staff for review until ${new Date(run.reviewDeadline).toISOString()}. ` +
       "Wait for the deadline or close the review early.",
@@ -1085,7 +1085,9 @@ const withdrawQuery = async ({ schoolId, userId, queryId }) => {
  * Payslip numbers are minted here, one per row, so the sequence contains only
  * payslips that were really issued.
  */
-const confirmRun = async ({ schoolId, runId, method, confirmedBy }) => {
+// `checkAt`: the moment the review window is judged at (checks pass a fixed
+// clock, as they do to sendForReview/closeReview). Payment times stay real.
+const confirmRun = async ({ schoolId, runId, method, confirmedBy, checkAt = new Date() }) => {
   const run = await PayrollRun.findOne({ _id: runId, schoolId, deletedAt: null });
   if (!run) {
     const err = new Error("Payroll run not found");
@@ -1109,7 +1111,7 @@ const confirmRun = async ({ schoolId, runId, method, confirmedBy }) => {
 
   // Sent to staff for review: not payable until the window is over (or was
   // closed early) and every query has an answer.
-  await assertReviewSettled(run);
+  await assertReviewSettled(run, checkAt);
 
   // Excluded rows stay drafts: never paid, never numbered.
   const drafts = await SalaryPayment.find({

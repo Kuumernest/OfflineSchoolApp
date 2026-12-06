@@ -33,6 +33,51 @@ const toDay = (raw) => {
 
 const ok = (slots) => ({ status: 200, data: { success: true, slots, count: slots.length } });
 
+const subjectFor = (docs, id) => {
+  if (!id) return null;
+  return docs.get("subject", String(id)) ?? undefined;
+};
+
+const classFor = (docs, id) => {
+  if (!id) return null;
+  return docs.get("class", String(id)) ?? undefined;
+};
+
+const adminViewSlots = (docs, slots) => {
+  const populated = [];
+  for (const slot of slots) {
+    const subject = subjectFor(docs, slot.subjectId);
+    const teacher = slot.teacherId ? docs.get("user", String(slot.teacherId)) : null;
+    if ((slot.subjectId && !subject) || (slot.teacherId && !teacher)) return null;
+    populated.push({
+      ...slot,
+      subject: subject ? { _id: subject._id, name: subject.name, code: subject.code } : null,
+      teacher: teacher
+        ? { _id: teacher._id, name: teacher.name, email: teacher.email }
+        : null,
+    });
+  }
+  return populated;
+};
+
+const myScheduleSlots = (docs, slots) => {
+  const populated = [];
+  for (const slot of slots) {
+    const subject = subjectFor(docs, slot.subjectId);
+    const cls = classFor(docs, slot.classId);
+    if ((slot.subjectId && !subject) || (slot.classId && !cls)) return null;
+    populated.push({
+      ...slot,
+      subjectName: subject?.name || null,
+      subjectCode: subject?.code || null,
+      className: cls ? [cls.name, cls.section].filter(Boolean).join(" ") : null,
+      subject: subject ? { _id: subject._id, name: subject.name, code: subject.code } : null,
+      class: cls ? { _id: cls._id, name: cls.name, section: cls.section } : null,
+    });
+  }
+  return populated;
+};
+
 const adminRole = (session) =>
   session?.role === "school_admin" || session?.role === "super_admin";
 
@@ -104,7 +149,8 @@ module.exports = [
           return clean;
         });
 
-      return ok(slots);
+      const populated = adminViewSlots(docs, slots);
+      return populated ? ok(populated) : null;
     },
   },
 
@@ -127,7 +173,8 @@ module.exports = [
           return clean;
         });
 
-      return ok(slots);
+      const populated = myScheduleSlots(docs, slots);
+      return populated ? ok(populated) : null;
     },
   },
 
@@ -156,3 +203,13 @@ module.exports = [
     },
   },
 ];
+
+const { guardReads } = require("./readPermissions");
+
+guardReads(module.exports, {
+  "GET /api/admin/timetable/conflicts": { permissions: ["timetable.manage"] },
+  "GET /api/admin/timetable/conflicts/options/:id": { permissions: ["timetable.manage"] },
+  "GET /api/admin/timetable": { permissions: ["timetable.view"] },
+  "GET /api/admin/timetable/my-schedule": { permissions: ["timetable.view"] },
+  "GET /api/admin/timetable/teacher/:teacherId": { permissions: ["timetable.view"] },
+});

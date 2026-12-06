@@ -136,7 +136,7 @@ const MONTH  = "2026-11";
   console.log("--- approval and payment wait ---");
   const fresh = async () => PayrollRun.findById(runId).lean();
   await rejects("payment refused while the window is open",
-    payroll.confirmRun({ schoolId: SCHOOL, runId }), "REVIEW_OPEN");
+    payroll.confirmRun({ schoolId: SCHOOL, runId, checkAt: t0 }), "REVIEW_OPEN");
   await rejects("closing early refused while queries are open",
     payroll.closeReview({ schoolId: SCHOOL, runId, now: t0 }), "QUERIES_OPEN");
 

@@ -31,6 +31,8 @@ import { cn } from "@/utils/cn";
 import { type Semantic, type TileTone } from "@/config/sections";
 import { ACCENT_BADGE, ACCENT_LEFT_CARD, DASH_TINT, dashTint } from "@/config/dashboardTint";
 import { PageIcon } from "@/components/ui/PageHeader";
+import NeedsInternet from "@/components/offline/NeedsInternet";
+import { useNeedsInternet } from "@/hooks/useNeedsInternet";
 import { useTranslation } from "react-i18next";
 import i18n from "@/i18n";
 import { useToast }       from "@/components/ui/Toast";
@@ -394,6 +396,8 @@ function ReviewSheet({
   selectedClass,
   approving,
   rejecting,
+  approvalBlocked,
+  approvalHint,
   onClose,
   onApprove,
   onReject,
@@ -410,6 +414,8 @@ function ReviewSheet({
   selectedClass: SchoolClass | null;
   approving: boolean;
   rejecting: boolean;
+  approvalBlocked: boolean;
+  approvalHint: string | undefined;
   onClose: () => void;
   onApprove: () => void;
   onReject: () => void;
@@ -605,6 +611,8 @@ function ReviewSheet({
             />
           </section>
 
+          <NeedsInternet />
+
           {/* Actions */}
           <div className="sticky bottom-0 grid grid-cols-2 gap-3 bg-gray-50 pb-2 pt-1">
             <button
@@ -627,10 +635,11 @@ function ReviewSheet({
 
             <button
               onClick={onApprove}
-              disabled={isBusy || classes.length === 0}
+              disabled={isBusy || classes.length === 0 || approvalBlocked}
+              title={approvalHint}
               className={cn(
                 "flex items-center justify-center gap-2 rounded-xl py-3 text-sm font-bold text-white transition-colors",
-                isBusy || classes.length === 0
+                isBusy || classes.length === 0 || approvalBlocked
                   ? "bg-gray-400 cursor-not-allowed"
                   : "bg-emerald-600 hover:bg-emerald-700"
               )}
@@ -661,6 +670,7 @@ export default function AdmissionsPage() {
   const user      = useUser();
   const schoolId  = user?.schoolId ?? "";
   const qc        = useQueryClient();
+  const { blocked: approvalBlocked, hint: approvalHint } = useNeedsInternet();
 
   const [selectedApplication, setSelectedApplication] = useState<StudentApplication | null>(null);
   const [selectedClassId,     setSelectedClassId]     = useState<string | null>(null);
@@ -777,14 +787,6 @@ export default function AdmissionsPage() {
             `Temp Password: ${result.tempPassword}`,
           copyText: result.tempPassword,
         });
-      } else if (result.synced === false) {
-        setFlash({
-          kind:    "warning",
-          title:   t("admissions.approvedOffline"),
-          message:
-            `${t("admissions.approvedBody", { name: appName, className })}\n\n` +
-            t("admissions.offlineNote"),
-        });
       } else {
         setFlash({
           kind:    "success",
@@ -861,6 +863,7 @@ export default function AdmissionsPage() {
   // ── Actions ─────────────────────────────────────────────
 
   const handleApprove = useCallback(async () => {
+    if (approvalBlocked) return;
     if (!selectedApplication) return;
 
     if (!selectedClassId) {
@@ -881,7 +884,7 @@ export default function AdmissionsPage() {
       id:      selectedApplication.id,
       classId: selectedClassId,
     });
-  }, [selectedApplication, selectedClassId, selectedClass, approveMutation, confirm, t, toast]);
+  }, [approvalBlocked, selectedApplication, selectedClassId, selectedClass, approveMutation, confirm, t, toast]);
 
   const handleReject = useCallback(async () => {
     if (!selectedApplication) return;
@@ -1019,6 +1022,8 @@ export default function AdmissionsPage() {
           selectedClass={selectedClass}
           approving={approveMutation.isPending}
           rejecting={rejectMutation.isPending}
+          approvalBlocked={approvalBlocked}
+          approvalHint={approvalHint}
           onClose={closeReviewModal}
           onApprove={handleApprove}
           onReject={handleReject}

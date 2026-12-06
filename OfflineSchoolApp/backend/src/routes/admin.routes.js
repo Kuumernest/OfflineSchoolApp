@@ -27,6 +27,14 @@ const {
 } = require("../services/fees.service");
 const { cascadeCoefficient, coefficientOf } =
   require("../services/subjectCoefficient.service");
+const {
+  readIfMatch,
+  filterForVersion,
+  versionedUpdate,
+  versionedOptions,
+  sendVersionConflict,
+  sendInvalidIfMatch,
+} = require("../utils/optimisticWrite");
 
 // ═════════════════════════════════════════════════════════════════════════════
 // SECTION 1 — SHARED UTILITIES
@@ -1574,6 +1582,8 @@ router.post("/classes", requirePermission("classes.manage"), asyncHandler(async 
 
 router.put("/classes/:id", requirePermission("classes.manage"), asyncHandler(async (req, res) => {
   const { name, level, section, isActive, classTeacherId } = req.body;
+  const precondition = readIfMatch(req);
+  if (precondition.invalid) return sendInvalidIfMatch(res);
 
   // A non-string name reached .trim() and threw a TypeError, which is a 500 the
   // offline queue would retry for ever. Refused as the input error it is.
@@ -1585,7 +1595,10 @@ router.put("/classes/:id", requirePermission("classes.manage"), asyncHandler(asy
   // a create is, rather than by the index as a raw duplicate-key error.
   if (name && name.trim()) {
     const current = await Class.findOne(getTenantQuery(req, req.params.id)).select("_id schoolId").lean();
-    if (!current) return sendError(res, 404, "Class not found");
+    if (!current) {
+      if (precondition.provided) return sendVersionConflict(res, null);
+      return sendError(res, 404, "Class not found");
+    }
     const clash = await Class.findOne(addNotDeleted({
       schoolId: current.schoolId, name: name.trim(), _id: { $ne: current._id },
     })).collation(NAME_COLLATION).select("_id name").lean();
@@ -1599,15 +1612,15 @@ router.put("/classes/:id", requirePermission("classes.manage"), asyncHandler(asy
   let cls;
   try {
     cls = await Class.findOneAndUpdate(
-      getTenantQuery(req, req.params.id),
-      {
+      filterForVersion(getTenantQuery(req, req.params.id), precondition),
+      versionedUpdate({
         ...(name                   && { name: name.trim() }),
         ...(level   !== undefined  && { level }),
         ...(section !== undefined  && { section }),
         ...(isActive !== undefined && { isActive }),
         ...(await classTeacherFields(req, classTeacherId)),
-      },
-      { returnDocument: 'after', runValidators: true }
+      }, precondition),
+      versionedOptions({ returnDocument: 'after', runValidators: true }, precondition)
     );
   } catch (err) {
     // A blank name trims to "" and fails required; an over-long one fails
@@ -1618,7 +1631,13 @@ router.put("/classes/:id", requirePermission("classes.manage"), asyncHandler(asy
     }
     throw err;
   }
-  if (!cls) return sendError(res, 404, "Class not found");
+  if (!cls) {
+    if (precondition.provided) {
+      const current = await Class.findOne(getTenantQuery(req, req.params.id)).lean();
+      return sendVersionConflict(res, current);
+    }
+    return sendError(res, 404, "Class not found");
+  }
 
   console.log(`✅ Class updated: ${cls.name}`);
   return sendSuccess(res, { class: cls.toObject() });
@@ -1887,6 +1906,8 @@ router.post("/subjects", requirePermission("subjects.manage"), asyncHandler(asyn
 
 router.put("/subjects/:id", requirePermission("subjects.manage"), asyncHandler(async (req, res) => {
   const { name, code, classId, coefficient } = req.body;
+  const precondition = readIfMatch(req);
+  if (precondition.invalid) return sendInvalidIfMatch(res);
 
   // Two bodies a client can plausibly send used to arrive as unhandled 500s
   // rather than 400s: a non-string code reached code?.trim(), and a name of
@@ -1919,7 +1940,14 @@ router.put("/subjects/:id", requirePermission("subjects.manage"), asyncHandler(a
   // it there is no way to tell an exam that had simply inherited the old value
   // from one a head had deliberately weighted differently.
   const before = await Subject.findOne(getTenantQuery(req, req.params.id)).lean();
-  if (!before) return sendError(res, 404, "Subject not found");
+  if (!before) {
+    if (precondition.provided) return sendVersionConflict(res, null);
+    return sendError(res, 404, "Subject not found");
+  }
+  if (precondition.provided &&
+      new Date(before.updatedAt).getTime() !== precondition.updatedAt.getTime()) {
+    return sendVersionConflict(res, before);
+  }
 
   // A rename, or a move to another class, onto a name that class already has
   // (any case) is refused here, as a create is.
@@ -1942,14 +1970,14 @@ router.put("/subjects/:id", requirePermission("subjects.manage"), asyncHandler(a
   let subject;
   try {
     subject = await Subject.findOneAndUpdate(
-      getTenantQuery(req, req.params.id),
-      {
+      filterForVersion(getTenantQuery(req, req.params.id), precondition),
+      versionedUpdate({
         ...(name               && { name: name.trim()        }),
         ...(code !== undefined && { code: code?.trim() || "" }),
         ...(classIdStr         && { class: classIdStr, classId: classIdStr }),
         ...(coeff.value !== undefined && { coefficient: coeff.value }),
-      },
-      { returnDocument: 'after', runValidators: true }
+      }, precondition),
+      versionedOptions({ returnDocument: 'after', runValidators: true }, precondition)
     ).lean();
   } catch (err) {
     if (isDuplicateKey(err)) {
@@ -1958,7 +1986,12 @@ router.put("/subjects/:id", requirePermission("subjects.manage"), asyncHandler(a
     throw err;
   }
 
-  if (!subject) return sendError(res, 404, "Subject not found");
+  if (!subject) {
+    if (precondition.provided) {
+      return sendVersionConflict(res, await Subject.findOne(getTenantQuery(req, req.params.id)).lean());
+    }
+    return sendError(res, 404, "Subject not found");
+  }
 
   /*
    * The coefficient into the exams that were following it.
@@ -3390,6 +3423,8 @@ router.get("/settings/grading", requirePermission("settings.view"), asyncHandler
 router.put("/settings/grading", requirePermission("settings.manage"), asyncHandler(async (req, res) => {
   const schoolId      = resolveSchoolId(req, req.body.schoolId);
   const GradingConfig = getGradingConfig();
+  const precondition = readIfMatch(req);
+  if (precondition.invalid) return sendInvalidIfMatch(res);
   const {
     grades, passMark, useGpa, gpaScale, gradingType, showGrades,
     caEnabled, caWeight, testWeight,
@@ -3413,15 +3448,18 @@ router.put("/settings/grading", requirePermission("settings.manage"), asyncHandl
   // and supplies the fallback for all three. Falling back to the shipped
   // defaults instead would quietly reset a school's own 30/70 split every time
   // somebody saved the grade bands from a screen that does not show it.
-  const storedCa = GradingConfig
-    ? await GradingConfig.findOne({ schoolId })
-        .select("caEnabled caWeight testWeight").lean().catch(() => null)
+  const storedConfig = GradingConfig
+    ? await GradingConfig.findOne({ schoolId }).lean().catch(() => null)
     : null;
+  if (precondition.provided &&
+      (!storedConfig || new Date(storedConfig.updatedAt).getTime() !== precondition.updatedAt.getTime())) {
+    return sendVersionConflict(res, storedConfig);
+  }
 
   const resolvedCa = {
-    caEnabled:  caEnabled  ?? storedCa?.caEnabled  ?? CA.DEFAULT_CA_ENABLED,
-    caWeight:   caWeight   ?? storedCa?.caWeight   ?? CA.DEFAULT_CA_WEIGHT,
-    testWeight: testWeight ?? storedCa?.testWeight ?? CA.DEFAULT_TEST_WEIGHT,
+    caEnabled:  caEnabled  ?? storedConfig?.caEnabled  ?? CA.DEFAULT_CA_ENABLED,
+    caWeight:   caWeight   ?? storedConfig?.caWeight   ?? CA.DEFAULT_CA_WEIGHT,
+    testWeight: testWeight ?? storedConfig?.testWeight ?? CA.DEFAULT_TEST_WEIGHT,
   };
 
   const caVerdict = CA.validateCaWeights(resolvedCa);
@@ -3462,8 +3500,8 @@ router.put("/settings/grading", requirePermission("settings.manage"), asyncHandl
   let config;
   try {
     config = await GradingConfig.findOneAndUpdate(
-      { schoolId },
-      {
+      filterForVersion({ schoolId }, precondition),
+      versionedUpdate({
         schoolId,
         grades:      grades      || DEFAULT_GRADES,
         passMark:    passMark    ?? 10,
@@ -3478,14 +3516,20 @@ router.put("/settings/grading", requirePermission("settings.manage"), asyncHandl
         caWeight:    resolvedCa.caWeight,
         testWeight:  resolvedCa.testWeight,
         updatedBy:   req.user?._id,
-      },
-      { upsert: true, returnDocument: 'after', runValidators: true }
+      }, precondition),
+      versionedOptions(
+        { upsert: !precondition.provided, returnDocument: 'after', runValidators: true },
+        precondition
+      )
     );
   } catch (err) {
     if (err?.name === "ValidationError" || err?.name === "CastError") {
       return sendError(res, 400, err.message, { code: "INVALID_GRADING" });
     }
     throw err;
+  }
+  if (!config && precondition.provided) {
+    return sendVersionConflict(res, await GradingConfig.findOne({ schoolId }).lean());
   }
 
   return sendSuccess(res, { grading: config });
@@ -4024,6 +4068,15 @@ router.put("/school-info", requirePermission("settings.manage"), asyncHandler(as
     req, req.body.schoolId || req.query.schoolId
   );
   if (!schoolId) return sendError(res, 400, "schoolId is required");
+  const precondition = readIfMatch(req);
+  if (precondition.invalid) return sendInvalidIfMatch(res);
+
+  if (precondition.provided) {
+    const current = await School.findById(schoolId).select("updatedAt").lean();
+    if (!current || new Date(current.updatedAt).getTime() !== precondition.updatedAt.getTime()) {
+      return sendVersionConflict(res, current);
+    }
+  }
 
   const {
     name, code, address, city, state, country,
@@ -4128,10 +4181,17 @@ router.put("/school-info", requirePermission("settings.manage"), asyncHandler(as
     ? await School.findById(schoolId).select(auditKeys.join(" ")).lean()
     : null;
 
-  const school = await School.findByIdAndUpdate(
-    schoolId, updateFields, { returnDocument: 'after', runValidators: true }
+  const school = await School.findOneAndUpdate(
+    filterForVersion({ _id: schoolId }, precondition),
+    versionedUpdate(updateFields, precondition),
+    versionedOptions({ returnDocument: 'after', runValidators: true }, precondition)
   );
-  if (!school) return sendError(res, 404, "School not found");
+  if (!school) {
+    if (precondition.provided) {
+      return sendVersionConflict(res, await School.findById(schoolId).lean());
+    }
+    return sendError(res, 404, "School not found");
+  }
 
   if (previous) {
     const d = auditDiff(previous, school.toObject(), auditKeys);
@@ -4209,6 +4269,15 @@ router.get("/settings/id-card", requirePermission("settings.view"), asyncHandler
 router.put("/settings/id-card", requirePermission("settings.manage"), asyncHandler(async (req, res) => {
   const schoolId = resolveSchoolId(req, req.body.schoolId);
   if (!schoolId) return sendError(res, 400, "schoolId is required");
+  const precondition = readIfMatch(req);
+  if (precondition.invalid) return sendInvalidIfMatch(res);
+
+  if (precondition.provided) {
+    const current = await School.findById(schoolId).select("updatedAt").lean();
+    if (!current || new Date(current.updatedAt).getTime() !== precondition.updatedAt.getTime()) {
+      return sendVersionConflict(res, current);
+    }
+  }
 
   const { validUntil, gateNotify, gateLateAfter, gateEarlyBefore } = req.body;
   const update = {};
@@ -4248,14 +4317,25 @@ router.put("/settings/id-card", requirePermission("settings.manage"), asyncHandl
   // Dotted paths with $set, not a whole settings object: replacing settings
   // wholesale would drop currency, timezone and the academic year along with
   // everything else this screen does not know about.
-  const school = await School.findByIdAndUpdate(
-    schoolId, { $set: update }, { returnDocument: 'after', runValidators: true }
-  ).select("academicYear settings").lean();
-  if (!school) return sendError(res, 404, "School not found");
+  const school = await School.findOneAndUpdate(
+    filterForVersion({ _id: schoolId }, precondition),
+    versionedUpdate({ $set: update }, precondition),
+    versionedOptions({ returnDocument: 'after', runValidators: true }, precondition)
+  ).select("academicYear settings updatedAt").lean();
+  if (!school) {
+    if (precondition.provided) {
+      return sendVersionConflict(res, await School.findById(schoolId).lean());
+    }
+    return sendError(res, 404, "School not found");
+  }
 
   const settings = school.settings ?? {};
 
   return sendSuccess(res, {
+    // The school's new version: a desktop with a second edit queued behind this
+    // one rebases its If-Match onto it (sync/engine.js findVersionedDocument).
+    // Without it that edit — this machine's own — came back 412.
+    school: { _id: String(school._id), updatedAt: school.updatedAt },
     idCard: {
       validUntil:          settings.idCardValidUntil || "",
       defaultValidUntil:   toDayString(academicYearEnd(school.academicYear

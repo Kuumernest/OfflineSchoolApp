@@ -38,6 +38,8 @@ import { useFormat } from "@/i18n/format";
 import { cn } from "@/utils/cn";
 import { getErrorMessage } from "@/lib/axios";
 import { usePermission } from "@/lib/permissions";
+import NeedsInternet from "@/components/offline/NeedsInternet";
+import { useNeedsInternet } from "@/hooks/useNeedsInternet";
 import {
   fetchReminderCandidates, sendReminders,
   fetchPenaltyCandidates, applyPenalties,
@@ -58,6 +60,7 @@ export default function ChaseArrears({ schoolId, academicYear, classId }: Props)
 
   const canRemind   = usePermission("fees.remind");
   const canPenalize = usePermission("fees.penalize");
+  const net = useNeedsInternet();
 
   /** Which preview is open, if any. */
   const [panel, setPanel] = useState<"reminders" | "penalties" | null>(null);
@@ -130,7 +133,10 @@ export default function ChaseArrears({ schoolId, academicYear, classId }: Props)
 
   /** How many would actually go out, given the cooldown and missing contacts. */
   const willSend = reminderRows.filter(
-    (r) => r.reachable && (force || !r.recentlyReminded)
+    (r) => r.reachable && (force || r.recentlyReminded === false)
+  ).length;
+  const cooldownUnknown = reminderRows.filter(
+    (r) => r.reachable && r.recentlyReminded === null
   ).length;
   const unreachableCount = reminderRows.filter((r) => !r.reachable).length;
   const recentlyRemindedCount = reminderRows.filter((r) => r.reachable && r.recentlyReminded).length;
@@ -173,6 +179,7 @@ export default function ChaseArrears({ schoolId, academicYear, classId }: Props)
         onClose={close}
         title={t("chase.remindTitle")}
       >
+        <NeedsInternet />
         <div className="flex flex-wrap items-center gap-2">
           {(["overdue", "dueSoon", "all"] as ReminderMode[]).map((m) => (
             <button
@@ -212,6 +219,11 @@ export default function ChaseArrears({ schoolId, academicYear, classId }: Props)
                 {t("chase.recentlyReminded", { count: recentlyRemindedCount })}
               </span>
             )}
+            {cooldownUnknown > 0 && (
+              <span className="text-warning-text">
+                {t("chase.cooldownUnknownCount", { count: cooldownUnknown })}
+              </span>
+            )}
           </div>
         )}
 
@@ -231,7 +243,7 @@ export default function ChaseArrears({ schoolId, academicYear, classId }: Props)
               </THead>
               <TBody>
                 {reminderRows.map((r) => {
-                  const skipped = !r.reachable || (!force && r.recentlyReminded);
+                  const skipped = !r.reachable || (!force && r.recentlyReminded === true);
                   return (
                     <Tr key={r.studentId}>
                       <Td className={skipped ? "text-ink-faint" : undefined}>
@@ -247,6 +259,11 @@ export default function ChaseArrears({ schoolId, academicYear, classId }: Props)
                             {t("chase.alreadyReminded", {
                               days: remindersQ.data?.cooldownDays ?? 0,
                             })}
+                          </div>
+                        )}
+                        {r.reachable && r.recentlyReminded === null && (
+                          <div className="mt-0.5 text-xs text-warning-text">
+                            {t("chase.cooldownUnknown")}
                           </div>
                         )}
                       </Td>
@@ -295,7 +312,7 @@ export default function ChaseArrears({ schoolId, academicYear, classId }: Props)
           <Button variant="secondary" onClick={close}>{t("common.cancel")}</Button>
           <Button
             icon={<Send className="h-4 w-4" />}
-            disabled={willSend === 0 || remindM.isPending}
+            disabled={net.blocked || willSend === 0 || remindM.isPending}
             onClick={() => remindM.mutate()}
           >
             {remindM.isPending
@@ -311,6 +328,7 @@ export default function ChaseArrears({ schoolId, academicYear, classId }: Props)
         onClose={close}
         title={t("chase.penaliseTitle")}
       >
+        <NeedsInternet />
         <div className="flex items-start gap-2 rounded-card border border-warning-line bg-warning-soft px-3 py-2.5 text-sm text-warning-text">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{t("chase.penaliseWarning")}</span>
@@ -369,7 +387,7 @@ export default function ChaseArrears({ schoolId, academicYear, classId }: Props)
             <Button variant="secondary" onClick={close}>{t("common.cancel")}</Button>
             <Button
               icon={<AlarmClock className="h-4 w-4" />}
-              disabled={penaltyRows.length === 0 || penaliseM.isPending}
+              disabled={net.blocked || penaltyRows.length === 0 || penaliseM.isPending}
               onClick={() => penaliseM.mutate()}
             >
               {penaliseM.isPending

@@ -619,6 +619,16 @@ const main = async () => {
     await Exam.countDocuments({ parentExamId: "ex-seq3", type: "ca" }), 1);
   check("under the id the client chose",
     String((await seq.findCaExam(paper2.toObject()))._id), "ca-chosen-id");
+  const paperSubject = await ExamSubject.create({
+    _id: "paper-subject-3", examId: "ex-seq3", subjectId: MATHS,
+    classId: CLASS, schoolId: SCHOOL, subjectName: "Mathematics",
+    maxScore: 20, passMark: 10, weight: 100,
+  });
+  const mirroredSubject = await seq.mirrorSubjectToCa(
+    paper2.toObject(), paperSubject.toObject(), "ca-subject-chosen"
+  );
+  check("a desktop-created CA subject keeps its client-chosen id",
+    String(mirroredSubject?._id), "ca-subject-chosen");
 
   // ═════════════════════════════════════════════════════════════════════════
   console.log("--- a school with CA off gets no CA exam ---");

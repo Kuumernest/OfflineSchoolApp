@@ -33,6 +33,14 @@ const { isPlanApplicable } = require("../../../shared/arrears");
 const { getStore } = require("../storage/fileStore");
 const { buildReceiptHtml } = require("../print/receipt");
 const { labelsFor, formatPrintDate } = require("../print/labels");
+const {
+  readIfMatch,
+  filterForVersion,
+  versionedUpdate,
+  versionedOptions,
+  sendVersionConflict,
+  sendInvalidIfMatch,
+} = require("../utils/optimisticWrite");
 
 // ─────────────────────────────────────────────────────────────────────────────
 // HELPERS
@@ -54,6 +62,12 @@ const resolveSchoolId = (req, provided) => {
 
 const bad = (res, message, code) =>
   res.status(400).json({ success: false, code: code ?? "BAD_REQUEST", message });
+
+const duplicateKeyFor = (err, field) =>
+  err?.code === 11000 && (
+    Object.prototype.hasOwnProperty.call(err.keyPattern ?? {}, field) ||
+    Object.prototype.hasOwnProperty.call(err.keyValue ?? {}, field)
+  );
 
 /**
  * ── These live in shared/feeStructures.js now ─────────────────────────────
@@ -183,12 +197,21 @@ router.post("/structures", canWrite, asyncHandler(async (req, res) => {
 // PATCH /api/fees/structures/:id/deactivate
 router.patch("/structures/:id/deactivate", canWrite, asyncHandler(async (req, res) => {
   const schoolId = resolveSchoolId(req, req.body.schoolId);
+  const precondition = readIfMatch(req);
+  if (precondition.invalid) return sendInvalidIfMatch(res);
   const updated = await FeeStructure.findOneAndUpdate(
-    { _id: req.params.id, schoolId },
-    { isActive: false },
-    { returnDocument: 'after' }
+    filterForVersion({ _id: req.params.id, schoolId }, precondition),
+    versionedUpdate({ isActive: false }, precondition),
+    versionedOptions({ returnDocument: 'after' }, precondition)
   );
-  if (!updated) return res.status(404).json({ success: false, message: "Structure not found" });
+  if (!updated) {
+    if (precondition.provided) {
+      return sendVersionConflict(res, await FeeStructure.findOne({
+        _id: req.params.id, schoolId,
+      }).lean());
+    }
+    return res.status(404).json({ success: false, message: "Structure not found" });
+  }
   return res.json({ success: true, data: updated });
 }));
 
@@ -200,12 +223,19 @@ router.patch("/structures/:id/deactivate", canWrite, asyncHandler(async (req, re
 // clear error message is kinder than a MongoDB duplicate key error.
 router.patch("/structures/:id/activate", canWrite, asyncHandler(async (req, res) => {
   const schoolId = resolveSchoolId(req, req.body.schoolId);
+  const precondition = readIfMatch(req);
+  if (precondition.invalid) return sendInvalidIfMatch(res);
 
   const structure = await FeeStructure.findOne({
     _id: req.params.id, schoolId, deletedAt: null,
   });
   if (!structure) {
+    if (precondition.provided) return sendVersionConflict(res, null);
     return res.status(404).json({ success: false, message: "Structure not found" });
+  }
+  if (precondition.provided &&
+      new Date(structure.updatedAt).getTime() !== precondition.updatedAt.getTime()) {
+    return sendVersionConflict(res, structure.toObject());
   }
   if (structure.isActive) {
     return res.json({ success: true, data: structure });
@@ -247,10 +277,15 @@ router.patch("/structures/:id/activate", canWrite, asyncHandler(async (req, res)
   }
 
   const updated = await FeeStructure.findOneAndUpdate(
-    { _id: req.params.id, schoolId },
-    { isActive: true },
-    { returnDocument: 'after' }
+    filterForVersion({ _id: req.params.id, schoolId }, precondition),
+    versionedUpdate({ isActive: true }, precondition),
+    versionedOptions({ returnDocument: 'after' }, precondition)
   );
+  if (!updated && precondition.provided) {
+    return sendVersionConflict(res, await FeeStructure.findOne({
+      _id: req.params.id, schoolId, deletedAt: null,
+    }).lean());
+  }
   return res.json({ success: true, data: updated });
 }));
 
@@ -431,13 +466,11 @@ router.post("/payments", canWrite, asyncHandler(async (req, res) => {
    * parent's copy is the one produced in an argument six months later.
    *
    * Accepted only in the exact device format, and only for the academic year
-   * this payment is actually for; anything else is ignored and the counter is
-   * used as before. The formats cannot collide — the server's has no letter
-   * group — and the unique index on { schoolId, receiptNo } is what makes the
-   * whole arrangement safe rather than merely tidy.
+   * this payment is actually for. If another installation already used the
+   * same number, the server issues its own and keeps the claim for reconciliation.
    */
   const claimed   = parseDeviceReceipt(req.body.receiptNo, academicYear);
-  const receiptNo = claimed
+  let receiptNo = claimed
     ? String(req.body.receiptNo).trim()
     : await nextReceiptNo(schoolId, academicYear);
 
@@ -446,7 +479,7 @@ router.post("/payments", canWrite, asyncHandler(async (req, res) => {
   // can say which provisional receipt it replaces. Written only here, at
   // creation — the replay above returns the stored row untouched, and the
   // field is immutable on the model.
-  const claimedReceiptNo = claimed ? null : rejectedDeviceReceipt(req.body.receiptNo, academicYear);
+  let claimedReceiptNo = claimed ? null : rejectedDeviceReceipt(req.body.receiptNo, academicYear);
 
   let payment;
   try {
@@ -462,20 +495,20 @@ router.post("/payments", canWrite, asyncHandler(async (req, res) => {
       source,
     });
   } catch (err) {
-    // The unique index refusing a receipt number. Only reachable for a claimed
-    // one — the counter cannot repeat itself — and it means two installations
-    // ended up with the same code, or the same one issued twice. Answered as a
-    // conflict rather than a 500 so the outbox blocks it and names it for a
-    // person, instead of retrying a request that will never succeed.
-    if (err?.code === 11000 && claimed) {
-      return res.status(409).json({
-        success: false,
-        code:    "RECEIPT_TAKEN",
-        message: `Receipt ${receiptNo} already exists in this school. It was ` +
-                 `issued offline; the payment needs a new number.`,
-      });
-    }
-    throw err;
+    if (!duplicateKeyFor(err, "receiptNo") || !claimed) throw err;
+    claimedReceiptNo = String(req.body.receiptNo).trim();
+    receiptNo = await nextReceiptNo(schoolId, academicYear);
+    payment = await FeePayment.create({
+      _id:        paymentId,
+      schoolId, studentId, academicYear, term,
+      classId:    student.classId ?? null,
+      amount, method, reference, note,
+      receiptNo,
+      claimedReceiptNo,
+      receivedAt: receivedAt ? new Date(receivedAt) : new Date(),
+      receivedBy: req.user?._id ? String(req.user._id) : null,
+      source,
+    });
   }
 
   const totals = await balanceFor({ schoolId, studentId, academicYear });
@@ -524,6 +557,23 @@ router.post("/payments/:id/reverse", canWrite, asyncHandler(async (req, res) => 
         message: "That reversal id already belongs to another school",
       });
     }
+    if (String(priorReversal.reversesId) !== String(original._id)) {
+      return res.status(409).json({
+        success: false, code: "REVERSAL_ID_TAKEN",
+        message: "That reversal id already belongs to another payment",
+      });
+    }
+    if (original.reversedById && String(original.reversedById) !== String(priorReversal._id)) {
+      return res.status(409).json({
+        success: false, code: "ALREADY_REVERSED",
+        message: "That payment has already been reversed",
+      });
+    }
+    if (!original.reversedById) {
+      original.reversedById = String(priorReversal._id);
+      original.reversalReason = priorReversal.reversalReason ?? null;
+      await original.save();
+    }
     const already = await balanceFor({
       schoolId,
       studentId:    priorReversal.studentId,
@@ -546,20 +596,26 @@ router.post("/payments/:id/reverse", canWrite, asyncHandler(async (req, res) => 
       message: "That row is itself a reversal and cannot be reversed",
     });
   }
+  const existingReversal = await FeePayment.findOne({
+    schoolId, reversesId: String(original._id),
+  }).lean();
+  if (existingReversal) {
+    return res.status(409).json({
+      success: false, code: "ALREADY_REVERSED",
+      message: "That payment has already been reversed",
+    });
+  }
 
   /**
-   * The number on the credit note, which may already be printed.
-   *
-   * As POST /api/fees/payments: a device-format number issued offline is KEPT,
-   * because the bursar has handed the paper over and the counter this endpoint
-   * normally draws from is precisely what a machine with no connection cannot
-   * reach. See shared/receipts.js for why the two number spaces cannot collide.
+   * The number on the credit note, which may already be printed. A device
+   * number is kept unless it is already taken; in that case its claim is stored
+   * beside a new server-issued number.
    */
   const claimedReceipt = parseDeviceReceipt(req.body.receiptNo, original.academicYear);
 
   // The correction is a new row with the opposite sign — the original stays
   // exactly as it was written.
-  const reversal = await FeePayment.create({
+  const reversalFields = {
     _id:          reversalId,
     schoolId,
     studentId:    original.studentId,
@@ -582,7 +638,26 @@ router.post("/payments/:id/reverse", canWrite, asyncHandler(async (req, res) => 
     reversalReason: reason,
     // A device that took the reversal offline says so; the browser does not.
     source:       DEVICE_SOURCES.includes(req.body.source) ? req.body.source : "web",
-  });
+  };
+  let reversal;
+  try {
+    reversal = await FeePayment.create(reversalFields);
+  } catch (err) {
+    if (duplicateKeyFor(err, "reversesId")) {
+      return res.status(409).json({
+        success: false, code: "ALREADY_REVERSED",
+        message: "That payment has already been reversed",
+      });
+    }
+    if (!duplicateKeyFor(err, "receiptNo") || !claimedReceipt) throw err;
+    const claimedReceiptNo = String(req.body.receiptNo).trim();
+    const receiptNo = await nextReceiptNo(schoolId, original.academicYear);
+    reversal = await FeePayment.create({
+      ...reversalFields,
+      receiptNo,
+      claimedReceiptNo,
+    });
+  }
 
   original.reversedById   = String(reversal._id);
   original.reversalReason = reason;

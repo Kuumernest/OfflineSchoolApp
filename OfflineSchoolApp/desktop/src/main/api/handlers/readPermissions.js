@@ -34,11 +34,12 @@
 const STAFF_ROLES = ["super_admin", "school_admin", "bursar", "teacher"];
 
 /** Does this session pass the server's guard for the route? */
-const allowed = (session, { permissions = [], roles = null } = {}) => {
+const allowed = (session, { permissions = [], anyPermissions = [], roles = null } = {}) => {
   if (!session || !session.role) return false;
   if (roles && !roles.includes(session.role)) return false;
   const held = Array.isArray(session.permissions) ? session.permissions : [];
-  return permissions.every((p) => held.includes(p));
+  return permissions.every((p) => held.includes(p)) &&
+    (!anyPermissions.length || anyPermissions.some((p) => held.includes(p)));
 };
 
 /**
@@ -68,7 +69,7 @@ const hasOwnPending = (ctx, prefixes) => {
  * more than one statement.
  *
  * @param {Array<{route:string, handler:Function}>} entries
- * @param {Record<string, {permissions?: string[], roles?: string[]}>} rules  route → guard
+ * @param {Record<string, {permissions?: string[], anyPermissions?: string[], roles?: string[]}>} rules  route → guard
  * @param {{ ownWrites?: string[] }} [options]  outbox path prefixes whose own
  *        pending rows keep the local answer open (see hasOwnPending)
  * @returns the same array

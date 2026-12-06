@@ -23,10 +23,18 @@ import {
 import { Ionicons }        from "@expo/vector-icons";
 import { useRouter }       from "expo-router";
 import * as ImagePicker    from "expo-image-picker";
+import * as Clipboard      from "expo-clipboard";
 import { toDisplayUri }    from "../../../src/utils/logoUri";
 import { useTranslation }  from "../../../src/i18n/useTranslation";
 import LanguageSwitcher from "../../../src/components/LanguageSwitcher";
 import { useAuthStore }    from "../../../src/store/auth.store";
+import { hasPermission }   from "../../../src/utils/authHelpers";
+import AcademicStructureSection from "../../../src/components/settings/AcademicStructureSection";
+import CalculationRulesSection  from "../../../src/components/settings/CalculationRulesSection";
+import ReportLayoutSection      from "../../../src/components/settings/ReportLayoutSection";
+import PermissionsSection       from "../../../src/components/settings/PermissionsSection";
+import ApprovalsSection         from "../../../src/components/settings/ApprovalsSection";
+import { NumberInput }          from "../../../src/components/settings/SettingsUi";
 import DateField           from "../../../src/components/DateField";
 import {
   fetchProfile,
@@ -37,6 +45,7 @@ import {
   fetchAdmins,
   createAdmin,
   removeAdmin,
+  resetAdminPassword,
   fetchAnalytics,
   fetchSchoolSettings,
   saveSchoolSettings,
@@ -61,10 +70,22 @@ const SECTIONS = [
   { id: "school",    labelKey: "adminSettings.secSchool",    icon: "business-outline",      accent: "indigo" },
   { id: "profile",   labelKey: "adminSettings.secProfile",   icon: "person-circle-outline", accent: roleAccent("school_admin") },
   { id: "grading",   labelKey: "adminSettings.secGrading",   icon: "school-outline",        accent: "amber"  },
-  { id: "admins",    labelKey: "adminSettings.secAdmins",    icon: "shield-outline",        accent: roleAccent("admin") },
+  // Web's order (SettingsPage.tsx:122-141). Each section the phone could not
+  // show before is listed only for an account holding the permission its
+  // endpoint reads with (backend/src/config/permissions.js keys).
+  { id: "academicStructure", labelKey: "settingsMore.tabs.secAcademicStructure", icon: "calendar-outline", accent: "teal", perm: "settings.view" },
+  { id: "calculationRules",  labelKey: "settingsMore.tabs.secCalculationRules",  icon: "calculator-outline", accent: "slate", perm: "settings.view" },
+  { id: "reportLayout",      labelKey: "settingsMore.tabs.secReportLayout",      icon: "document-text-outline", accent: "sky", perm: "reports.manage" },
+  { id: "admins",   labelKey: "adminSettings.secAdmins",    icon: "shield-outline",        accent: roleAccent("admin") },
+  { id: "permissions", labelKey: "settingsMore.tabs.secPermissions", icon: "shield-checkmark-outline", accent: "indigo", perm: "permissions.manage" },
+  { id: "approvals",   labelKey: "settingsMore.tabs.secApprovals",   icon: "alert-circle-outline",     accent: "amber",  perm: "approvals.view" },
   { id: "idcards",   labelKey: "adminSettings.secIdCards",   icon: "card-outline",          accent: "blue"   },
   { id: "analytics", labelKey: "adminSettings.secAnalytics", icon: "bar-chart-outline",     accent: "slate"  },
 ];
+
+/** The roles every settings permission defaults to (backend config/permissions.js ADMIN_ROLES). */
+const ADMIN_ROLES = ["super_admin", "school_admin"];
+const visibleSections = () => SECTIONS.filter((s) => !s.perm || hasPermission(s.perm, ADMIN_ROLES));
 
 const ROLE_LABEL_KEYS = {
   super_admin:  "adminSettings.roleSuperAdmin",
@@ -76,14 +97,31 @@ const ROLE_LABEL_KEYS = {
 /** A role pill: the role's accent badge (never grey). */
 const roleBadge = (role) => accentBadge(roleAccent(role));
 
+// Cameroon's school types, as web offers them: Collège and Lycée, each
+// general or technical.
 const SCHOOL_TYPES = [
-  { value: "primary",    labelKey: "adminSettings.typePrimary"    },
+  { value: "primary",           labelKey: "adminSettings.typePrimary"          },
+  { value: "college_general",   labelKey: "adminSettings.typeCollegeGeneral"   },
+  { value: "college_technical", labelKey: "adminSettings.typeCollegeTechnical" },
+  { value: "lycee_general",     labelKey: "adminSettings.typeLyceeGeneral"     },
+  { value: "lycee_technical",   labelKey: "adminSettings.typeLyceeTechnical"   },
+  { value: "combined",          labelKey: "adminSettings.typeCombined"         },
+  { value: "other",             labelKey: "adminSettings.typeOther"            },
+];
+
+// Types a school may have saved before; not offered, but shown (selected)
+// when it is the school's current value, as on web.
+const LEGACY_SCHOOL_TYPES = [
   { value: "jhs",        labelKey: "adminSettings.typeJhs"        },
   { value: "shs",        labelKey: "adminSettings.typeShs"        },
-  { value: "combined",   labelKey: "adminSettings.typeCombined"   },
   { value: "vocational", labelKey: "adminSettings.typeVocational" },
   { value: "university", labelKey: "adminSettings.typeUniversity" },
-  { value: "other",      labelKey: "adminSettings.typeOther"      },
+];
+
+const REPORT_LANGUAGES = [
+  // Each language named in itself, as on web.
+  { value: "en", label: "English"  },
+  { value: "fr", label: "Français" },
 ];
 
 const TERM_SYSTEMS = [
@@ -195,6 +233,13 @@ const SchoolSection = ({ schoolId }) => {
   ]);
   const [schoolStartTime, setSchoolStartTime] = useState("07:30");
   const [schoolEndTime,   setSchoolEndTime]   = useState("15:30");
+  const [region,             setRegion]             = useState("");
+  const [division,           setDivision]           = useState("");
+  const [nextTermResumption, setNextTermResumption] = useState("");
+  const [defaultLanguage,    setDefaultLanguage]    = useState("en");
+  // True only when the form was filled from the server, not the offline copy
+  // (which lacks the four fields above): only then are they sent back.
+  const [fullyLoaded,        setFullyLoaded]        = useState(false);
 
   const [logoStatus, setLogoStatus] = useState("loading");
   const [logoUri,    setLogoUri]    = useState(null);
@@ -241,6 +286,11 @@ const SchoolSection = ({ schoolId }) => {
     );
     setSchoolStartTime(d.schoolStartTime || "07:30");
     setSchoolEndTime(d.schoolEndTime     || "15:30");
+    setRegion(d.region                   || "");
+    setDivision(d.division               || "");
+    setNextTermResumption(d.nextTermResumption || "");
+    setDefaultLanguage(d.defaultLanguage === "fr" ? "fr" : "en");
+    setFullyLoaded(d._fromServer === true);
 
     const rawLogo    = d.logo || d.logoUrl || d.logo_url || null;
     const normalised = normaliseLogo(rawLogo);
@@ -332,6 +382,15 @@ const SchoolSection = ({ schoolId }) => {
         schoolDays,
         schoolStartTime:    schoolStartTime.trim(),
         schoolEndTime:      schoolEndTime.trim(),
+        // Saved as web saves them (admin.routes.js PUT /school-info). Only
+        // when read from the server: from the offline copy they are blank
+        // and would erase what the school set.
+        ...(fullyLoaded ? {
+          region:             region.trim(),
+          division:           division.trim(),
+          nextTermResumption: nextTermResumption.trim(),
+          defaultLanguage,
+        } : {}),
         ...(cleanedBase64 ? { logoBase64: cleanedBase64 } : {}),
         ...(logoStatus === "empty" ? { removeLogo: true } : {}),
       });
@@ -462,7 +521,10 @@ const SchoolSection = ({ schoolId }) => {
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={sc.chipRow}
           >
-            {SCHOOL_TYPES.map((opt) => (
+            {[
+              ...SCHOOL_TYPES,
+              ...LEGACY_SCHOOL_TYPES.filter((o) => o.value === schoolType),
+            ].map((opt) => (
               <TouchableOpacity
                 key={opt.value}
                 style={[sc.chip, schoolType === opt.value && sc.chipActive]}
@@ -598,6 +660,31 @@ const SchoolSection = ({ schoolId }) => {
             </SettingRow>
           </View>
         </View>
+        {/* The regional and divisional delegations printed down the margins of
+            every report card. Blank falls back to the region and city above.
+            Shown only when read from the server (see fullyLoaded). */}
+        {fullyLoaded && (<>
+        <SettingRow label={t("adminSettings.region")}>
+          <TextInput
+            style={styles.input}
+            value={region}
+            onChangeText={setRegion}
+            placeholder={t("adminSettings.regionPh")}
+            autoCapitalize="words"
+            maxLength={120}
+          />
+        </SettingRow>
+        <SettingRow label={t("adminSettings.division")}>
+          <TextInput
+            style={styles.input}
+            value={division}
+            onChangeText={setDivision}
+            placeholder={t("adminSettings.divisionPh")}
+            autoCapitalize="words"
+            maxLength={120}
+          />
+        </SettingRow>
+        </>)}
       </Card>
 
       {/* ── Academic Calendar ── */}
@@ -640,6 +727,39 @@ const SchoolSection = ({ schoolId }) => {
             />
           </View>
         </View>
+        {fullyLoaded && (
+          <>
+            <DateField
+              label={t("adminSettings.nextTermResumption")}
+              value={nextTermResumption}
+              onChange={setNextTermResumption}
+              hint={t("adminSettings.nextTermResumptionHint")}
+            />
+            <SettingRow
+              label={t("adminSettings.cardLanguage")}
+              hint={t("adminSettings.cardLanguageHint")}
+            >
+              <View style={styles.segmented}>
+                {REPORT_LANGUAGES.map((opt) => (
+                  <TouchableOpacity
+                    key={opt.value}
+                    style={[styles.segment, defaultLanguage === opt.value && styles.segmentActive]}
+                    onPress={() => setDefaultLanguage(opt.value)}
+                  >
+                    <Text
+                      style={[
+                        styles.segmentText,
+                        defaultLanguage === opt.value && styles.segmentTextActive,
+                      ]}
+                    >
+                      {opt.label}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </SettingRow>
+          </>
+        )}
         <SettingRow label={t("adminSettings.schoolDays")}>
           <View style={sc.dayRow}>
             {DAYS_OF_WEEK.map((day) => {
@@ -1124,8 +1244,49 @@ const idCardStyles = StyleSheet.create({
   saveTxt: { color: COLORS.onPrimary, fontSize: 15, fontWeight: "600" },
 });
 
+/** One grade band: min/max out of 20 and the English and French remarks. */
+const GradeBandRow = React.memo(({ band, showGpa, last, onPatch }) => {
+  const { t } = useTranslation();
+  return (
+    <View style={[styles.bandRow, last && styles.gradeRowLast]}>
+      <View style={styles.bandHead}>
+        <Text style={[styles.gradeGrade, styles.bandGrade]}>{band.grade ?? "—"}</Text>
+        {showGpa && (
+          <Text style={styles.gradeCell}>
+            {`${t("adminSettings.colPoints")}: ${band.gpaPoints ?? "—"}`}
+          </Text>
+        )}
+      </View>
+      <View style={styles.bandNums}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.settingLabel}>{t("settingsMore.grading.minOf20")}</Text>
+          <NumberInput value={band.minMark} onChangeNumber={(n) => onPatch({ minMark: n })} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.settingLabel}>{t("settingsMore.grading.maxOf20")}</Text>
+          <NumberInput value={band.maxMark} onChangeNumber={(n) => onPatch({ maxMark: n })} />
+        </View>
+      </View>
+      <Text style={styles.settingLabel}>{t("settingsMore.grading.remarkEn")}</Text>
+      <TextInput
+        style={[styles.input, { marginBottom: 8 }]}
+        value={band.remark ?? ""}
+        onChangeText={(v) => onPatch({ remark: v })}
+      />
+      <Text style={styles.settingLabel}>{t("settingsMore.grading.remarkFr")}</Text>
+      <TextInput
+        style={styles.input}
+        value={band.remarkFr ?? ""}
+        placeholder={band.remark ?? ""}
+        placeholderTextColor={COLORS.textMuted}
+        onChangeText={(v) => onPatch({ remarkFr: v })}
+      />
+    </View>
+  );
+});
+
 const GradingSection = ({ schoolId }) => {
-  const { t, language } = useTranslation();
+  const { t } = useTranslation();
   const [config,  setConfig]  = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving,  setSaving]  = useState(false);
@@ -1168,9 +1329,26 @@ const GradingSection = ({ schoolId }) => {
     return null;
   })();
 
+  // A band's min and max are marks out of 20: web's inputs are bounded 0–20
+  // (SettingsPage.tsx:1311-1340) and the server requires both as numbers
+  // (backend GradingConfig.js:18-19). Checked before the save is tried.
+  const bandsError = (config?.grades ?? []).some((g) =>
+    ![g.minMark, g.maxMark].every((m) => typeof m === "number" && Number.isFinite(m) && m >= 0 && m <= 20)
+  ) ? t("settingsMore.grading.bandInvalid") : null;
+
+  const patchBand = (i, patch) => setConfig((c) => {
+    const grades = [...(c.grades ?? [])];
+    grades[i] = { ...grades[i], ...patch };
+    return { ...c, grades };
+  });
+
   const handleSave = async () => {
     if (caSplitError) {
       Alert.alert(t("adminSettings.errTitle"), caSplitError);
+      return;
+    }
+    if (bandsError) {
+      Alert.alert(t("adminSettings.errTitle"), bandsError);
       return;
     }
     try {
@@ -1189,9 +1367,9 @@ const GradingSection = ({ schoolId }) => {
   }
   if (!config) return null;
 
-  // Highest to lowest, so the table reads the way a scale is written.
-  const bands = [...(config.grades ?? [])]
-    .sort((a, b) => (b.minMark ?? 0) - (a.minMark ?? 0));
+  // In the stored order, as web lists them (SettingsPage.tsx:1306): sorting
+  // by min would make a row jump while its min is being typed.
+  const bands = config.grades ?? [];
 
   // The top of the scale, taken from the bands themselves. A school marking
   // out of 20 and one marking out of 100 both get described correctly.
@@ -1284,70 +1462,31 @@ const GradingSection = ({ schoolId }) => {
         )}
       </Card>
 
-      {/* ── The grade scale ─────────────────────────────────────────────
+      {/* ── The grade bands, editable as on web (SettingsPage.tsx:1290-1385) ──
 
-          This tab used to show two rows: a pass mark and a GPA switch. The
-          eight bands that ARE the grading system — the thing every report
-          card is rendered against — were fetched, held in state, sent back
-          on every save, and never drawn. The screen read as empty because
-          nearly all of it was missing.
-
-          Read-only on purpose. Editing a band means keeping eight ranges
-          contiguous and non-overlapping, and a form that lets an admin
-          leave a gap between 11.5 and 12 silently mis-grades a whole term.
-          Showing the scale answers the question an admin opens this tab
-          with; changing it is a separate piece of work with its own
-          validation. The bands still round-trip untouched on save.
-
-          The remark follows the language, because these carry both. */}
+          Each band's min and max (out of 20) and both remarks: a report
+          card prints the remark in the reader's language, so a school that
+          rewrites its wording has to be able to rewrite both. The grade
+          letter and the GPA points are shown, not edited — web does not
+          edit them either. Stored order, as web lists them. */}
       <Card style={{ marginTop: 16 }}>
-        <CardTitle icon="stats-chart" accent="amber">{t("adminSettings.gradeScale")}</CardTitle>
-        <Text style={styles.gradeHint}>{t("adminSettings.gradeScaleHint")}</Text>
+        <CardTitle icon="stats-chart" accent="amber">{t("settingsMore.grading.gradeBands")}</CardTitle>
+        <Text style={styles.gradeHint}>{t("settingsMore.grading.bandsHint")}</Text>
 
         {bands.length === 0 ? (
           <Text style={styles.gradeHint}>{t("adminSettings.noBands")}</Text>
         ) : (
-          <>
-            <View style={[styles.gradeRow, styles.gradeHead]}>
-              <Text style={[styles.gradeCell, styles.gradeCellGrade, styles.gradeHeadText]}>
-                {t("adminSettings.colGrade")}
-              </Text>
-              <Text style={[styles.gradeCell, styles.gradeCellRange, styles.gradeHeadText]}>
-                {t("adminSettings.colRange")}
-              </Text>
-              <Text style={[styles.gradeCell, styles.gradeCellRemark, styles.gradeHeadText]}>
-                {t("adminSettings.colRemark")}
-              </Text>
-              {config.useGpa && (
-                <Text style={[styles.gradeCell, styles.gradeCellPoints, styles.gradeHeadText]}>
-                  {t("adminSettings.colPoints")}
-                </Text>
-              )}
-            </View>
-
-            {bands.map((b, i) => (
-              <View
-                key={`${b.grade ?? "band"}-${i}`}
-                style={[styles.gradeRow, i === bands.length - 1 && styles.gradeRowLast]}
-              >
-                <Text style={[styles.gradeCell, styles.gradeCellGrade, styles.gradeGrade]}>
-                  {b.grade ?? "—"}
-                </Text>
-                <Text style={[styles.gradeCell, styles.gradeCellRange]}>
-                  {b.minMark ?? 0}–{b.maxMark ?? scaleMax}
-                </Text>
-                <Text style={[styles.gradeCell, styles.gradeCellRemark]} numberOfLines={2}>
-                  {(language === "fr" ? b.remarkFr : b.remark) || b.remark || "—"}
-                </Text>
-                {config.useGpa && (
-                  <Text style={[styles.gradeCell, styles.gradeCellPoints]}>
-                    {b.gpaPoints ?? "—"}
-                  </Text>
-                )}
-              </View>
-            ))}
-          </>
+          bands.map((b, i) => (
+            <GradeBandRow
+              key={`band-${i}`}
+              band={b}
+              showGpa={!!config.useGpa}
+              last={i === bands.length - 1}
+              onPatch={(patch) => patchBand(i, patch)}
+            />
+          ))
         )}
+        {!!bandsError && <Text style={styles.caError}>{bandsError}</Text>}
       </Card>
       <TouchableOpacity
         style={[styles.btn, styles.btnPrimary, { marginTop: 16 }, saving && styles.btnDisabled]}
@@ -1364,6 +1503,98 @@ const GradingSection = ({ schoolId }) => {
 // ADMINS SECTION
 // ─────────────────────────────────────────────────────────
 
+/** The name an office role is shown under (web utils/roleLabel.ts). */
+const officeRoleLabel = (t, role) => {
+  if (role === "bursar") return t("settingsMore.admins.roleBursar");
+  return ROLE_LABEL_KEYS[role] ? t(ROLE_LABEL_KEYS[role]) : (role ?? "");
+};
+
+// The role values web's form sends (SettingsPage.tsx:1849-1850): the
+// identifiers the API stores, not the "admin" alias.
+const OFFICE_ROLE_OPTIONS = ["school_admin", "bursar"];
+
+/**
+ * The credentials of an account just created, restored or reset: on screen,
+ * not in a passing alert, because when the email did not go this is the only
+ * copy of the password (web SettingsPage.tsx:1693-1800).
+ */
+const CredentialsPanel = ({ created, onAddAnother, onDone }) => {
+  const { t } = useTranslation();
+  const [copied, setCopied] = useState(false);
+  const role = officeRoleLabel(t, created.role);
+
+  const copy = async () => {
+    try {
+      await Clipboard.setStringAsync(created.tempPassword);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  return (
+    <View>
+      <Text style={styles.credBody}>
+        {created.restored
+          ? t("settingsMore.admins.accountRestoredBody", { name: created.name, role })
+          : t("settingsMore.admins.accountReadyBody", { name: created.name, role })}
+      </Text>
+
+      <View style={styles.credBox}>
+        <Text style={styles.credLabel}>{t("settingsMore.common.email")}</Text>
+        <Text style={styles.credValue} selectable>{created.email}</Text>
+        <Text style={styles.credHint}>{t("settingsMore.admins.signsInWithEmail")}</Text>
+      </View>
+
+      <View style={styles.credBox}>
+        <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.credLabel}>{t("settingsMore.admins.tempPassword")}</Text>
+            <Text style={styles.credValue} selectable>{created.tempPassword || "—"}</Text>
+          </View>
+          {!!created.tempPassword && (
+            <TouchableOpacity style={styles.copyBtn} onPress={copy}>
+              <Text style={styles.copyBtnText}>
+                {copied ? t("settingsMore.common.copied") : t("settingsMore.common.copy")}
+              </Text>
+            </TouchableOpacity>
+          )}
+        </View>
+        <Text style={styles.credHint}>{t("settingsMore.admins.mustChangeOnFirstSignIn")}</Text>
+      </View>
+
+      {/* Honest about the email (web :1770). */}
+      <View style={[styles.credMail, created.emailSent ? styles.credMailOk : styles.credMailWarn]}>
+        <Ionicons
+          name="alert-circle-outline"
+          size={16}
+          color={created.emailSent ? SEMANTIC.success.text : SEMANTIC.warning.text}
+        />
+        <Text style={[styles.credMailText, { color: created.emailSent ? SEMANTIC.success.text : SEMANTIC.warning.text }]}>
+          {created.emailSent
+            ? t("settingsMore.admins.emailSentTo", { email: created.email })
+            : t("settingsMore.admins.emailNotSent")}
+        </Text>
+      </View>
+
+      <View style={styles.modalActions}>
+        <TouchableOpacity style={[styles.btn, styles.btnOutline, { flex: 1 }]} onPress={onAddAnother}>
+          <Text style={styles.btnOutlineText}>{t("settingsMore.admins.addAnother")}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={[styles.btn, styles.btnPrimary, { flex: 1 }]} onPress={onDone}>
+          <Text style={styles.btnText}>{t("settingsMore.common.done")}</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+};
+
+/**
+ * The office accounts: school admins and the bursar. Create either role,
+ * re-issue a password, remove an account, bring a removed one back — the
+ * endpoints, confirmations and self-protection web uses (SettingsPage.tsx
+ * AdminsSection :1398). Online only; users.manage on the server.
+ */
 const AdminsSection = ({ schoolId, currentUserId }) => {
   const { t } = useTranslation();
   const [admins,     setAdmins]     = useState([]);
@@ -1372,39 +1603,133 @@ const AdminsSection = ({ schoolId, currentUserId }) => {
   const [creating,   setCreating]   = useState(false);
   const [newName,    setNewName]    = useState("");
   const [newEmail,   setNewEmail]   = useState("");
+  const [newRole,    setNewRole]    = useState("school_admin");
+  const [created,    setCreated]    = useState(null);
 
-  useEffect(() => { loadAdmins(); }, [schoolId]);
+  const me = String(currentUserId ?? "");
 
-  const loadAdmins = async () => {
+  const loadAdmins = useCallback(async () => {
     try {
-      setLoading(true);
-      const data = await fetchAdmins(schoolId);
+      const data = await fetchAdmins(schoolId, { status: "all" });
       setAdmins(data);
     } catch (err) {
-      console.error(err);
+      Alert.alert(t("settingsMore.common.loadFailed"), needsInternetFailureText(t, err, "settingsMore.common.somethingWrong"));
     } finally {
       setLoading(false);
     }
-  };
+  }, [schoolId, t]);
+
+  useEffect(() => { loadAdmins(); }, [loadAdmins]);
+
+  const failed = (err) =>
+    Alert.alert(t("settingsMore.common.failed"), needsInternetFailureText(t, err, "settingsMore.common.somethingWrong"));
+
+  const confirm = (message, destructive = false, title = t("settingsMore.common.confirm"), confirmLabel = t("settingsMore.common.confirm")) =>
+    new Promise((resolve) => {
+      Alert.alert(title, message, [
+        { text: t("settingsMore.common.cancel"), style: "cancel", onPress: () => resolve(false) },
+        { text: confirmLabel, style: destructive ? "destructive" : "default", onPress: () => resolve(true) },
+      ], { cancelable: true, onDismiss: () => resolve(false) });
+    });
 
   const handleCreate = async () => {
-    if (!newName || !newEmail) return;
+    if (!newName.trim() || !newEmail.trim()) {
+      Alert.alert(t("settingsMore.admins.nameEmailRequired"));
+      return;
+    }
+    setCreating(true);
     try {
-      setCreating(true);
-      const res = await createAdmin({ name: newName, email: newEmail, schoolId, role: "admin" });
-      setAdmins([res.admin, ...admins]);
-      setShowModal(false);
-      setNewName("");
-      setNewEmail("");
+      const res = await createAdmin({ name: newName.trim(), email: newEmail.trim(), role: newRole, schoolId });
+      // Reloaded, not prepended: the request may have restored a removed row.
+      await loadAdmins();
+      setCreated({
+        name:         res?.admin?.name  ?? newName.trim(),
+        email:        res?.admin?.email ?? newEmail.trim(),
+        role:         res?.admin?.role  ?? newRole,
+        tempPassword: res?.tempPassword ?? "",
+        emailSent:    res?.emailSent === true,
+        restored:     res?.restored === true,
+      });
+      setNewName(""); setNewEmail(""); setNewRole("school_admin");
     } catch (err) {
-      Alert.alert(t("adminSettings.errTitle"), orNeedsInternet(t, err, t("adminSettings.errCreateAdmin")));
+      failed(err);
     } finally {
       setCreating(false);
     }
   };
 
+  // Offered for everybody, yourself included: unlike removal it cannot lock
+  // the school out (web :1653).
+  const handleReset = async (a) => {
+    if (!(await confirm(t("settingsMore.admins.resetPasswordConfirm", { name: a.name })))) return;
+    try {
+      const res = await resetAdminPassword(a._id, schoolId);
+      setCreated({
+        name: a.name, email: a.email, role: a.role,
+        tempPassword: res?.tempPassword ?? "",
+        emailSent:    res?.emailSent === true,
+        restored:     false,
+      });
+      setShowModal(true);
+    } catch (err) {
+      failed(err);
+    }
+  };
+
+  // The same create endpoint, which reactivates the removed row (web :1536).
+  const handleRestore = async (a) => {
+    if (!(await confirm(t("settingsMore.admins.restoreConfirm", { name: a.name })))) return;
+    try {
+      const res = await createAdmin({ name: a.name, email: a.email, role: a.role, schoolId });
+      await loadAdmins();
+      setCreated({
+        name: a.name, email: a.email, role: a.role,
+        tempPassword: res?.tempPassword ?? "",
+        emailSent:    res?.emailSent === true,
+        restored:     res?.restored !== false,
+      });
+      setShowModal(true);
+    } catch (err) {
+      failed(err);
+    }
+  };
+
+  // Never yourself: refused here as on web (:1575) and by the server (admin.routes.js:3686).
+  const handleRemove = async (a) => {
+    if (String(a._id) === me) {
+      Alert.alert(t("settingsMore.admins.cannotRemoveSelf"));
+      return;
+    }
+    const ok = await confirm(
+      t("settingsMore.admins.removeAdminConfirm", { name: a.name }),
+      true,
+      t("settingsMore.common.remove"),
+      t("settingsMore.common.remove")
+    );
+    if (!ok) return;
+    try {
+      await removeAdmin(a._id);
+      setAdmins((prev) => prev.filter((x) => x._id !== a._id));
+      Alert.alert(t("settingsMore.admins.adminRemoved"));
+    } catch (err) {
+      failed(err);
+    }
+  };
+
+  const closeModal = () => {
+    setShowModal(false);
+    setCreated(null);
+  };
+
   if (loading) {
     return <View style={styles.centered}><ActivityIndicator color={ACCENT.indigo.solid} /></View>;
+  }
+
+  let modalTitle = t("settingsMore.admins.addAdmin");
+  if (created) {
+    modalTitle = created.restored
+      ? t("settingsMore.admins.accountRestored")
+      : t("settingsMore.admins.credentials");
   }
 
   return (
@@ -1412,58 +1737,151 @@ const AdminsSection = ({ schoolId, currentUserId }) => {
       <Card>
         <View style={styles.cardTitleRow}>
           <CardTitle icon="shield" accent={roleAccent("admin")} style={styles.cardTitleRowItem}>
-            {t("adminSettings.adminsCount", { count: admins.length })}
+            {t("settingsMore.admins.adminUsers", { count: admins.length })}
           </CardTitle>
           <TouchableOpacity style={styles.addBtn} onPress={() => setShowModal(true)}>
             <Ionicons name="add" size={18} color={ACCENT.indigo.deep} />
-            <Text style={styles.addBtnText}>{t("adminSettings.addAdmin")}</Text>
+            <Text style={styles.addBtnText}>{t("settingsMore.admins.addAdmin")}</Text>
           </TouchableOpacity>
         </View>
-        {admins.map((a) => (
-          <View key={a._id} style={[styles.adminRow, { borderLeftColor: ACCENT[roleAccent(a.role || "admin")].base }]}>
-            <View style={styles.adminInfo}>
-              <Text style={styles.adminName}>
-                {a.name} {a._id === currentUserId && t("adminSettings.youSuffix")}
-              </Text>
-              <Text style={styles.adminEmail}>{a.email}</Text>
+        {admins.map((a) => {
+          const removed = a.isActive === false;
+          const isMe    = String(a._id) === me;
+          const badge   = roleBadge(removed ? "slate" : a.role);
+          return (
+            <View
+              key={a._id}
+              style={[
+                styles.adminRow,
+                { borderLeftColor: ACCENT[removed ? "slate" : roleAccent(a.role || "admin")].base },
+                removed && { opacity: 0.6 },
+              ]}
+            >
+              <View style={styles.adminInfo}>
+                <Text style={styles.adminName}>
+                  {a.name} {isMe && t("settingsMore.admins.you")}
+                </Text>
+                <Text style={styles.adminEmail}>{a.email}</Text>
+                <View style={styles.adminBadges}>
+                  {removed && (
+                    <View style={[styles.roleBadge, { backgroundColor: accentBadge("slate").bg, borderColor: accentBadge("slate").border }]}>
+                      <Text style={[styles.roleText, { color: accentBadge("slate").text }]}>{t("settingsMore.admins.removed")}</Text>
+                    </View>
+                  )}
+                  <View style={[styles.roleBadge, { backgroundColor: badge.bg, borderColor: badge.border }]}>
+                    <Text style={[styles.roleText, { color: badge.text }]}>{officeRoleLabel(t, a.role)}</Text>
+                  </View>
+                </View>
+              </View>
+              {removed ? (
+                <TouchableOpacity style={styles.rowBtn} onPress={() => handleRestore(a)}>
+                  <Text style={styles.rowBtnText}>{t("settingsMore.admins.restore")}</Text>
+                </TouchableOpacity>
+              ) : (
+                <View style={{ flexDirection: "row", gap: 4 }}>
+                  <TouchableOpacity
+                    style={styles.iconBtn}
+                    onPress={() => handleReset(a)}
+                    accessibilityLabel={t("settingsMore.admins.resetPassword")}
+                  >
+                    <Ionicons name="key-outline" size={18} color={ACCENT.indigo.solid} />
+                  </TouchableOpacity>
+                  {!isMe && (
+                    <TouchableOpacity
+                      style={styles.iconBtn}
+                      onPress={() => handleRemove(a)}
+                      accessibilityLabel={t("settingsMore.admins.removeAccount")}
+                    >
+                      <Ionicons name="close" size={18} color={COLORS.danger} />
+                    </TouchableOpacity>
+                  )}
+                </View>
+              )}
             </View>
-          </View>
-        ))}
+          );
+        })}
+        {admins.length === 0 && (
+          <Text style={[styles.adminEmail, { textAlign: "center", paddingVertical: 16 }]}>
+            {t("settingsMore.admins.noAdmins")}
+          </Text>
+        )}
       </Card>
 
-      <Modal visible={showModal} transparent animationType="slide">
+      <Modal visible={showModal} transparent animationType="slide" onRequestClose={closeModal}>
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <TextInput
-              style={styles.input}
-              placeholder={t("adminSettings.namePh")}
-              value={newName}
-              onChangeText={setNewName}
-            />
-            <TextInput
-              style={[styles.input, { marginTop: 10 }]}
-              placeholder={t("adminSettings.email")}
-              value={newEmail}
-              onChangeText={setNewEmail}
-              keyboardType="email-address"
-              autoCapitalize="none"
-            />
-            <View style={styles.modalActions}>
-              <TouchableOpacity style={styles.btn} onPress={() => setShowModal(false)}>
-                <Text>{t("adminSettings.cancel")}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.btn, styles.btnPrimary, { flex: 1 }]}
-                onPress={handleCreate}
-                disabled={creating}
-              >
-                {creating
-                  ? <ActivityIndicator color={COLORS.onPrimary} size="small" />
-                  : <Text style={{ color: COLORS.onPrimary }}>{t("adminSettings.create")}</Text>
-                }
+          <ScrollView style={[styles.modalContent, { maxHeight: "88%" }]} keyboardShouldPersistTaps="handled">
+            <View style={styles.cardTitleRow}>
+              <Text style={[styles.cardTitle, { marginBottom: 0 }]}>{modalTitle}</Text>
+              <TouchableOpacity onPress={closeModal} accessibilityLabel={t("settingsMore.common.cancel")}>
+                <Ionicons name="close" size={22} color={COLORS.textSecondary} />
               </TouchableOpacity>
             </View>
-          </View>
+
+            {created ? (
+              <CredentialsPanel
+                created={created}
+                onAddAnother={() => setCreated(null)}
+                onDone={closeModal}
+              />
+            ) : (
+              <View>
+                <Text style={styles.settingLabel}>{t("settingsMore.common.fullName")}</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder={t("settingsMore.admins.adminName")}
+                  placeholderTextColor={COLORS.textMuted}
+                  value={newName}
+                  onChangeText={setNewName}
+                />
+                <Text style={[styles.settingLabel, { marginTop: 10 }]}>{t("settingsMore.common.email")}</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder={t("settingsMore.admins.adminEmailPh")}
+                  placeholderTextColor={COLORS.textMuted}
+                  value={newEmail}
+                  onChangeText={setNewEmail}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                />
+                <Text style={[styles.settingLabel, { marginTop: 10 }]}>{t("settingsMore.common.role")}</Text>
+                <View style={styles.segmented}>
+                  {OFFICE_ROLE_OPTIONS.map((r) => (
+                    <TouchableOpacity
+                      key={r}
+                      style={[styles.segment, newRole === r && styles.segmentActive]}
+                      onPress={() => setNewRole(r)}
+                    >
+                      <Text style={[styles.segmentText, newRole === r && styles.segmentTextActive]}>
+                        {r === "bursar" ? t("settingsMore.admins.roleBursar") : t("settingsMore.admins.schoolAdmin")}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                {/* What each role can reach, said before choosing (web :1855). */}
+                <Text style={[styles.settingHint, { marginTop: 6 }]}>
+                  {newRole === "bursar"
+                    ? t("settingsMore.admins.roleBursarHint")
+                    : t("settingsMore.admins.roleAdminHint")}
+                </Text>
+                <View style={styles.modalActions}>
+                  <TouchableOpacity style={[styles.btn, styles.btnOutline, { flex: 1 }]} onPress={closeModal}>
+                    <Text style={styles.btnOutlineText}>{t("settingsMore.common.cancel")}</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.btn, styles.btnPrimary, { flex: 1 }, creating && styles.btnDisabled]}
+                    onPress={handleCreate}
+                    disabled={creating}
+                  >
+                    {creating && <ActivityIndicator color={COLORS.onPrimary} size="small" />}
+                    <Text style={styles.btnText}>
+                      {creating ? t("settingsMore.admins.creating") : t("settingsMore.admins.createAdmin")}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            )}
+            <View style={{ height: 24 }} />
+          </ScrollView>
         </View>
       </Modal>
     </View>
@@ -1581,7 +1999,7 @@ export default function AdminSettings() {
         style={styles.tabsScroll}
         contentContainerStyle={styles.tabsContent}
       >
-        {SECTIONS.map((s) => (
+        {visibleSections().map((s) => (
           <SectionTab
             key={s.id}
             section={s}
@@ -1609,11 +2027,26 @@ export default function AdminSettings() {
         {activeSection === "grading" && (
           <GradingSection schoolId={schoolId} />
         )}
+        {activeSection === "academicStructure" && (
+          <AcademicStructureSection schoolId={schoolId} />
+        )}
+        {activeSection === "calculationRules" && (
+          <CalculationRulesSection schoolId={schoolId} />
+        )}
+        {activeSection === "reportLayout" && (
+          <ReportLayoutSection schoolId={schoolId} />
+        )}
         {activeSection === "admins" && (
           <AdminsSection
             schoolId={schoolId}
             currentUserId={currentUser?._id || currentUser?.id}
           />
+        )}
+        {activeSection === "permissions" && (
+          <PermissionsSection schoolId={schoolId} />
+        )}
+        {activeSection === "approvals" && (
+          <ApprovalsSection schoolId={schoolId} />
         )}
         {activeSection === "idcards" && (
           <IdCardSection schoolId={schoolId} />
@@ -1677,6 +2110,10 @@ const styles = StyleSheet.create({
   gradeCellRemark:  { flex: 1 },
   gradeCellPoints:  { width: 40, textAlign: "right", fontVariant: ["tabular-nums"] },
   gradeGrade:       { color: ACCENT.amber.deep },
+  bandRow:          { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: COLORS.border },
+  bandHead:         { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 8 },
+  bandGrade:        { fontSize: 16, fontWeight: "700" },
+  bandNums:         { flexDirection: "row", gap: 10, marginBottom: 8 },
   tabsContent:     { paddingHorizontal: 12, gap: 4, alignItems: "center" },
   tab:             { flexDirection: "row", alignItems: "center", paddingVertical: 8, paddingHorizontal: 14, borderRadius: 20, gap: 6 },
   tabActive:       { backgroundColor: ACCENT.slate.wash },
@@ -1712,7 +2149,25 @@ const styles = StyleSheet.create({
   segmentText:     { fontSize: 13, color: COLORS.textSecondary },
   segmentTextActive: { color: ACCENT.teal.deep, fontWeight: "600" },
   // A person row: a 3px edge in the person's role colour (set inline).
-  adminRow:        { paddingVertical: 10, paddingLeft: 10, borderBottomWidth: 1, borderBottomColor: COLORS.border, borderLeftWidth: 3 },
+  adminRow:        { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 10, paddingLeft: 10, borderBottomWidth: 1, borderBottomColor: COLORS.border, borderLeftWidth: 3 },
+  adminBadges:     { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 6 },
+  rowBtn:          { borderWidth: 1, borderColor: COLORS.border, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
+  rowBtnText:      { fontSize: 12, fontWeight: "600", color: COLORS.textSecondary },
+  iconBtn:         { padding: 6, borderRadius: 8 },
+  btnOutline:      { borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.surface },
+  btnOutlineText:  { color: COLORS.text, fontWeight: "600" },
+  // The sign-in details shown after an account is created, restored or reset.
+  credBody:        { fontSize: 13, color: COLORS.textSecondary, lineHeight: 19, marginBottom: 12 },
+  credBox:         { borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.page, borderRadius: 12, padding: 12, marginBottom: 10 },
+  credLabel:       { fontSize: 11, fontWeight: "700", color: COLORS.textSubtle, textTransform: "uppercase", letterSpacing: 0.5 },
+  credValue:       { fontSize: 15, color: COLORS.text, marginTop: 2, fontFamily: Platform.select({ ios: "Menlo", default: "monospace" }) },
+  credHint:        { fontSize: 11, color: COLORS.textSecondary, marginTop: 4 },
+  copyBtn:         { borderWidth: 1, borderColor: COLORS.border, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, backgroundColor: COLORS.surface },
+  copyBtnText:     { fontSize: 12, fontWeight: "600", color: COLORS.textSecondary },
+  credMail:        { flexDirection: "row", gap: 8, alignItems: "flex-start", borderWidth: 1, borderRadius: 10, padding: 10, marginBottom: 6 },
+  credMailOk:      { borderColor: SEMANTIC.success.box, backgroundColor: SEMANTIC.success.bg },
+  credMailWarn:    { borderColor: SEMANTIC.warning.box, backgroundColor: SEMANTIC.warning.bg },
+  credMailText:    { flex: 1, fontSize: 12, lineHeight: 17 },
   adminInfo:       { flex: 1 },
   adminName:       { fontSize: 14, fontWeight: "600", color: COLORS.text },
   adminEmail:      { fontSize: 12, color: COLORS.textSecondary },

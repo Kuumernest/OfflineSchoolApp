@@ -211,6 +211,7 @@ export interface OutstandingReport {
   /** The part of it past its due date — the bell's figure. */
   overdueTotal:     number;
   overdueCount:     number;
-  overdueFamilies:  number;
+  /** null from the desktop offline: siblings are not grouped there. */
+  overdueFamilies:  number | null;
   rows:             OutstandingRow[];
 }

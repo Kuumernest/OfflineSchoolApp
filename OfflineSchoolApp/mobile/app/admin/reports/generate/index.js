@@ -19,6 +19,7 @@ import { useTranslation } from "../../../../src/i18n/useTranslation";
 // Results, report cards and PDFs are online-only: a failure for want of a
 // connection says so rather than "Network Error".
 import { needsInternetErrorText } from "../../../../src/hooks/useNeedsInternet";
+import { ExamService } from "../../../../src/services/exam.service";
 import { ProgressBar } from "../../../../src/components/ProgressBar";
 import { COLORS, ACCENT, SEMANTIC, statusBadge } from "../../../../src/theme/colors";
 import { HeaderIcon, Badge, EmptyState } from "../../../../src/components/Tinted";
@@ -350,12 +351,23 @@ const generateAndPrintPdf = async (html) => {
   await Print.printAsync({ html });
 };
 
-const fetchReportCardHtml = async (studentId, examId, schoolId, schoolName) => {
+/**
+ * The server's templateId for a picked template: "builtin" for the built-in
+ * layout, the template's id for a custom one, nothing (the school's default)
+ * when none was picked (reportCardData.service.js loadReportTemplate).
+ */
+const templateParam = (tpl) => {
+  if (!tpl) return undefined;
+  return tpl.id === "__builtin__" ? "builtin" : String(tpl.id);
+};
+
+const fetchReportCardHtml = async (studentId, examId, schoolId, schoolName, template) => {
   try {
+    const templateId = templateParam(template);
     const res  = await api.get(
       `/results/${examId}/student/${studentId}/reportcard/html`,
       // Fetched only to print or share the PDF, so it issues (archives) the card.
-      { params: { schoolId, schoolName, issue: 1 } }
+      { params: { schoolId, schoolName, issue: 1, ...(templateId ? { templateId } : {}) } }
     );
     const body = res?.data;
     const html = typeof res === "string"
@@ -381,6 +393,7 @@ export default function ReportGeneratorScreen() {
   const [classes,     setClasses]     = useState([]);
   const [students,    setStudents]    = useState([]);
   const [templates,   setTemplates]   = useState([]);
+  const [exams,       setExams]       = useState([]);
   const [dataLoading, setDataLoading] = useState(true);
 
   const [selectedClass,    setSelectedClass]    = useState(null);
@@ -420,14 +433,28 @@ export default function ReportGeneratorScreen() {
         setDataLoading(true);
         syncTemplatesFromApi(schoolId).catch(() => {});
 
-        const [cls, tmpl] = await Promise.all([
+        const [cls, tmpl, examRes] = await Promise.all([
           loadClasses(schoolId),
           loadTemplates(schoolId),
+          // Opened from the Reports menu there is no exam in the route, and
+          // without one every card failed with "no result". Exams that can
+          // have results: completed or published, newest first.
+          ExamService.getAllExams({ schoolId }).catch(() => ({ exams: [] })),
         ]);
 
         if (!mounted) return;
         setClasses(cls);
         setTemplates(tmpl);
+        setExams(
+          (examRes?.exams ?? [])
+            .filter((e) => ["completed", "published"].includes(e.status))
+            .sort((a, b) => String(b.createdAt || b.startDate || "").localeCompare(String(a.createdAt || a.startDate || "")))
+            .map((e) => ({
+              id:   String(e._id || e.id),
+              name: [e.name, e.academicYear].filter(Boolean).join(" · "),
+              examName: e.name,
+            }))
+        );
 
         if (params.examId && params.examName) {
           setSelectedExam({ id: params.examId, name: params.examName });
@@ -470,6 +497,10 @@ export default function ReportGeneratorScreen() {
 
   // ── Generate ───────────────────────────────────────────
   const handleGenerate = useCallback(async () => {
+    if (!(selectedExam?.id || params.examId)) {
+      Alert.alert(t("reportGen.missing"), t("reportGen.pickExam"));
+      return;
+    }
     if (!selectedClass) {
       Alert.alert(t("reportGen.missing"), t("reportGen.pickClass"));
       return;
@@ -492,7 +523,7 @@ export default function ReportGeneratorScreen() {
         setTotalStudents(1);
 
         const html = examId
-          ? await fetchReportCardHtml(selectedStudent.id, examId, schoolId, schoolName)
+          ? await fetchReportCardHtml(selectedStudent.id, examId, schoolId, schoolName, selectedTemplate)
           : null;
 
         if (!html) {
@@ -528,7 +559,7 @@ export default function ReportGeneratorScreen() {
           setCurrentName(student.name || String(student.id));
       try {
             const html = examId
-              ? await fetchReportCardHtml(student.id, examId, schoolId, schoolName)
+              ? await fetchReportCardHtml(student.id, examId, schoolId, schoolName, selectedTemplate)
               : null;
 
             if (!html) {
@@ -582,23 +613,26 @@ export default function ReportGeneratorScreen() {
     } finally {
       setGenerating(false);
     }
-  },[selectedClass, selectedTerm, selectedYear, t, user?.schoolName, user?.school?.name, selectedExam?.id, params.examId, selectedStudent, schoolId, students]);
+  },[selectedClass, selectedTerm, selectedYear, t, user?.schoolName, user?.school?.name, selectedExam?.id, params.examId, selectedStudent, schoolId, students, selectedTemplate]);
 
   // ── Print single ───────────────────────────────────────
   const handlePrintSingle = useCallback(async () => {
-    if (!selectedStudent && !selectedClass) {
-      Alert.alert("", t("reportGen.pickClassOrStudent"));
+    const examId = selectedExam?.id || params.examId;
+    if (!examId) {
+      Alert.alert("", t("reportGen.pickExam"));
+      return;
+    }
+    // One card needs one pupil. With only a class picked this sent the
+    // class's id as the student id, which matches no pupil.
+    if (!selectedStudent) {
+      Alert.alert("", t("reportGen.pickStudentToPrint"));
       return;
     }
     try {
-      const examId = selectedExam?.id || params.examId;
       const school  = user?.schoolName || t("reportGen.schoolFallback");
-      const html    = examId
-        ? await fetchReportCardHtml(
-            selectedStudent?.id || selectedClass?.id,
-            examId, schoolId, school
-          )
-        : null;
+      const html    = await fetchReportCardHtml(
+        selectedStudent.id, examId, schoolId, school, selectedTemplate
+      );
       if (!html) {
         Alert.alert(t("reportGen.noResult"), t("reportGen.noResultExam"));
         return;
@@ -608,7 +642,7 @@ export default function ReportGeneratorScreen() {
     } catch (err) {
       Alert.alert(t("reportGen.printError"), needsInternetErrorText(t, err));
     }
-  }, [selectedStudent, selectedClass, selectedExam, user]);
+  }, [selectedStudent, selectedExam, params.examId, user, schoolId, selectedTemplate, t]);
 
   // ─────────────────────────────────────────────────────────
   // RENDER — Loading
@@ -663,21 +697,20 @@ export default function ReportGeneratorScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* Exam info banner */}
-        {selectedExam && (
-          <View style={s.examBanner}>
-            <Ionicons name="document-text-outline" size={16} color={C.primary} />
-            <Text style={s.examBannerText} numberOfLines={1}>
-              {t("reportGen.examLabel", { name: selectedExam.name })}
-            </Text>
-            <TouchableOpacity onPress={() => setSelectedExam(null)} hitSlop={8}>
-              <Ionicons name="close-circle" size={16} color={C.gray400} />
-            </TouchableOpacity>
-          </View>
-        )}
+        {/* Step 1: Exam */}
+        <StepCard step={1} title={t("reportGen.stepExam")}>
+          <Selector
+            label={selectedExam?.name || t("reportGen.tapExam")}
+            hasValue={!!selectedExam}
+            onPress={() => setPicker("exam")}
+          />
+          {exams.length === 0 && !selectedExam && (
+            <Text style={s.warnText}>⚠️ {t("reportGen.noExams")}</Text>
+          )}
+        </StepCard>
 
-        {/* Step 1: Class */}
-        <StepCard step={1} title={t("reportGen.stepClass")}>
+        {/* Step 2: Class */}
+        <StepCard step={2} title={t("reportGen.stepClass")}>
           <Selector
             label={selectedClass?.name || t("reportGen.tapClass")}
             hasValue={!!selectedClass}
@@ -690,8 +723,8 @@ export default function ReportGeneratorScreen() {
           )}
         </StepCard>
 
-        {/* Step 2: Student */}
-        <StepCard step={2} title={t("reportGen.stepStudent")}>
+        {/* Step 3: Student */}
+        <StepCard step={3} title={t("reportGen.stepStudent")}>
           <View style={s.row}>
             <View style={{ flex: 1 }}>
               <Selector
@@ -734,8 +767,8 @@ export default function ReportGeneratorScreen() {
           )}
         </StepCard>
 
-        {/* Step 3: Term & Year */}
-        <StepCard step={3} title={t("reportGen.stepTerm")}>
+        {/* Step 4: Term & Year */}
+        <StepCard step={4} title={t("reportGen.stepTerm")}>
           <View style={s.row}>
             <View style={{ flex: 1 }}>
               <Selector
@@ -755,8 +788,8 @@ export default function ReportGeneratorScreen() {
           </View>
         </StepCard>
 
-        {/* Step 4: Template */}
-        <StepCard step={4} title={t("reportGen.stepTemplate")}>
+        {/* Step 5: Template */}
+        <StepCard step={5} title={t("reportGen.stepTemplate")}>
           <Selector
             label={
               selectedTemplate?.name ||
@@ -903,6 +936,14 @@ export default function ReportGeneratorScreen() {
 
       {/* Picker Modals */}
       <PickerModal
+        visible={picker === "exam"}
+        title={t("reportGen.pickerExam")}
+        items={exams}
+        onSelect={(item) => { setSelectedExam({ id: item.id, name: item.examName || item.name }); setPicker(null); }}
+        onClose={() => setPicker(null)}
+        emptyText={t("reportGen.noExams")}
+      />
+      <PickerModal
         visible={picker === "class"}
         title={t("reportGen.stepClass")}
         items={classes}
@@ -937,7 +978,9 @@ export default function ReportGeneratorScreen() {
         title={t("reportGen.pickerTemplate")}
         items={templateItems}
         onSelect={(item) => {
-          setSelectedTemplate(item.id === "__builtin__" ? null : item);
+          // Kept, built-in included: picking it sends templateId "builtin",
+          // where leaving it unset gives the school's default template.
+          setSelectedTemplate(item);
           setPicker(null);
         }}
         onClose={() => setPicker(null)}
@@ -1075,17 +1118,6 @@ const s = StyleSheet.create({
   headerTitle:  { fontSize: 18, fontWeight: "700", color: C.gray900 },
   headerSub:    { fontSize: 12, color: C.gray500, marginTop: 2 },
   body:         { padding: 16, gap: 12, paddingBottom: 40 },
-  examBanner: {
-    flexDirection:   "row",
-    alignItems:      "center",
-    gap:             8,
-    backgroundColor: C.primaryBg,
-    borderRadius:    10,
-    padding:         12,
-    borderWidth:     1,
-    borderColor:     C.primary + "30",
-  },
-  examBannerText: { flex: 1, fontSize: 13, fontWeight: "600", color: ACCENT.blue.deep },
   stepCard: {
     backgroundColor: ACCENT.slate.wash,
     borderRadius:    14,

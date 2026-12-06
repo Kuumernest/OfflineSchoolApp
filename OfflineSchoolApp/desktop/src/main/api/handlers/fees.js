@@ -177,7 +177,12 @@ function arrearsOf(docs, { schoolId, academicYear = null, classId = null, asOf =
       owed: o.outstanding, owingStudents: rows.length,
       overdue: late.reduce((sum, r) => sum + r.overdue, 0),
       overdueStudents: late.length,
-      overdueFamilies: late.length,
+      // Unknown offline (owner, 2026-12-06). The server groups siblings by
+      // portal access code; GuardianAccess is not mirrored, and grouping by a
+      // shared guardian name, email or phone is forbidden (siblings share
+      // them). Counting one family per child overstated families, so the
+      // desktop says nothing rather than a wrong number.
+      overdueFamilies: null,
     },
   };
 }
@@ -410,8 +415,9 @@ module.exports.outstandingOf = outstandingOf;
  * but returned as a Map for use by the penalties and reminders handlers.
  */
 const balancesMap = (docs, schoolId, academicYear) => {
-  const yearClause = academicYear ? "AND json_extract(json,'$.academicYear') = ?" : "";
-  const yearParam  = academicYear ? [academicYear] : [];
+  const year = yearKey(academicYear);
+  const forms = [...new Set([year, year.replace("/", "-")])];
+  const yearClause = `AND json_extract(json,'$.academicYear') IN (${forms.map(() => "?").join(",")})`;
 
   const charged = docs.sql(`
     SELECT json_extract(json,'$.studentId') AS studentId,
@@ -424,7 +430,7 @@ const balancesMap = (docs, schoolId, academicYear) => {
       AND json_extract(json,'$.voidedAt') IS NULL
       ${yearClause}
     GROUP BY studentId
-  `, schoolId, ...yearParam);
+  `, schoolId, ...forms);
 
   const paid = docs.sql(`
     SELECT json_extract(json,'$.studentId') AS studentId,
@@ -435,7 +441,7 @@ const balancesMap = (docs, schoolId, academicYear) => {
       AND deleted_at IS NULL
       ${yearClause}
     GROUP BY studentId
-  `, schoolId, ...yearParam);
+  `, schoolId, ...forms);
 
   const map = new Map();
   const ensure = (id) => {
@@ -464,6 +470,14 @@ const endOfDay = (date) => {
 };
 
 const DAY_MS = 86_400_000;
+const daysBetween = (a, b) => {
+  const start = (value) => {
+    const date = new Date(value);
+    date.setUTCHours(0, 0, 0, 0);
+    return date.getTime();
+  };
+  return Math.floor((start(a) - start(b)) / DAY_MS);
+};
 
 /**
  * Walk an active payment plan's instalments to determine status.
@@ -493,19 +507,6 @@ const planStatusLocal = (plan, paid, asOf) =>
   sharedPlanStatus(plan, paid, new Date(asOf));
 
 
-/**
- * Whether the school's notification channel has a valid address for a student.
- *
- * The server uses notify.resolveChannel() and notify.resolveRecipient(). We
- * approximate: the school document stores settings.notifications.channel as
- * "email" or "sms", and the student record has email and phone fields.
- */
-const isReachable = (school, student, channel) => {
-  if (channel === "email") return Boolean(student.email || student.guardianEmail);
-  if (channel === "sms")   return Boolean(student.phone || student.guardianPhone);
-  return false;
-};
-
 module.exports.push(
   // ─────────────────────────────────────────────────────────
   // GET /api/fees/penalties
@@ -522,19 +523,20 @@ module.exports.push(
       const schoolId = query.schoolId ? String(query.schoolId).trim() : session?.schoolId;
       if (!schoolId) return null;
 
-      const academicYear = query.academicYear || null;
+      const school = docs.get("school", schoolId);
+      const academicYear = yearKey(query.academicYear || currentAcademicYearOf(school));
+      const yearForms = new Set([academicYear, academicYear.replace("/", "-")]);
       const structureId  = query.structureId || null;
 
       const now = Date.now();
 
-      // Structures with a penalty rule and a due date
-      let structures = docs.find("feeStructure", {
-        schoolId, deletedAt: null,
-        ...(academicYear ? { academicYear } : {}),
-      }).filter((s) =>
+      let structures = docs.find("feeStructure", { schoolId }).filter((s) =>
+        !s.deletedAt &&
+        s.isActive === true &&
+        yearForms.has(yearKey(s.academicYear)) &&
+        s.dueDate &&
         s.penalty && s.penalty.mode !== "none" &&
-        s.penalty.amount > 0 &&
-        s.dueDate
+        Number(s.penalty.amount) > 0
       );
 
       if (structureId) {
@@ -545,62 +547,54 @@ module.exports.push(
         return ok({ count: 0, total: 0, data: [] });
       }
 
-      const balances = balancesMap(docs, schoolId, academicYear);
-
       const results = [];
+      const balancesByYear = new Map();
 
       for (const structure of structures) {
+        const structureYear = yearKey(structure.academicYear);
+        if (!balancesByYear.has(structureYear)) {
+          balancesByYear.set(structureYear, balancesMap(docs, schoolId, structureYear));
+        }
+        const balances = balancesByYear.get(structureYear);
         const graceDays  = structure.penalty.graceDays ?? 0;
         const chargeableFrom = endOfDay(structure.dueDate) + graceDays * DAY_MS;
 
         // Still inside grace period — skip entirely
         if (now <= chargeableFrom) continue;
 
-        // Students billed by this structure (non-voided, non-deleted charges)
-        const billedStudentIds = docs.sql(`
-          SELECT DISTINCT json_extract(json,'$.studentId') AS studentId
-          FROM docs
-          WHERE collection = 'feeCharge'
-            AND school_id = ?
-            AND json_extract(json,'$.structureId') = ?
-            AND deleted_at IS NULL
-            AND json_extract(json,'$.voidedAt') IS NULL
-        `, schoolId, String(structure._id));
-
-        // Students already penalised for this structure
-        const penalisedStudentIds = docs.sql(`
-          SELECT DISTINCT json_extract(json,'$.studentId') AS studentId
-          FROM docs
-          WHERE collection = 'feeCharge'
-            AND school_id = ?
-            AND json_extract(json,'$.structureId') = ?
-            AND json_extract(json,'$.code') = 'LATE'
-            AND deleted_at IS NULL
-        `, schoolId, String(structure._id));
-
-        const penalisedSet = new Set(penalisedStudentIds.map((r) => String(r.studentId)));
-        const students = docs.find("student", { schoolId, deletedAt: null, status: "approved" });
+        const structureCharges = docs.find("feeCharge", { schoolId }).filter((charge) =>
+          String(charge.structureId) === String(structure._id) &&
+          !charge.deletedAt
+        );
+        const billedIds = new Set(structureCharges
+          .filter((charge) => charge.code !== "LATE" && !charge.voidedAt)
+          .map((charge) => String(charge.studentId)));
+        const penalisedSet = new Set(structureCharges
+          .filter((charge) => charge.code === "LATE")
+          .map((charge) => String(charge.studentId)));
+        const students = docs.find("student", { schoolId })
+          .filter((student) => !student.deletedAt);
         const studentMap = new Map(students.map((s) => [String(s._id), s]));
 
-        const plans = docs.find("paymentPlan", {
-          schoolId, status: "active", deletedAt: null,
-          ...(academicYear ? { academicYear } : {}),
-        });
+        const plans = docs.find("paymentPlan", { schoolId, status: "active" })
+          .filter((plan) => !plan.deletedAt && yearForms.has(yearKey(plan.academicYear)));
         const plansByStudent = new Map(
           plans.filter((p) => isPlanApplicable(p, new Date(now))).map((p) => [String(p.studentId), p]),
         );
 
-        for (const { studentId } of billedStudentIds) {
-          const sid = String(studentId);
+        for (const sid of billedIds) {
           if (penalisedSet.has(sid)) continue;
 
+          const student = studentMap.get(sid);
+          if (!student) continue;
           const bal = balances.get(sid);
-          if (!bal || bal.balance <= 0) continue;
+          const outstanding = bal?.balance ?? 0;
+          if (outstanding <= 0) continue;
 
           // Plan exemption: on-track families are not penalised
           const plan = plansByStudent.get(sid);
           if (plan) {
-            const ps = planStatusLocal(plan, bal.paid, now);
+            const ps = planStatusLocal(plan, bal?.paid ?? 0, now);
             if (!ps.isBehind) continue;
           }
 
@@ -608,18 +602,13 @@ module.exports.push(
           const rate  = structure.penalty.amount;
           const amount = mode === "fixed"
             ? rate
-            : Math.round((bal.balance * rate) / 100);
+            : Math.round((outstanding * rate) / 100);
 
           if (amount <= 0) continue;
 
-          const student = studentMap.get(sid);
-          const daysOverdue = Math.floor(
-            (now - new Date(structure.dueDate).getTime()) / DAY_MS
-          );
-
           results.push({
             studentId:    sid,
-            name:         student ? displayName(student) : null,
+            name:         displayName(student) || null,
             enrollmentNo: student?.enrollmentNo ?? null,
             classId:      student?.classId ?? null,
             structureId:  String(structure._id),
@@ -627,8 +616,8 @@ module.exports.push(
             term:         structure.term ?? null,
             dueDate:      structure.dueDate,
             graceDays,
-            daysOverdue:  Math.max(0, daysOverdue),
-            outstanding:  bal.balance,
+            daysOverdue:  daysBetween(now, structure.dueDate),
+            outstanding,
             mode,
             rate,
             amount,
@@ -651,16 +640,16 @@ module.exports.push(
   // Preview of families who need a nudge about unpaid fees. The candidate list
   // is computed locally from the mirror.
   //
-  // The `recentlyReminded` flag is always false here because the Notification
-  // collection is not synced. The cooldown check happens on the server when
-  // reminders are actually sent (POST /api/fees/reminders, online-only).
+  // The Notification collection is not synced. When offline, cooldown status
+  // is unknown and the final check is deferred to the server when sent.
   //
   {
     route: "GET /api/fees/reminders",
 
-    handler: ({ query }, { docs, session }) => {
+    handler: ({ query }, { docs, session, offline }) => {
       const schoolId = query.schoolId ? String(query.schoolId).trim() : session?.schoolId;
       if (!schoolId) return null;
+      if (typeof offline === "function" && !offline()) return null;
 
       const academicYear = query.academicYear || null;
       const classId      = query.classId || null;
@@ -669,7 +658,10 @@ module.exports.push(
       const now = Date.now();
 
       const school = docs.get("school", schoolId);
-      const channel = school?.settings?.notifications?.channel || "sms";
+      const channel = school?.settings?.notificationChannel || "email";
+      const canReach = (student) => ["sms", "whatsapp"].includes(channel)
+        ? Boolean(student.guardianPhone || student.phone)
+        : Boolean(student.guardianEmail || student.email);
 
       // Who owes and how much of it is late: arrearsOf, the server's
       // arrears.service on the local copy. This used to call a pupil late when
@@ -712,14 +704,14 @@ module.exports.push(
           undatedCharges:   r.undatedCharges,
           isOverdue,
           daysOverdue:      isOverdue
-            ? (dueTime ? Math.max(0, Math.floor((now - dueTime) / DAY_MS)) : 1)
+            ? (dueTime ? Math.max(0, daysBetween(now, dueTime)) : 1)
             : 0,
           onPlan:           r.onPlan,
           planBehindBy:     r.plan?.behindBy ?? 0,
           planNextDue:      r.plan?.nextDue ?? null,
           planDueByNow:     r.plan?.dueByNow ?? 0,
-          reachable:        isReachable(school, student, channel),
-          recentlyReminded: false,  // Notification collection not synced
+          reachable:        canReach(student),
+          recentlyReminded: null,
         });
       }
 

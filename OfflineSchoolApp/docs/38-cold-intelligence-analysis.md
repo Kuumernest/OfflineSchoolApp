@@ -29,7 +29,7 @@ thread and memoised the report for 120 s under a SHA-1 of
 Measured on this Codespace at `a4e752f` (`SCALE_SIZES=1200,5000
 SCALE_REPEATS=3 npm run perf:scale`, 2 vCPU):
 
-| Pupils | Review queue, cold | Review queue, warm (hit) | Calibration summary | Preflight |
+| Students | Review queue, cold | Review queue, warm (hit) | Calibration summary | Preflight |
 |---|---|---|---|---|
 | 1,200 | 8.96 s, heap +699 MB | 0.51 s, heap +96 MB | 0.45 s | 1.07 s |
 | 5,000 | 32.5 s, heap +501 MB | 1.83 s, heap +257 MB | 1.91 s | 4.46 s |
@@ -56,7 +56,7 @@ request ──► reviewScope / pilot route   (who, which school, which classes 
 | `backend/src/db/models/IntelligenceAnalysisRun.js` | The run: scope, fingerprint, lifecycle, lease, error code, compressed report |
 | `backend/src/services/intelligence/analysisRuns.service.js` | Fingerprint, de-duplication, queue, lease, worker supervision, retry, report storage and reading |
 | `backend/src/services/intelligence/analysisWorker.js` | The worker: documents → cohort → `analyse()` → JSON → gzip |
-| `backend/src/services/intelligence/reviewCases.service.js` | `reviewPackage` reads the report through `analysisRuns`; the in-process memo is gone; `caseFor` (one pupil) still analyses in-thread |
+| `backend/src/services/intelligence/reviewCases.service.js` | `reviewPackage` reads the report through `analysisRuns`; the in-process memo is gone; `caseFor` (one student) still analyses in-thread |
 | `backend/src/routes/insights.routes.js` | `analysisNotReady`, the four `analysis-runs` routes, 202/409 handling on the review and pilot routes |
 | `backend/src/server.js` | At boot: ensure the run indexes, fail runs whose lease expired |
 | `backend/src/config/syncFeed.js` | `IntelligenceAnalysisRun` classified `EXCLUDED` (online-only) |
@@ -90,12 +90,12 @@ Indexes: `one_active_analysis_per_key` (unique, partial on `activeKey` being
 a string); `{schoolId, scopeKey, fingerprint, createdAt}`;
 `{schoolId, scopeKey, createdAt}`; `{status, leaseUntil}`.
 
-**What the report holds.** The analysis output minus the per-pupil
+**What the report holds.** The analysis output minus the per-student
 `profiles` (docs/37 §7: nothing reads them). Its input is ids, marks and
 subject names: the worker's student documents are loaded with `_id classId`
 only, and `cohortFromDocuments` drops names in any case. Names are joined per
 viewer, after authorisation, in `reviewPackage`, exactly as before. The check
-asserts that no stored report contains a pupil's name, an enrollment number,
+asserts that no stored report contains a student's name, an enrollment number,
 a reviewer or a head.
 
 ## 4. Freshness
@@ -168,7 +168,7 @@ rely on Mongoose stamping bulk updates, which the check asserts directly.
 
 The check proves the fingerprint moves for a mark edit, a `bulkWrite`,
 unpublishing and republishing, a soft delete, a new result, a hard delete, a
-class move, a pupil's status, the grading config, an exam edit and a new
+class move, a student's status, the grading config, an exam edit and a new
 intervention; that it does not move for another school's writes, or for
 another class's result in a class scope; and that changed evidence produces
 a new run rather than the old report.
@@ -283,7 +283,7 @@ are as they were (asserted). Repeating the same request, with the same
   of the run is one they teach now. Otherwise 404; existence is not
   disclosed. A teacher whose assignment ends loses the run at once.
 - `insights.viewTaught` is held by default by the teacher, the head and the
-  operator. The bursar and the pupil hold neither permission: 403.
+  operator. The bursar and the student hold neither permission: 403.
 
 **Web.** `fetchReviewCases`, `fetchPreflight`, `fetchPilotEvidence` and
 `fetchPilotReport` throw `AnalysisPendingError` on a 202. Their queries
@@ -326,12 +326,12 @@ also booted against an in-memory MongoDB to confirm the log line).
 limited to the collections the analysis reads; 2 vCPU Codespace, in-memory
 MongoDB; one machine's numbers):
 
-| Pupils | Fingerprint | Cold request | Cold run (worker) | Worst timer lag during the run | Server heap during the run | Report JSON → gzip | Warm, first read from store | Warm, p50 | Warm heap | Summary, p50 |
+| Students | Fingerprint | Cold request | Cold run (worker) | Worst timer lag during the run | Server heap during the run | Report JSON → gzip | Warm, first read from store | Warm, p50 | Warm heap | Summary, p50 |
 |---|---|---|---|---|---|---|---|---|---|---|
 | 1,200 | 40 ms | 202 at 8.1 s | 8.6 s | 199 ms | +72 MB | 1.65 MB → 52.8 KB | 101 ms | 78 ms | +23 MB | 62 ms |
 | 5,000 | 130 ms | 202 at 8.2 s | 31.4 s | 289 ms | +130 MB | 6.73 MB → 199 KB | 335 ms | 214 ms | +50 MB | 188 ms |
 
-Against §1, at 5,000 pupils:
+Against §1, at 5,000 students:
 
 | | Before | After |
 |---|---|---|
@@ -346,7 +346,7 @@ analysis, in another thread. What changed is that nothing else waits for it,
 two cannot run at once on one key, and an out-of-memory analysis cannot
 take the server down.
 
-The 199 KB report at 5,000 pupils is about 60× under the 12 MiB default. The
+The 199 KB report at 5,000 students is about 60× under the 12 MiB default. The
 report grows with the sensitivity table's borderline list, so this is a
 measured headroom, not a guarantee; `REPORT_TOO_LARGE` is the failure if it
 is ever exceeded.
@@ -397,13 +397,13 @@ step of `check:intel`), on an in-memory MongoDB with the real router:
    evidence and transition history unchanged.
 8b. **Unreadable report:** a report whose digest no longer matches is not
    served; the evidence is analysed again and the bad bytes are released.
-9. **Who:** bursar and pupil 403; operator without a school 400; another
+9. **Who:** bursar and student 403; operator without a school 400; another
    school's head 404 (403 when naming this school); the operator 200 for the
    school and 404 for another, and an operator who names the school in the
    body gets a status URL that names it and answers; a teacher cannot see the whole-school run,
    sees only runs over classes they teach, loses one when the assignment
    ends; a teacher naming a class they do not teach 403.
-10. **Stored:** no stored report holds a pupil's name, an enrollment number,
+10. **Stored:** no stored report holds a student's name, an enrollment number,
     a reviewer or a head; at most one live report per scope; nothing left
     active.
 
@@ -420,7 +420,7 @@ step of `check:intel`), on an in-memory MongoDB with the real router:
   analysis at once (for different keys). There is no global limiter.
 - **A cold scope now answers 202 first.** A head opening the review queue on
   a large school sees "being prepared" for about half a minute at 5,000
-  pupils before the page fills, where before the request hung for the same
+  students before the page fills, where before the request hung for the same
   time. A client of these routes outside this repository would need to
   handle 202 (none exists here: the mobile app and desktop do not call
   them).
@@ -430,7 +430,7 @@ step of `check:intel`), on an in-memory MongoDB with the real router:
   the cost of never serving a stale report, which was the Stage 18A rule and
   is kept. The fingerprint is never weakened to avoid it.
 - **Preflight still loads the cohort a second time** on the request thread
-  (`validateCohort`) and runs three single-pupil consistency checks (docs/37
+  (`validateCohort`) and runs three single-student consistency checks (docs/37
   §15 P2). Not changed here.
 - **Old runs are kept.** Report bytes are released when a newer report of
   the same scope is stored, but run records (codes, counts, times; no
@@ -459,7 +459,7 @@ step of `check:intel`), on an in-memory MongoDB with the real router:
 4. Advance a development pilot while the analysis is cold and confirm the
    toast, then the same action succeeding once it is ready.
 5. Choose `ANALYSIS_WORKER_HEAP_MB` and `ANALYSIS_CONCURRENCY` for the real
-   server's memory: two concurrent analyses at 5,000 pupils need two worker
+   server's memory: two concurrent analyses at 5,000 students need two worker
    heaps.
 6. Restart the server while an analysis is running and confirm the scope
    answers 202 and then recovers within about a minute (§5, Shutdown).

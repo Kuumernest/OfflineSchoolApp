@@ -180,7 +180,7 @@ const SUBJECTS = [
     createdAt: days(-ago),
   });
   await announce("Second term report cards", "Report cards for the 3rd Sequence are now available on the portal. Please review them with your child.", 2);
-  await announce("Sports day — Friday 6 November", "Parents are welcome from 9:00. Pupils should come in their house colours.", 5);
+  await announce("Sports day — Friday 6 November", "Parents are welcome from 9:00. Students should come in their house colours.", 5);
   await announce("PTA general meeting", "The PTA meets on Saturday at 10:00 in the main hall. Agenda: second-term levies and the new library.", 12);
 
   const notice = (studentId, kind, subject, body, ago) => M("Notification").collection.insertOne({

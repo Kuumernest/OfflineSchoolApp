@@ -32,6 +32,11 @@ import { Ionicons } from "@expo/vector-icons";
 
 import StudentService from "@/services/student.service";
 import DateField          from "../../../src/components/DateField";
+import StudentHistoryPanel from "../../../src/components/students/StudentHistoryPanel";
+import { useAuthStore }   from "../../../src/store/auth.store";
+import {
+  dobError, normalisePhone, ageWarning, fetchStudentAgeRanges, PHONE_FIELDS, EMAIL_RE,
+} from "../../../src/utils/studentValidation";
 import { useTranslation } from "../../../src/i18n/useTranslation";
 import { errorText }      from "../../../src/utils/appError";
 import { COLORS as THEME, ACCENT, SEMANTIC } from "../../../src/theme/colors";
@@ -51,20 +56,17 @@ const COLORS = {
 };
 
 /*
- * The editable fields, grouped as the form shows them.
+ * The editable fields, grouped as the form shows them — all eighteen of the
+ * server's EDITABLE_FIELDS (backend/src/routes/students.routes.js:2493), in
+ * the web form's order and groups (web/src/pages/students/EditStudentPage.tsx
+ * 51-61). The server ignores a field it does not know and the web form offers
+ * every one, so the phone does too: a guardian's relationship or a pupil's
+ * medical note is corrected at the desk as often as a phone number.
  *
- * A SUBSET of the server's eighteen, on purpose. The web form offers all of
- * them because an office screen has the room; this is a phone held in a
- * corridor, and the twelve here are the ones somebody corrects while standing
- * in front of the pupil. The six left out — state, nationalId, guardianRelation,
- * bloodGroup, medicalConditions, notes — are office work, and the web form is
- * where they belong.
- *
- * Being a subset is safe in a way that being a superset would not be: the
- * server ignores what it does not recognise, so a field missing here simply
- * cannot be edited from a phone. check-student-edit.js asserts the web form and
- * the desktop handler cover the server's list exactly; this file is deliberately
- * not held to that.
+ * Every field goes through the same offline path (StudentService.updateStudent
+ * → outbox → PATCH /students/:id); the six the pull does not carry (state,
+ * nationalId, guardianRelation, bloodGroup, medicalConditions, notes) are
+ * kept in their own local columns (student.service.js EDIT_COLUMNS).
  */
 const IDENTITY = [
   { key: "firstName",   labelKey: "common.firstName" },
@@ -74,20 +76,33 @@ const IDENTITY = [
 ];
 
 const CONTACT = [
-  { key: "email",          labelKey: "common.email",              kind: "email" },
-  { key: "phone",          labelKey: "common.phone",              kind: "phone" },
+  { key: "email",          labelKey: "common.email",               kind: "email" },
+  { key: "phone",          labelKey: "common.phone",               kind: "phone" },
   { key: "alternatePhone", labelKey: "studentEdit.alternatePhone", kind: "phone" },
-  { key: "address",        labelKey: "common.address",            kind: "multiline" },
+  { key: "address",        labelKey: "common.address",             kind: "multiline" },
   { key: "city",           labelKey: "studentEdit.city" },
+  { key: "state",          labelKey: "studentMore.state" },
+  { key: "nationalId",     labelKey: "studentMore.nationalId",     kind: "code" },
 ];
 
 const GUARDIAN = [
-  { key: "guardianName",  labelKey: "academic.guardian" },
-  { key: "guardianPhone", labelKey: "studentEdit.guardianPhone", kind: "phone" },
-  { key: "guardianEmail", labelKey: "common.email",              kind: "email" },
+  { key: "guardianName",     labelKey: "academic.guardian" },
+  { key: "guardianPhone",    labelKey: "studentEdit.guardianPhone", kind: "phone" },
+  { key: "guardianEmail",    labelKey: "studentMore.guardianEmail", kind: "email" },
+  { key: "guardianRelation", labelKey: "studentMore.guardianRelation" },
 ];
 
-const ALL = [...IDENTITY, ...CONTACT, ...GUARDIAN];
+const WELFARE = [
+  { key: "bloodGroup",        labelKey: "studentMore.bloodGroup",        kind: "code" },
+  { key: "medicalConditions", labelKey: "studentMore.medicalConditions", kind: "multiline" },
+  { key: "notes",             labelKey: "common.notes",                  kind: "multiline" },
+];
+
+const ALL = [...IDENTITY, ...CONTACT, ...GUARDIAN, ...WELFARE];
+const LABEL_KEY = Object.fromEntries(ALL.map((f) => [f.key, f.labelKey]));
+
+/** The web form's example number (AddStudentPage.tsx:371). */
+const PHONE_EXAMPLE = "677 12 34 56";
 
 const blank = () => Object.fromEntries(ALL.map((f) => [f.key, ""]));
 
@@ -114,6 +129,15 @@ export default function EditStudentScreen() {
    */
   const [baseUpdatedAt, setBase] = useState(null);
   const [who, setWho] = useState({ name: null, enrollmentNo: null, className: null });
+  const [showHistory, setShowHistory] = useState(false);
+  const schoolId = useAuthStore((st) => st.user?.schoolId ?? "");
+  // The school's own age range per class level; null (the defaults) offline.
+  const [ageRanges, setAgeRanges] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    if (schoolId) fetchStudentAgeRanges(schoolId).then((r) => { if (alive) setAgeRanges(r); });
+    return () => { alive = false; };
+  }, [schoolId]);
 
   const load = useCallback(async () => {
     if (!studentId) { setLoadErr(t("studentDetail.notFound")); setLoading(false); return; }
@@ -155,7 +179,30 @@ export default function EditStudentScreen() {
     []
   );
 
+  /*
+   * B3: the same checks as the web form, before the save (EditStudentPage.tsx
+   * 219-229) — a birth date in the future, a phone that is neither +237 and
+   * nine digits nor a foreign +code. Plus the server's email shape
+   * (students.routes.js coerceEditable): a save made offline is only refused
+   * when it is sent, so the phone says so now rather than later. No
+   * uniqueness check on any of them — siblings share a guardian's contact.
+   */
+  const fieldError = useCallback((key) => {
+    const v = String(form[key] ?? "").trim();
+    if (key === "dateOfBirth" && dobError(v)) return t("studentMore.dobFuture");
+    if (PHONE_FIELDS.includes(key) && normalisePhone(v).error) return t("studentMore.phoneInvalid");
+    if ((key === "email" || key === "guardianEmail") && v && !EMAIL_RE.test(v.toLowerCase())) {
+      return t("studentMore.emailInvalid");
+    }
+    return null;
+  }, [form, t]);
+  // Only the fields being changed block the save, as on the web: a value the
+  // school already holds is not the editor's to fix before saving another.
+  const hasFieldErrors = dirty.some((k) => fieldError(k));
+  const age = ageWarning(form.dateOfBirth, who.className, ageRanges);
+
   const save = useCallback(async () => {
+    if (hasFieldErrors) return;
     if (dirty.length === 0) {
       Alert.alert(t("studentEdit.noChanges"), t("studentEdit.noChangesBody"));
       return;
@@ -172,7 +219,10 @@ export default function EditStudentScreen() {
       const patch = {};
       for (const k of dirty) {
         const v = String(form[k] ?? "").trim();
-        patch[k] = v === "" ? null : v;
+        // A phone goes in the form the server stores (+237 and nine digits,
+        // shared/studentValidation.js), so the phone's own copy reads the same
+        // before and after the sync. The server normalises it again either way.
+        patch[k] = v === "" ? null : PHONE_FIELDS.includes(k) ? (normalisePhone(v).value ?? v) : v;
       }
 
       const res = await StudentService.updateStudent(studentId, patch, {
@@ -195,17 +245,28 @@ export default function EditStudentScreen() {
     } finally {
       setSaving(false);
     }
-  }, [dirty, form, reason, baseUpdatedAt, studentId, router, t]);
+  }, [dirty, form, reason, baseUpdatedAt, studentId, router, t, hasFieldErrors]);
 
   // ── Field rendering ────────────────────────────────────────────────────────
 
   const renderField = (f) => {
     const label = t(f.labelKey);
 
+    const error = fieldError(f.key);
+
     if (f.kind === "date") {
       return (
         <View key={f.key} style={s.field}>
-          <DateField label={label} value={form[f.key]} onChange={set(f.key)} />
+          <DateField
+            label={label}
+            value={form[f.key]}
+            onChange={set(f.key)}
+            maximumDate={new Date()}
+            error={error || undefined}
+            hint={age
+              ? t("studentMore.ageUnusual", { age: age.age, min: age.min, max: age.max, className: who.className ?? "" })
+              : undefined}
+          />
         </View>
       );
     }
@@ -243,7 +304,7 @@ export default function EditStudentScreen() {
       <View key={f.key} style={s.field}>
         <Text style={s.label}>{label}</Text>
         <TextInput
-          style={[s.input, f.kind === "multiline" && s.inputMultiline]}
+          style={[s.input, f.kind === "multiline" && s.inputMultiline, !!error && s.inputError]}
           value={form[f.key]}
           onChangeText={set(f.key)}
           multiline={f.kind === "multiline"}
@@ -252,10 +313,19 @@ export default function EditStudentScreen() {
             : f.kind === "phone" ? "phone-pad"
             : "default"
           }
-          autoCapitalize={f.kind === "email" ? "none" : "words"}
+          autoCapitalize={
+            f.kind === "email" ? "none"
+            : f.kind === "code" ? "characters"
+            : f.kind === "multiline" ? "sentences"
+            : "words"
+          }
           autoCorrect={false}
+          placeholder={f.kind === "phone" ? PHONE_EXAMPLE : undefined}
           placeholderTextColor={COLORS.faint}
         />
+        {error ? <Text style={s.errorText}>{error}</Text>
+          : f.kind === "phone" ? <Text style={s.hintText}>{t("studentMore.phoneHint")}</Text>
+          : null}
       </View>
     );
   };
@@ -337,6 +407,7 @@ export default function EditStudentScreen() {
           {section("studentEdit.identity", IDENTITY, "studentEdit.identityHint", "person", "blue")}
           {section("studentEdit.contact",  CONTACT, null, "call", "blue")}
           {section("studentEdit.guardian", GUARDIAN, null, "people", "sky")}
+          {section("studentMore.welfare",  WELFARE, null, "medkit", "teal")}
 
           <View style={s.card}>
             <View style={s.cardHead}>
@@ -350,14 +421,37 @@ export default function EditStudentScreen() {
               placeholder={t("studentEdit.reasonPh")}
               placeholderTextColor={COLORS.faint}
             />
+            <Text style={s.hintText}>{t("studentMore.reasonHint")}</Text>
+            <Text style={s.hintText}>{t("studentMore.lockedElsewhere")}</Text>
           </View>
+
+          {/* Correction history, as the web's History button opens it
+              (EditStudentPage.tsx:349-352, 381-425). */}
+          <TouchableOpacity
+            onPress={() => setShowHistory((v) => !v)}
+            style={s.secondaryBtn}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: showHistory }}
+          >
+            <View style={s.historyBtnRow}>
+              <Ionicons name="time-outline" size={16} color={COLORS.text} />
+              <Text style={s.secondaryBtnText}>{t("studentMore.history")}</Text>
+              <Ionicons name={showHistory ? "chevron-up" : "chevron-down"} size={16} color={COLORS.muted} />
+            </View>
+          </TouchableOpacity>
+          {showHistory ? (
+            <StudentHistoryPanel
+              studentId={studentId}
+              labelFor={(field) => (LABEL_KEY[field] ? t(LABEL_KEY[field]) : field)}
+            />
+          ) : null}
         </ScrollView>
 
         <View style={s.footer}>
           <TouchableOpacity
             onPress={save}
-            disabled={saving || dirty.length === 0}
-            style={[s.primaryBtn, (saving || dirty.length === 0) && s.primaryBtnOff]}
+            disabled={saving || dirty.length === 0 || hasFieldErrors}
+            style={[s.primaryBtn, (saving || dirty.length === 0 || hasFieldErrors) && s.primaryBtnOff]}
             accessibilityRole="button"
           >
             {saving
@@ -405,6 +499,10 @@ const s = StyleSheet.create({
     fontSize: 14, color: COLORS.text, backgroundColor: COLORS.surface,
   },
   inputMultiline: { minHeight: 72, textAlignVertical: "top" },
+  inputError:     { borderColor: COLORS.error },
+  errorText:      { fontSize: 11, color: COLORS.error },
+  hintText:       { fontSize: 11, color: COLORS.muted },
+  historyBtnRow:  { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
 
   chips:      { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: {

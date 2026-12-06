@@ -65,6 +65,9 @@ const ensureTable = async (db) => {
   const migrations = [
     `ALTER TABLE announcements ADD COLUMN _read_pending INTEGER DEFAULT 0`,
     `ALTER TABLE announcements ADD COLUMN _ack_pending  INTEGER DEFAULT 0`,
+    // A teacher's subject notice keeps its subject until it is uploaded.
+    `ALTER TABLE announcements ADD COLUMN subject_id    TEXT`,
+    `ALTER TABLE announcements ADD COLUMN subject_name  TEXT`,
   ];
   for (const sql of migrations) {
     try { await db.execAsync(sql); } catch { /* already exists — safe to ignore */ }
@@ -373,6 +376,9 @@ const mapRowToAnnouncement = (row) => ({
   version:        row.version         || 1,
   publishAt:      row.publish_at,
   expiresAt:      row.expires_at,
+  // A teacher's subject notice: the edit screen keeps its one class fixed.
+  subjectId:      row.subject_id   ?? null,
+  subjectName:    row.subject_name ?? null,
   createdAt:      row.created_at,
   updatedAt:      row.updated_at,
   _synced:        row._synced         === 1,
@@ -437,8 +443,9 @@ const upsertLocal = async (db, announcement) => {
        (id, title, body, author_id, author_name, author_role, school_id,
         audience, target_classes, priority, is_pinned, is_active, version,
         publish_at, expires_at, is_read, is_acknowledged,
-        _read_pending, _ack_pending, _synced, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+        _read_pending, _ack_pending, _synced, created_at, updated_at,
+        subject_id, subject_name)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)`,
     [
       id,
       announcement.title                                                                 || "",
@@ -461,6 +468,8 @@ const upsertLocal = async (db, announcement) => {
       keepAckPending,
       announcement.createdAt     || announcement.created_at  || new Date().toISOString(),
       announcement.updatedAt     || announcement.updated_at  || new Date().toISOString(),
+      announcement.subjectId     || announcement.subject_id  || null,
+      announcement.subjectName   || announcement.subject_name || null,
     ]
   );
 };
@@ -669,6 +678,16 @@ export const getAnnouncementById = async (id) => {
 // CREATE
 // ─────────────────────────────────────────────────────────────────────────────
 
+/**
+ * A priority the server accepts (Announcement.priority: low, normal, high,
+ * urgent). Older builds offered "important", which the enum refuses; it is
+ * the same level as "high". Anything else unknown becomes "normal".
+ */
+export const serverPriority = (p) => {
+  if (p === "important") return "high";
+  return ["low", "normal", "high", "urgent"].includes(p) ? p : "normal";
+};
+
 export const createAnnouncement = async ({
   title,
   body,
@@ -678,9 +697,12 @@ export const createAnnouncement = async ({
   isPinned      = false,
   publishAt     = null,
   expiresAt     = null,
+  subjectId     = null,
+  subjectName   = null,
 }) => {
   if (!title?.trim()) throw appError("svcErr.titleRequired", "Title is required");
   if (!body?.trim())  throw appError("svcErr.bodyRequired", "Body is required");
+  priority = serverPriority(priority);
 
   const db   = await getDatabase();
   await ensureTable(db);
@@ -704,7 +726,11 @@ export const createAnnouncement = async ({
         "You are not assigned to any classes. Contact your administrator."
       );
     }
-    finalAudience = "students";
+    // "class", not "students": the server keeps targetClasses only for
+    // "class" (announcement.routes.js POST), and "class" reaches the pupils
+    // of those classes AND their parents. "students" dropped the class list
+    // and sent the notice to every pupil in the school and no parent.
+    finalAudience = "class";
     if (!finalTargetClasses.length) {
       finalTargetClasses = teacherClassIds;
     } else {
@@ -728,9 +754,10 @@ export const createAnnouncement = async ({
     `INSERT INTO announcements
        (id, title, body, author_id, author_name, author_role, school_id,
         audience, target_classes, priority, is_pinned, is_read, is_acknowledged,
-        publish_at, expires_at, _synced, _operation, _read_pending, _ack_pending,
+        publish_at, expires_at, subject_id, subject_name,
+        _synced, _operation, _read_pending, _ack_pending,
         created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, 0, 'create', 0, 0, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, 0, 'create', 0, 0, ?, ?)`,
     [
       id,
       title.trim(),
@@ -745,6 +772,8 @@ export const createAnnouncement = async ({
       isPinned ? 1 : 0,
       publishAt,
       expiresAt,
+      subjectId   || null,
+      subjectName || null,
       now,
       now,
     ]
@@ -764,6 +793,8 @@ export const createAnnouncement = async ({
         isPinned,
         publishAt,
         expiresAt,
+        subjectId:     subjectId   || null,
+        subjectName:   subjectName || null,
       });
 
       if (
@@ -831,7 +862,7 @@ export const updateAnnouncement = async (id, updates) => {
     if (row && row.author_id !== userId) {
       throw appError("svcErr.onlyEditOwnAnnouncement", "You can only edit your own announcements");
     }
-    if (updates.audience && updates.audience !== "students") {
+    if (updates.audience && !["students", "class"].includes(updates.audience)) {
       throw appError("svcErr.teachersSendStudentsOnly", "Teachers can only send to students");
     }
     if (updates.targetClasses?.length) {
@@ -839,6 +870,16 @@ export const updateAnnouncement = async (id, updates) => {
       updates.targetClasses = updates.targetClasses.filter((cid) =>
         teacherClassIds.includes(cid)
       );
+      // As on create: the server refuses a class notice with no classes
+      // (announcement.routes.js PUT /:id, "targetClasses required"), and a
+      // teacher addresses only the classes they teach (web
+      // types/announcement.types.ts allowedAudiences).
+      if (!updates.targetClasses.length) {
+        throw appError(
+          "svcErr.onlyOwnClasses",
+          "You can only send to classes you are assigned to teach."
+        );
+      }
     }
     if (updates.isPinned !== undefined) delete updates.isPinned;
   }
@@ -857,7 +898,7 @@ export const updateAnnouncement = async (id, updates) => {
   if (updates.body          !== undefined) { setParts.push("body = ?");            params.push(updates.body.trim()); }
   if (updates.audience      !== undefined) { setParts.push("audience = ?");        params.push(updates.audience); }
   if (updates.targetClasses !== undefined) { setParts.push("target_classes = ?"); params.push(JSON.stringify(updates.targetClasses)); }
-  if (updates.priority      !== undefined) { setParts.push("priority = ?");        params.push(updates.priority); }
+  if (updates.priority      !== undefined) { updates.priority = serverPriority(updates.priority); setParts.push("priority = ?"); params.push(updates.priority); }
   if (updates.isPinned      !== undefined) { setParts.push("is_pinned = ?");       params.push(updates.isPinned ? 1 : 0); }
   if (updates.isActive      !== undefined) { setParts.push("is_active = ?");       params.push(updates.isActive ? 1 : 0); }
   if (updates.expiresAt     !== undefined) { setParts.push("expires_at = ?");      params.push(updates.expiresAt); }
@@ -873,15 +914,47 @@ export const updateAnnouncement = async (id, updates) => {
     try {
       const endpoint = getPushEndpoint(user);
       if (endpoint) {
-        await api.put(`${endpoint}/${id}`, updates);
+        const response = await api.put(`${endpoint}/${id}`, updates);
         await db.runAsync(
           `UPDATE announcements
            SET _synced = 1, _synced_at = ?, _operation = NULL
            WHERE id = ?`,
           [now, id]
         );
+        // The server's copy (PUT answers { announcement }, populated): class
+        // names instead of the ids this device wrote.
+        const saved = response?.data?.announcement || response?.data?.data;
+        if (saved && (saved._id || saved.id)) {
+          await upsertLocal(db, saved).catch(() => {});
+        }
       }
     } catch (err) {
+      const status = err?.response?.status;
+      // An answer, and a "no" (403 not the author, 400 a class notice with no
+      // class, 404 gone): retrying will never change it. The server's copy is
+      // put back and the screen is told, rather than leaving an edit on this
+      // phone that the outbox would resend and fail forever. No answer at all
+      // (offline, timeout, 5xx) keeps the edit queued — the outbox sends it.
+      if (status >= 400 && status < 500 && status !== 401 && status !== 408 && status !== 429) {
+        await db.runAsync(
+          `UPDATE announcements SET _synced = 1, _operation = NULL WHERE id = ?`, [id]
+        );
+        if (status === 404) {
+          await db.runAsync("DELETE FROM announcements WHERE id = ?", [id]);
+        } else {
+          try {
+            const r = await api.get(`/announcements/${id}`);
+            const fresh = r?.data?.announcement || r?.data?.data;
+            if (fresh) await upsertLocal(db, fresh);
+          } catch { /* the next refresh restores it */ }
+        }
+        const refused = appError(
+          "annMore.editRefused",
+          err?.response?.data?.message || "The server refused this change."
+        );
+        refused.status = status;
+        throw refused;
+      }
       console.warn("[updateAnnouncement] sync failed:", err.message);
     }
   }
@@ -1039,6 +1112,56 @@ export const markAsRead = async (id) => {
     // 5xx / network error — leave _read_pending = 1 so retry picks it up
     console.warn("[markAsRead] API call failed — queued for retry:", err.message);
   }
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// MARK ALL READ
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Every notice read, for this account — web's "Mark all read"
+ * (web/src/pages/announcements/index.tsx:206-220).
+ *
+ * Online: POST /announcements/read-all { schoolId } (announcement.routes.js
+ * "/read-all": every active notice of the caller's school gets this reader),
+ * and every local row is marked read with nothing left pending — the server
+ * now holds them all. Offline, or no answer: each unread row is marked read
+ * here and queued as its own receipt (_read_pending, sent by the backfill's
+ * "announcement-read" entry), exactly as opening it one by one would.
+ *
+ * @returns {Promise<{ marked: number, queued: boolean }>}
+ */
+export const markAllRead = async () => {
+  const db   = await getDatabase();
+  await ensureTable(db);
+  const user = getCurrentUser();
+  const now  = new Date().toISOString();
+  const live = "is_active = 1 AND (deleted_at IS NULL OR deleted_at = '')";
+
+  if (await canSync()) {
+    try {
+      // schoolId in the body, as web sends it (web announcement.service.ts
+      // markAllRead); the server resolves the school from the caller anyway.
+      const { data } = await api.post("/announcements/read-all", { schoolId: user?.schoolId });
+      await db.runAsync(
+        `UPDATE announcements SET is_read = 1, _read_pending = 0 WHERE ${live}`
+      );
+      return { marked: Number(data?.marked ?? 0), queued: false };
+    } catch (err) {
+      // A refusal is said; no answer falls through to the offline path.
+      if (err?.response) throw err;
+    }
+  }
+
+  const unread = await db.getFirstAsync(
+    `SELECT COUNT(*) AS n FROM announcements WHERE ${live} AND is_read = 0`
+  ).catch(() => null);
+  await db.runAsync(
+    `UPDATE announcements SET is_read = 1, _read_pending = 1, updated_at = ?
+     WHERE ${live} AND is_read = 0`,
+    [now]
+  );
+  return { marked: Number(unread?.n ?? 0), queued: true };
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1401,6 +1524,10 @@ export const pullAnnouncements = async (lastSync) => {
            target_classes  = excluded.target_classes,
            priority        = excluded.priority,
            is_pinned       = excluded.is_pinned,
+           -- An expiry set or cleared on another device (web's composer) has
+           -- to reach this one, or the live/expired badge lies.
+           publish_at      = excluded.publish_at,
+           expires_at      = excluded.expires_at,
            is_active       = 1,
            version         = excluded.version,
            deleted_at      = NULL,
@@ -1459,6 +1586,7 @@ export default {
   updateAnnouncement,
   deleteAnnouncement,
   markAsRead,
+  markAllRead,
   acknowledgeAnnouncement,
   togglePin,
   getAnnouncementStats,

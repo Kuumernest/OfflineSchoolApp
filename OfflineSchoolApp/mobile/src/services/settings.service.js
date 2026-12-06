@@ -299,7 +299,10 @@ export const fetchSchoolSettings = async (schoolId) => {
         await updateLocalSchoolCache(schoolId, school);
       }
 
-      return school;
+      // Marked so the screen knows every field came from the server. The
+      // offline copy keeps only a few, and saving the rest back as blanks
+      // would wipe them (region, division, report-card language…).
+      return school ? { ...school, _fromServer: true } : school;
     } catch (err) {
       console.warn("[settings] fetchSchoolSettings API failed, using cache:", err.message);
     }
@@ -342,14 +345,36 @@ export const saveSchoolSettings = async (payload) => {
 // SECTION 6 — ADMIN MANAGEMENT
 // ═════════════════════════════════════════════════════════════════════════════
 
-export const fetchAdmins = async (schoolId) => {
+/**
+ * The office accounts (admins and the bursar). `status: "all"` includes the
+ * removed ones, as web asks (SettingsPage.tsx:1447): a removed account still
+ * holds its email, and hiding it made re-adding that person look broken.
+ */
+export const fetchAdmins = async (schoolId, { status } = {}) => {
   const net = await NetInfo.fetch();
   if (!net.isConnected) {
     throw appError("svcErr.onlineAdminList", "Admin list requires an internet connection");
   }
 
-  const res = await api.get("/admin/settings/admins", { params: { schoolId } });
+  const res = await api.get("/admin/settings/admins", {
+    params: { schoolId, ...(status ? { status } : {}) },
+  });
   return res.data?.admins || [];
+};
+
+/**
+ * POST /admin/settings/admins/:id/reset-password (backend admin.routes.js:3650,
+ * users.manage): a new temporary password, returned with whether the email
+ * went. Web shows the password on screen (SettingsPage.tsx:1525).
+ */
+export const resetAdminPassword = async (adminId, schoolId) => {
+  const net = await NetInfo.fetch();
+  if (!net.isConnected) {
+    throw appError("svcErr.onlineSaveSettings", "Saving these settings requires an internet connection");
+  }
+
+  const res = await api.post(`/admin/settings/admins/${adminId}/reset-password`, { schoolId });
+  return res.data;
 };
 
 export const createAdmin = async ({ name, email, role, schoolId }) => {
@@ -480,4 +505,179 @@ export const saveIdCardSettings = async ({
   }
 
   return config;
+};
+
+// ═════════════════════════════════════════════════════════════════════════════
+// SECTION 9 — ACADEMIC STRUCTURE (online only, as on web)
+// ═════════════════════════════════════════════════════════════════════════════
+
+/** Refuses before the request when the phone already knows it is offline. */
+const requireNet = async () => {
+  const net = await NetInfo.fetch();
+  if (!net.isConnected) {
+    throw appError("svcErr.onlineSaveSettings", "Saving these settings requires an internet connection");
+  }
+};
+
+/**
+ * The school's current academic year, "YYYY/YYYY", or null when it cannot be
+ * read. web hooks/useSchoolYear.ts:31 reads currentAcademicYear from the same
+ * endpoint (backend admin.routes.js GET /school-info, currentAcademicYearOf)
+ * and swaps "-" for "/".
+ */
+export const fetchSchoolCurrentYear = async (schoolId) => {
+  try {
+    const res = await api.get("/admin/school-info", { params: { schoolId } });
+    const s   = res.data?.school || res.data;
+    return typeof s?.currentAcademicYear === "string"
+      ? s.currentAcademicYear.replace("-", "/")
+      : null;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * GET /api/academic-structure/:schoolId/:year (backend
+ * academicStructure.routes.js:76, settings.view or exams.view). Web:
+ * AcademicStructureSection.tsx:199.
+ */
+export const fetchAcademicStructure = async (schoolId, academicYear) => {
+  const res = await api.get(`/academic-structure/${schoolId}/${encodeURIComponent(academicYear)}`);
+  return res.data?.structure ?? null;
+};
+
+/**
+ * PUT /api/academic-structure/:schoolId/:year (academicStructure.routes.js:120,
+ * settings.manage). The four fields web sends (AcademicStructureSection.tsx:219);
+ * the server validates the shape (shared/periodStructure.js validateTerms) and
+ * refuses to move a period that has exams (409 PERIODS_IN_USE).
+ */
+export const saveAcademicStructure = async (schoolId, academicYear, {
+  terms, promotionExams, passMark, maxAbsences,
+}) => {
+  await requireNet();
+  const res = await api.put(`/academic-structure/${schoolId}/${encodeURIComponent(academicYear)}`, {
+    terms, promotionExams, passMark, maxAbsences,
+  });
+  return res.data?.structure ?? null;
+};
+
+// ═════════════════════════════════════════════════════════════════════════════
+// SECTION 10 — CALCULATION RULES (read only)
+// ═════════════════════════════════════════════════════════════════════════════
+
+/**
+ * GET /api/academic-structure/:schoolId/:year/rules (backend
+ * academicStructure.routes.js:287, settings.view): { rules, bars, platform,
+ * impact }. Web: services/academicRules.service.ts:65.
+ */
+export const fetchCalculationRules = async (schoolId, academicYear) => {
+  const res = await api.get(
+    `/academic-structure/${encodeURIComponent(schoolId)}/${encodeURIComponent(academicYear)}/rules`
+  );
+  return res.data ?? null;
+};
+
+// ═════════════════════════════════════════════════════════════════════════════
+// SECTION 11 — REPORT CARD LAYOUT
+//
+// backend template.routes.js (all behind reports.manage, :33); web
+// services/reportLayout.service.ts. Every call names the school.
+// ═════════════════════════════════════════════════════════════════════════════
+
+/** GET /api/templates/sections (template.routes.js:289): the printable sections. */
+export const fetchReportSections = async (schoolId) => {
+  const res = await api.get("/templates/sections", { params: { schoolId } });
+  return res.data?.sections ?? [];
+};
+
+/** GET /api/templates/layout (template.routes.js:296). */
+export const fetchReportLayout = async (schoolId) => {
+  const res = await api.get("/templates/layout", { params: { schoolId } });
+  return {
+    layout: res.data?.layout ?? null,
+    sectionsNotHiddenByTemplate: res.data?.sectionsNotHiddenByTemplate ?? [],
+  };
+};
+
+/** GET /api/templates/layout/versions (template.routes.js:329). */
+export const fetchReportLayoutVersions = async (schoolId) => {
+  const res = await api.get("/templates/layout/versions", { params: { schoolId } });
+  return res.data?.versions ?? [];
+};
+
+/** PUT /api/templates/layout { sections } (template.routes.js:309): a new version if anything changed. */
+export const saveReportLayout = async (schoolId, sections) => {
+  await requireNet();
+  const res = await api.put("/templates/layout", { sections }, { params: { schoolId } });
+  return {
+    changed: Boolean(res.data?.changed),
+    layout:  res.data?.layout ?? null,
+    sectionsNotHiddenByTemplate: res.data?.sectionsNotHiddenByTemplate ?? [],
+  };
+};
+
+// ═════════════════════════════════════════════════════════════════════════════
+// SECTION 12 — PERMISSIONS (who may do what)
+//
+// backend permissions.routes.js, behind permissions.manage (:42), which is
+// itself non-delegable. Web: pages/settings/PermissionsSection.tsx.
+// ═════════════════════════════════════════════════════════════════════════════
+
+/** GET /api/admin/permissions (permissions.routes.js:49): { matrix, adjustableRoles, lockedKeys, effective }. */
+export const fetchPermissionMatrix = async (schoolId) => {
+  const res = await api.get("/admin/permissions", { params: { schoolId } });
+  return res.data?.data ?? null;
+};
+
+/**
+ * PUT /api/admin/permissions/:role { schoolId, permissions } (permissions.routes.js:87):
+ * the DESIRED set for the role. The server refuses a locked key or a role
+ * outside adjustableRoles.
+ */
+export const saveRolePermissions = async (schoolId, role, permissions) => {
+  await requireNet();
+  const res = await api.put(`/admin/permissions/${encodeURIComponent(role)}`, { schoolId, permissions });
+  return res.data?.data ?? null;
+};
+
+// ═════════════════════════════════════════════════════════════════════════════
+// SECTION 13 — APPROVAL THRESHOLDS AND THE PAYROLL REVIEW PERIOD
+//
+// Web: pages/settings/ApprovalsSection.tsx + PayrollReviewCard.tsx, through
+// services/approval.service.ts and finance.service.ts.
+// ═════════════════════════════════════════════════════════════════════════════
+
+/** GET /api/approvals/summary (approvals.routes.js:98, approvals.view): { pending, mine, canDecide, thresholds }. */
+export const fetchApprovalSummary = async (schoolId) => {
+  const res = await api.get("/approvals/summary", { params: { schoolId } });
+  return res.data?.data ?? null;
+};
+
+/**
+ * PUT /api/approvals/thresholds (approvals.routes.js:190, approvals.configure).
+ * null = never, 0 = always; each a whole number of XAF.
+ */
+export const saveApprovalThresholds = async (schoolId, {
+  expenseThreshold, refundThreshold, waiverThreshold, payrollRequired,
+}) => {
+  await requireNet();
+  const res = await api.put("/approvals/thresholds", {
+    schoolId, expenseThreshold, refundThreshold, waiverThreshold, payrollRequired,
+  });
+  return res.data?.data ?? null;
+};
+
+/** GET /api/finance/payroll/settings (finance.routes.js:706, payroll.view): { reviewDays }. */
+export const fetchPayrollReviewSettings = async (schoolId) => {
+  const res = await api.get("/finance/payroll/settings", { params: { schoolId } });
+  return res.data?.data ?? res.data ?? null;
+};
+
+/** PUT /api/finance/payroll/settings { reviewDays: 1–14 } (finance.routes.js:712, payroll.setSalary). */
+export const savePayrollReviewSettings = async (schoolId, reviewDays) => {
+  await requireNet();
+  const res = await api.put("/finance/payroll/settings", { schoolId, reviewDays });
+  return res.data?.data ?? res.data ?? null;
 };

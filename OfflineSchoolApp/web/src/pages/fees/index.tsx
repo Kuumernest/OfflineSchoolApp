@@ -172,10 +172,12 @@ export default function FeesPage() {
                 </span>
                 {" · "}
                 <span className="whitespace-nowrap">
-                  {t("fees.overduePupils", {
-                    count:    report?.overdueCount ?? 0,
-                    families: t("notifications.families", { count: report?.overdueFamilies ?? 0 }),
-                  })}
+                  {report?.overdueFamilies == null
+                    ? t("fees.overduePupilsOnly", { count: report?.overdueCount ?? 0 })
+                    : t("fees.overduePupils", {
+                        count:    report.overdueCount ?? 0,
+                        families: t("notifications.families", { count: report.overdueFamilies }),
+                      })}
                 </span>
               </>
             ) : (

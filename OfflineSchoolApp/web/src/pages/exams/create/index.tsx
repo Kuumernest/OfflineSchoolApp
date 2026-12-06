@@ -961,6 +961,9 @@ const [step, setStep] = useState<Step>(0);
 const [draftId] = useState<string>(() =>
   (globalThis.crypto?.randomUUID?.() ??
     `exam-${Date.now()}-${Math.random().toString(16).slice(2)}`));
+const [caExamId] = useState<string>(() =>
+  (globalThis.crypto?.randomUUID?.() ??
+    `ca-${Date.now()}-${Math.random().toString(16).slice(2)}`));
 
 /**
  * Covers the WHOLE submit, not just the create.
@@ -1048,6 +1051,7 @@ setSubmitting(true);
 try {
 const result = await createExam.mutateAsync({
 _id: draftId,
+caExamId,
 name: form.name.trim(),
 type: form.type as ExamType,
 sequenceNumber: form.sequenceNumber ? (Number(form.sequenceNumber) as SequenceNumber) : null,

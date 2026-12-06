@@ -77,6 +77,9 @@ const fakeServer = () => {
     // question is only whether the client sends one, and whether it is the same
     // one on a second attempt.
     keys:    [],
+    preconditions: [],
+    // path → a fixed 200 answer, for a write whose reply has its own shape.
+    answer: {},
     unauthorized: false,
     pageSize: 100,
   };
@@ -89,10 +92,11 @@ const fakeServer = () => {
       st.seen.push(`${req.method} ${url.pathname}`);
       if (req.method !== "GET") {
         st.keys.push({ path: url.pathname, key: req.headers["idempotency-key"] ?? null });
+        st.preconditions.push({ path: url.pathname, value: req.headers["if-match"] ?? null });
       }
 
-      const send = (status, payload) => {
-        res.writeHead(status, { "content-type": "application/json" });
+      const send = (status, payload, headers = {}) => {
+        res.writeHead(status, { "content-type": "application/json", ...headers });
         res.end(JSON.stringify(payload));
       };
 
@@ -142,7 +146,8 @@ const fakeServer = () => {
 
       // ── anything else is a write being replayed ────────────────────────
       const rule = st.refuse[url.pathname];
-      if (rule) return send(rule.status, rule.body ?? { message: "refused" });
+      if (rule) return send(rule.status, rule.body ?? { message: "refused" }, rule.headers);
+      if (st.answer[url.pathname]) return send(200, st.answer[url.pathname]);
 
       const parsed = body ? JSON.parse(body) : {};
       const id = parsed._id ?? parsed.id ?? null;
@@ -150,7 +155,10 @@ const fakeServer = () => {
       // Replay: answer 200 rather than a conflict, which is what the real
       // payments endpoint does and what the outbox depends on.
       if (id && st.written.has(id)) {
-        return send(200, { success: true, replay: true, data: { ...parsed, _id: id } });
+        return send(200, {
+          success: true, replay: true,
+          data: { ...parsed, _id: id, updatedAt: "2026-06-01T00:00:00.000Z" },
+        });
       }
       if (id) st.written.add(id);
 
@@ -190,6 +198,19 @@ const main = async () => {
     feedCollections: COLLECTIONS,
     onChange: (s) => published.push(s.phase),
   });
+
+  const requestsBeforeMismatch = st.seen.length;
+  let mismatchCode = null;
+  try {
+    await api.replay({
+      method: "POST", path: "/api/fees/payments", body: { _id: "wrong-server" },
+      idem_key: "wrong-server-key", server_url: "http://different-server.example",
+    });
+  } catch (err) {
+    mismatchCode = err.code;
+  }
+  check("a queued request for another server is rejected locally", mismatchCode, "SERVER_MISMATCH");
+  check("the mismatched request never reaches this server", st.seen.length, requestsBeforeMismatch);
 
   // ═══════════════════════════════════════════════════════════════════════
   console.log("--- a first sync takes everything, in pages ---");
@@ -266,6 +287,108 @@ const main = async () => {
   check("and carries the receipt number the server issued",
     docs.get("feePayment", "pay-1").receiptNo, "RCT-SERVER-1");
 
+  docs.put("class", {
+    _id: "class-conditional", schoolId: "sch-1", name: "JSS 1",
+    updatedAt: "2026-05-01T12:00:00.000Z",
+  });
+  docs.tx(() => {
+    docs.put("class", {
+      _id: "class-conditional", schoolId: "sch-1", name: "JSS One",
+      updatedAt: "2026-05-02T12:00:00.000Z",
+    }, { pending: true });
+    queue.add({
+      method: "put", path: "/api/admin/classes/class-conditional",
+      body: { _id: "class-conditional", name: "JSS One" },
+      collection: "class", docId: "class-conditional",
+      ifMatch: "2026-05-01T12:00:00.000Z", userId: "user-1",
+    });
+    docs.put("class", {
+      _id: "class-conditional", schoolId: "sch-1", name: "JSS One Revised",
+      updatedAt: "2026-05-03T12:00:00.000Z",
+    }, { pending: true });
+    queue.add({
+      method: "put", path: "/api/admin/classes/class-conditional",
+      body: { _id: "class-conditional", name: "JSS One Revised" },
+      collection: "class", docId: "class-conditional",
+      ifMatch: "2026-05-01T12:00:00.000Z", userId: "user-1",
+    });
+  });
+  await eng.cycle();
+  check("the first queued update sends its captured server version",
+    st.preconditions.find((entry) => entry.path === "/api/admin/classes/class-conditional")?.value,
+    "2026-05-01T12:00:00.000Z");
+  check("a sequential update is rebased to its predecessor's server version",
+    st.preconditions.filter((entry) => entry.path === "/api/admin/classes/class-conditional").map((entry) => entry.value),
+    ["2026-05-01T12:00:00.000Z", "2026-06-01T00:00:00.000Z"]);
+
+  // A write that changes a second row (setting the default template clears the
+  // old default): a queued edit to that row must take its new version from
+  // the answer too, or this machine's own edit comes back 412.
+  st.answer["/api/templates/tpl-b/default"] = {
+    success: true,
+    template: { _id: "tpl-b", isDefault: true, updatedAt: "2026-06-03T00:00:00.000Z" },
+    cleared:  [{ _id: "tpl-a", isDefault: false, updatedAt: "2026-06-04T00:00:00.000Z" }],
+  };
+  docs.tx(() => {
+    docs.put("reportTemplate", { _id: "tpl-b", schoolId: "sch-1", isDefault: true }, { pending: true });
+    docs.put("reportTemplate", { _id: "tpl-a", schoolId: "sch-1", isDefault: false }, { pending: true });
+    queue.add({
+      method: "patch", path: "/api/templates/tpl-b/default", body: {},
+      collection: "reportTemplate", docId: "tpl-b",
+      extraDocs: [{ collection: "reportTemplate", docId: "tpl-a" }],
+      ifMatch: "2026-05-01T12:00:00.000Z", userId: "user-1",
+    });
+    queue.add({
+      method: "put", path: "/api/templates/tpl-a", body: { name: "A renamed" },
+      collection: "reportTemplate", docId: "tpl-a",
+      ifMatch: "2026-05-01T12:00:00.000Z", userId: "user-1",
+    });
+  });
+  await eng.cycle();
+  check("an edit to a row the previous write also changed is rebased onto that row's new version",
+    st.preconditions.filter((entry) => entry.path === "/api/templates/tpl-a").map((entry) => entry.value),
+    ["2026-06-04T00:00:00.000Z"]);
+
+  // Side effects the request did not name (backend db/plugins/syncVersions.js):
+  // a coefficient change re-weights exam subjects of OTHER collections. The
+  // server lists them in syncVersions; a queued edit to one is rebased onto it,
+  // and one it did not list keeps its own version.
+  st.answer["/api/admin/subjects/sub-x"] = {
+    success: true,
+    subject: { _id: "sub-x", coefficient: 3, updatedAt: "2026-06-05T00:00:00.000Z" },
+    syncVersions: [
+      { collection: "subject",     _id: "sub-x", updatedAt: "2026-06-05T00:00:00.000Z" },
+      { collection: "examSubject", _id: "es-x",  updatedAt: "2026-06-05T00:00:01.000Z" },
+    ],
+  };
+  docs.tx(() => {
+    docs.put("subject", { _id: "sub-x", schoolId: "sch-1", coefficient: 3 }, { pending: true });
+    queue.add({
+      method: "put", path: "/api/admin/subjects/sub-x", body: { coefficient: 3 },
+      collection: "subject", docId: "sub-x",
+      ifMatch: "2026-05-01T12:00:00.000Z", userId: "user-1",
+    });
+    docs.put("examSubject", { _id: "es-x", schoolId: "sch-1", maxScore: 40 }, { pending: true });
+    queue.add({
+      method: "put", path: "/api/exams/ex-x/subjects/es-x", body: { maxScore: 40 },
+      collection: "examSubject", docId: "es-x",
+      ifMatch: "2026-05-01T12:00:00.000Z", userId: "user-1",
+    });
+    docs.put("examSubject", { _id: "es-y", schoolId: "sch-1", maxScore: 40 }, { pending: true });
+    queue.add({
+      method: "put", path: "/api/exams/ex-x/subjects/es-y", body: { maxScore: 40 },
+      collection: "examSubject", docId: "es-y",
+      ifMatch: "2026-05-01T12:00:00.000Z", userId: "user-1",
+    });
+  });
+  await eng.cycle();
+  check("a queued edit to a row the server listed as changed is rebased onto it",
+    st.preconditions.filter((entry) => entry.path === "/api/exams/ex-x/subjects/es-x").map((entry) => entry.value),
+    ["2026-06-05T00:00:01.000Z"]);
+  check("one it did not list keeps the version it was made against",
+    st.preconditions.filter((entry) => entry.path === "/api/exams/ex-x/subjects/es-y").map((entry) => entry.value),
+    ["2026-05-01T12:00:00.000Z"]);
+
   // ═══════════════════════════════════════════════════════════════════════
   console.log("--- push happens before pull ---");
 
@@ -285,7 +408,7 @@ const main = async () => {
     st.seen[0], "POST /api/fees/payments");
 
   // ═══════════════════════════════════════════════════════════════════════
-  console.log("--- a refused write blocks the queue but not the pull ---");
+  console.log("--- a refused write holds dependents but not unrelated writes or the pull ---");
 
   st.refuse["/api/fees/penalties"] = { status: 403, body: { message: "fees.penalize required" } };
 
@@ -298,7 +421,7 @@ const main = async () => {
     });
   });
 
-  // Something behind it, to prove the queue stops rather than reordering.
+  // An unrelated action behind it must still be sent.
   queue.add({ method: "post", path: "/api/fees/reminders", body: {}, idemKey: "rem-1" });
 
   st.data.feeCharge = [{
@@ -310,7 +433,8 @@ const main = async () => {
 
   check("the cycle reports being blocked", eng.status().phase, "blocked");
   check("the refusal is recorded against the entry", queue.summary().blocked, 1);
-  check("what is behind it has not been sent", queue.summary().pending, 1);
+  check("the unrelated request behind it was sent", st.seen.includes("POST /api/fees/reminders"), true);
+  check("no independent request remains pending", queue.summary().pending, 0);
 
   // One stuck document must not freeze the machine: the bursar may not look at
   // it until Friday, and the school still needs the news from the server.
@@ -499,6 +623,7 @@ const main = async () => {
   st.refuse["/api/exams"] = {
     status: 409,
     body: { success: false, code: "IDEMPOTENCY_IN_PROGRESS", message: "already being processed" },
+    headers: { "Retry-After": "15" },
   };
   queue.add({
     method: "post", path: "/api/exams", body: { _id: "exam-2", title: "Term 2 English" },
@@ -508,16 +633,19 @@ const main = async () => {
   await eng.cycle();
   check("it is not blocked", queue.summary().blocked, 0);
   check("it waits and tries again", queue.summary().pending, 1);
+  check("it honors the server's Retry-After minimum",
+    Date.parse(queue.all()[0].next_try_at) - Date.now() >= 14_000, true);
 
-  // A genuine conflict must still stop the queue, or a write the server will
-  // never accept retries at the backoff cap for ever.
+  // A stale-version conflict requires a person to reconcile the change; it is
+  // never retried in the background.
   st.refuse["/api/exams"] = {
-    status: 409, body: { code: "RECEIPT_TAKEN", message: "that receipt number is taken" },
+    status: 412, body: { code: "VERSION_CONFLICT", message: "the record changed on the server" },
   };
   db.prepare("UPDATE outbox SET next_try_at = ?").run("2000-01-01T00:00:00.000Z");
 
   await eng.cycle();
-  check("but a real conflict still blocks", queue.summary().blocked, 1);
+  check("but a stale-version conflict remains blocked for review", queue.summary().blocked, 1);
+  check("the conflict code reaches the review panel", queue.summary().stuck[0].last_code, "VERSION_CONFLICT");
 
   queue.discard(queue.summary().stuck[0].seq);
   delete st.refuse["/api/exams"];
@@ -576,6 +704,11 @@ const main = async () => {
   check("no session is its own state", eng.status().phase, "unauthenticated");
   // Signed out, or not told yet: nothing for a person to do, so no prompt.
   check("and not a refusal", eng.status().sessionRejected, false);
+
+  await eng.pause();
+  const beforePausedCycle = st.seen.length;
+  await eng.cycle();
+  check("a paused engine cannot start another cycle", st.seen.length, beforePausedCycle);
 
   eng.stop();
   db.close();

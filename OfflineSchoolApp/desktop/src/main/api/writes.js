@@ -57,7 +57,9 @@ module.exports = [
     /**
      * Recording money at the counter — the write this whole layer is for.
      */
-    handler: ({ body }, { docs, meta, queue }) => {
+    handler: ({ body }, { docs, meta, queue, session }) => {
+      if (!session?.permissions?.includes("fees.manage")) return null;
+
       const schoolId     = body.schoolId ? String(body.schoolId).trim() : null;
       const studentId    = body.studentId ? String(body.studentId).trim() : null;
       const academicYear = body.academicYear ? String(body.academicYear).trim() : null;
@@ -206,7 +208,9 @@ module.exports.push({
    * There is no receipt number to invent. An expense has no counter behind it,
    * so nothing here has to survive contact with the server's own numbering.
    */
-  handler: ({ body }, { docs, queue }) => {
+  handler: ({ body }, { docs, queue, session }) => {
+    if (!session?.permissions?.includes("expenses.manage")) return null;
+
     const schoolId   = body.schoolId ? String(body.schoolId).trim() : null;
     const categoryId = body.categoryId ? String(body.categoryId).trim() : null;
     if (!schoolId || !categoryId) return null;
@@ -312,3 +316,6 @@ module.exports.push(...require("./writes/classes"));
 module.exports.push(...require("./writes/subjects"));
 module.exports.push(...require("./writes/assignments"));
 module.exports.push(...require("./writes/timetable"));
+module.exports.push(...require("./writes/periodResults"));
+module.exports.push(...require("./writes/academicStructure"));
+module.exports.push(...require("./writes/intelligence"));

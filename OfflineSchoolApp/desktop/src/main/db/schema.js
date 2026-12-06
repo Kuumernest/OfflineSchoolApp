@@ -109,8 +109,9 @@ const MIGRATIONS = [
       -- A custom mutation format would need its own server endpoint, and that
       -- endpoint would be a second, weaker door into the same data.
       CREATE TABLE outbox (
-        -- Strict FIFO. A payment that references a student created moments
-        -- earlier has to arrive after it.
+        -- Preserves the user's operation order. A payment that references a
+        -- student created moments earlier has to arrive after it; a permanent
+        -- refusal may be passed only by writes with no matching dependency.
         seq         INTEGER PRIMARY KEY AUTOINCREMENT,
 
         -- Sent as Idempotency-Key, so backend/middleware/idempotency.js answers
@@ -141,7 +142,7 @@ const MIGRATIONS = [
 
         -- pending  → waiting its turn
         -- blocked  → the server refused it in a way retrying will not fix.
-        --            The queue STOPS here rather than reordering around it.
+        --            Dependent writes stay held; unrelated writes may pass.
         status      TEXT NOT NULL DEFAULT 'pending'
       );
 
@@ -261,6 +262,121 @@ MIGRATIONS.push({
   up: `
     ALTER TABLE docs ADD COLUMN base_json TEXT;
     ALTER TABLE docs ADD COLUMN base_state INTEGER;
+  `,
+});
+
+MIGRATIONS.push({
+  version: 6,
+  name:    "retain outbox failure codes for conflict handling",
+  up: `
+    ALTER TABLE outbox ADD COLUMN last_code TEXT;
+  `,
+});
+
+MIGRATIONS.push({
+  version: 7,
+  name:    "retain the server version expected by queued updates",
+  up: `
+    ALTER TABLE outbox ADD COLUMN if_match TEXT;
+
+    UPDATE outbox
+    SET if_match = (
+      SELECT json_extract(d.base_json, '$.updatedAt')
+      FROM docs d
+      WHERE d.collection = outbox.collection
+        AND d.id = outbox.doc_id
+        AND d.pending = 1
+        AND d.base_state = 1
+    )
+    WHERE method IN ('PUT', 'PATCH', 'DELETE')
+      AND collection IS NOT NULL
+      AND doc_id IS NOT NULL
+      AND (
+        (method = 'PUT' AND path IN (
+          '/api/admin/school-info',
+          '/api/admin/settings/grading',
+          '/api/admin/settings/id-card'
+        ))
+        OR (method = 'PUT' AND (
+          path LIKE '/api/admin/classes/%'
+          OR path LIKE '/api/admin/subjects/%'
+        ))
+        OR (method = 'PUT' AND path LIKE '/api/academic-structure/%/%')
+        OR (method IN ('PUT', 'DELETE')
+          AND path LIKE '/api/exams/%'
+          AND path NOT LIKE '/api/exams/%/%')
+        OR (method = 'PATCH' AND path LIKE '/api/exams/%/status')
+        OR (method = 'PUT' AND path LIKE '/api/exams/%/subjects/%')
+        OR (method = 'PATCH' AND (
+          path LIKE '/api/fees/structures/%/activate'
+          OR path LIKE '/api/fees/structures/%/deactivate'
+        ))
+        OR (method = 'PUT' AND path LIKE '/api/templates/%'
+          AND path NOT LIKE '/api/templates/%/%'
+          AND path <> '/api/templates/layout')
+        OR (method = 'PATCH' AND path LIKE '/api/templates/%/default')
+        OR (method = 'DELETE' AND path LIKE '/api/templates/%'
+          AND path NOT LIKE '/api/templates/%/%')
+        OR (method IN ('PUT', 'DELETE') AND path LIKE '/api/admin/timetable/%'
+          AND path NOT LIKE '/api/admin/timetable/%/%')
+      )
+      AND EXISTS (
+        SELECT 1
+        FROM docs d
+        WHERE d.collection = outbox.collection
+          AND d.id = outbox.doc_id
+          AND d.pending = 1
+          AND d.base_state = 1
+          AND json_extract(d.base_json, '$.updatedAt') IS NOT NULL
+      );
+  `,
+});
+
+MIGRATIONS.push({
+  version: 8,
+  name:    "isolate the local mirror by server",
+  up: `
+    ALTER TABLE docs RENAME TO docs_before_server_scope;
+
+    CREATE TABLE docs_store (
+      server_url  TEXT NOT NULL,
+      collection  TEXT NOT NULL,
+      id          TEXT NOT NULL,
+      school_id   TEXT,
+      updated_at  TEXT,
+      deleted_at  TEXT,
+      json        TEXT NOT NULL,
+      pending     INTEGER NOT NULL DEFAULT 0,
+      base_json   TEXT,
+      base_state  INTEGER,
+      PRIMARY KEY (server_url, collection, id)
+    );
+
+    INSERT INTO docs_store
+      (server_url, collection, id, school_id, updated_at, deleted_at, json, pending, base_json, base_state)
+    SELECT
+      COALESCE((SELECT value FROM meta WHERE key = 'serverUrl'), ''),
+      collection, id, school_id, updated_at, deleted_at, json, pending, base_json, base_state
+    FROM docs_before_server_scope;
+
+    DROP TABLE docs_before_server_scope;
+
+    CREATE INDEX idx_docs_school ON docs_store(collection, school_id) WHERE deleted_at IS NULL;
+    CREATE INDEX idx_docs_updated ON docs_store(collection, updated_at);
+    CREATE INDEX idx_docs_pending ON docs_store(pending) WHERE pending = 1;
+  `,
+});
+
+MIGRATIONS.push({
+  version: 9,
+  name:    "pin queued requests to their server",
+  up: `
+    ALTER TABLE outbox ADD COLUMN server_url TEXT;
+
+    UPDATE outbox
+    SET server_url = (SELECT value FROM meta WHERE key = 'serverUrl')
+    WHERE server_url IS NULL
+      AND EXISTS (SELECT 1 FROM meta WHERE key = 'serverUrl');
   `,
 });
 

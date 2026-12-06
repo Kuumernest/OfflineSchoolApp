@@ -147,7 +147,7 @@ check("en/fr: a pupil below the class's bar",
   [T("en", "promo.basis_average_fail"), T("fr", "promo.basis_average_fail")], ["Below the class's promotion bar", "Sous le seuil de passage de la classe"]);
 check("admin mark entry says what absent and 0 do, as the teacher screen does (en, fr)",
   [T("en", "marksEntry.unenteredBody", { count: 2 }), T("fr", "marksEntry.unenteredBody", { count: 1 })],
-  ["2 students have no score — enter a mark or mark each student absent. Absent leaves the subject out of the pupil's average; 0 counts as a mark.",
+  ["2 students have no score — enter a mark or mark each student absent. Absent leaves the subject out of the student's average; 0 counts as a mark.",
    "1 élève n'a pas de note — saisissez une note ou marquez l'élève absent. Absent retire la matière de la moyenne de l'élève ; 0 compte comme une note."]);
 check("fr: calculate & save, confirmation and result",
   [T("fr", "studentResult.calcConfirmBody").endsWith("L'opération est refusée si un résultat de la classe est publié."), T("fr", "studentResult.calcDoneBody")],

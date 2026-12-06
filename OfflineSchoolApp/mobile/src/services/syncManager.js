@@ -1112,6 +1112,7 @@ class SyncManagerClass {
         ["version","INTEGER DEFAULT 1"],["publish_at","TEXT"],["expires_at","TEXT"],
         ["deleted_at","TEXT"],["_synced","INTEGER DEFAULT 0"],["_synced_at","TEXT"],
         ["_operation","TEXT"],["_read_pending","INTEGER DEFAULT 0"],["_ack_pending","INTEGER DEFAULT 0"],
+        ["subject_id","TEXT"],["subject_name","TEXT"],
       ];
       for (const [col, def] of cols) await safeAddColumn(db, "announcements", col, def);
 

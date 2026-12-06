@@ -166,6 +166,7 @@ module.exports = [
       if (!schoolId) return null;
 
       if (!session?.permissions?.includes("settings.manage")) return null;
+      if (body.logoBase64 || body.removeLogo) return null;
 
       const school = docs.get("school", schoolId);
       if (!school) return null;
@@ -202,17 +203,13 @@ module.exports = [
         updatedAt: new Date().toISOString(),
       };
 
-      // Strip logoBase64 from the queued request — the server writes it to
-      // the filesystem, which is not queueable.
-      const { logoBase64, ...bodyForServer } = body;
-
       return {
         collection: "school",
         doc,
         request: {
           method: "PUT",
           path:   "/api/admin/school-info",
-          body:   bodyForServer,
+          body,
         },
         response: {
           status: 200,

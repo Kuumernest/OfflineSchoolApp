@@ -394,4 +394,60 @@ module.exports = [
       };
     },
   },
+
+  {
+    route: "PATCH /api/finance/salary-structures/:id",
+    handler: ({ params, body }, { docs, meta, server, session }) => {
+      const schoolId = body.schoolId ? String(body.schoolId).trim() : session?.schoolId;
+      if (!schoolId ||
+          !session?.permissions?.includes("payroll.setSalary") ||
+          !session?.permissions?.includes("payroll.view") ||
+          meta?.get?.("initialSyncFor") !== `${server?.serverUrl?.()}|${schoolId}`) return null;
+
+      const current = docs.get("salaryStructure", String(params.id));
+      if (!current || String(current.schoolId) !== String(schoolId) ||
+          current.deletedAt || current.effectiveTo) return null;
+      const usedBy = docs.find("salaryPayment", {
+        schoolId, structureId: String(current._id), deletedAt: null,
+      }).length;
+      if (usedBy) return null;
+
+      const payType = body.payType ?? current.payType ?? "monthly";
+      const baseAmount = whole(body.baseAmount ?? current.baseAmount);
+      if ((payType !== "monthly" && payType !== "hourly") ||
+          baseAmount === null || baseAmount < 0 ||
+          (payType === "hourly" && baseAmount <= 0)) return null;
+      const allowances = components(body.allowances ?? current.allowances);
+      const deductions = components(body.deductions ?? current.deductions);
+      if (allowances === null || deductions === null) return null;
+
+      const next = {
+        ...current,
+        payType,
+        baseAmount,
+        allowances,
+        deductions,
+        updatedAt: new Date().toISOString(),
+      };
+      if (body.effectiveFrom) {
+        const from = new Date(body.effectiveFrom);
+        if (Number.isNaN(from.getTime())) return null;
+        const previous = docs.find("salaryStructure", {
+          schoolId, userId: String(current.userId), deletedAt: null,
+        }).filter((row) =>
+          String(row._id) !== String(current._id) &&
+          Date.parse(row.effectiveFrom) < from.getTime()
+        ).sort((a, b) => Date.parse(b.effectiveFrom) - Date.parse(a.effectiveFrom))[0];
+        if (previous?.effectiveTo && Date.parse(previous.effectiveTo) >= from.getTime()) return null;
+        next.effectiveFrom = from.toISOString();
+      }
+
+      return {
+        collection: "salaryStructure",
+        doc: next,
+        request: { method: "PATCH", path: `/api/finance/salary-structures/${current._id}`, body },
+        response: { status: 200, data: { success: true, data: next } },
+      };
+    },
+  },
 ];

@@ -47,6 +47,11 @@ const reads = [
   ...require("./handlers/attendance"),
   ...require("./handlers/exams"),
   ...require("./handlers/results"),
+  ...require("./handlers/periodResults"),
+  ...require("./handlers/adminStats"),
+  ...require("./handlers/classSubjects"),
+  ...require("./handlers/studentOverview"),
+  ...require("./handlers/interventions"),
   ...require("./handlers/announcements"),
   ...require("./handlers/templates"),
   ...require("./handlers/settings"),
@@ -56,6 +61,7 @@ const reads = [
   // Student intelligence, computed locally by shared/intelligence — the same
   // functions the server calls, over this machine's mirrored rows.
   ...require("./handlers/intelligence"),
+  ...require("./handlers/intelligenceReads"),
   // Messaging: a read-through cache of what the server showed this account,
   // and sends queued when it cannot be reached. Asynchronous — see the file.
   ...require("./handlers/messages"),
@@ -101,6 +107,34 @@ const compile = (pattern) => {
   return { method: method.toUpperCase(), regex: new RegExp(`^${source}$`), names };
 };
 
+const VERSIONED_WRITE_ROUTES = [
+  "PUT /api/admin/school-info",
+  "PUT /api/admin/settings/grading",
+  "PUT /api/admin/settings/id-card",
+  "PUT /api/admin/classes/:id",
+  "PUT /api/admin/subjects/:id",
+  "PUT /api/academic-structure/:schoolId/:year",
+  "PUT /api/exams/:id",
+  "PATCH /api/exams/:id/status",
+  "DELETE /api/exams/:id",
+  "PUT /api/exams/:examId/subjects/:id",
+  "PATCH /api/fees/structures/:id/deactivate",
+  "PATCH /api/fees/structures/:id/activate",
+  "PUT /api/templates/:id",
+  "PATCH /api/templates/:id/default",
+  "DELETE /api/templates/:id",
+  "PUT /api/admin/timetable/:id",
+  "DELETE /api/admin/timetable/:id",
+].map(compile);
+
+const requiresIfMatch = (method, path) => {
+  const verb = String(method || "").toUpperCase();
+  const pathname = String(path || "").split("?")[0];
+  return VERSIONED_WRITE_ROUTES.some((route) =>
+    route.method === verb && route.regex.test(pathname)
+  );
+};
+
 const table = [
   ...reads.map((h)  => ({ ...h, kind: "read",  ...compile(h.route) })),
   ...writes.map((h) => ({ ...h, kind: "write", ...compile(h.route) })),
@@ -137,6 +171,8 @@ const handle = (req, ctx) => {
       // to the network rather than return a subtly different answer.
       if (!result) return null;
 
+      if (result.localResponse) return result.localResponse;
+
       // An asynchronous read (handlers/messages.js asks the server first) fails
       // the same way a synchronous one does: to the network, said out loud.
       if (entry.kind === "read" && typeof result.then === "function") {
@@ -164,6 +200,15 @@ const handle = (req, ctx) => {
       const { collection, doc, also = [], request, response } = result;
 
       const queued = ctx.docs.tx(() => {
+        const docId = String(doc._id ?? doc.id ?? "");
+        const method = String(request?.method ?? "").toUpperCase();
+        const ifMatchRequired = requiresIfMatch(method, request?.path);
+        const base = ifMatchRequired && docId && typeof ctx.docs.base === "function"
+          ? ctx.docs.base(collection, docId)
+          : null;
+        const ifMatch = ifMatchRequired && base?.updatedAt
+          ? String(base.updatedAt)
+          : null;
         const id = ctx.docs.put(collection, doc, { pending: true });
 
         const extraDocs = also.map((row) => ({
@@ -173,6 +218,7 @@ const handle = (req, ctx) => {
 
         return ctx.queue.add({
           ...request, collection, docId: id, extraDocs,
+          ifMatch,
           // Who is queueing it, so the engine sends it under this account only.
           userId: ctx.session?.userId ?? null,
         });
@@ -211,4 +257,4 @@ const handle = (req, ctx) => {
 /** Which routes are answered locally — for the diagnostics screen. */
 const routes = () => table.map((e) => `${e.kind === "write" ? "queue" : "read"} ${e.route}`);
 
-module.exports = { handle, routes, compile };
+module.exports = { handle, routes, compile, requiresIfMatch };

@@ -361,3 +361,124 @@ export async function fetchClassReport(
     summary: normaliseSummary(body.summary),
   };
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// RANGE REPORTS — BY PUPIL, BY TEACHER
+//
+// The phone's two range reports (mobile/app/admin/attendance/report/
+// students.js and teachers.js), on the same endpoints:
+//
+//   GET /attendance/students?schoolId&startDate&endDate   (attendance.routes.js:417)
+//   GET /attendance/teachers?schoolId&startDate&endDate   (attendance.routes.js:1040,
+//                                                          requirePermission("attendance.view"))
+//
+// and the names from the rosters the phone reads for them — every active
+// teacher (GET /attendance/teachers/roster with no date, :942; mobile
+// attendance.service.js:892 buildTeacherMap) and the school's pupils
+// (GET /attendance/students/roster, :311; the phone reads its synced
+// students table, attendance.service.js:802 buildStudentMap). The desktop
+// answers all four from its mirror (desktop/src/main/api/handlers/
+// attendance.js:433, :487, :520, :579), so the report works offline there.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** A preset range, as the phone offers them (report/students.js:63-68). */
+export type RangePreset = "today" | "thisMonth" | "lastMonth" | "last3Months";
+
+export const RANGE_PRESETS: RangePreset[] = ["today", "thisMonth", "lastMonth", "last3Months"];
+
+/**
+ * The phone's presets: today; this month; last month; the last three months
+ * (the first of the month two months back to the end of this one). Built from
+ * the local calendar, where the phone uses toISOString(), which can name the
+ * neighbouring day close to midnight; the ranges are otherwise identical.
+ */
+export const presetRange = (preset: RangePreset, now: Date = new Date()): { startDate: string; endDate: string } => {
+  const first = (back: number) => toDateKey(new Date(now.getFullYear(), now.getMonth() - back, 1));
+  const last  = (back: number) => toDateKey(new Date(now.getFullYear(), now.getMonth() - back + 1, 0));
+  switch (preset) {
+    case "today":       return { startDate: toDateKey(now), endDate: toDateKey(now) };
+    case "lastMonth":   return { startDate: first(1), endDate: last(1) };
+    case "last3Months": return { startDate: first(2), endDate: last(0) };
+    case "thisMonth":
+    default:            return { startDate: first(0), endDate: last(0) };
+  }
+};
+
+/** One person's line in a range report. */
+export interface PersonAttendance {
+  id:          string;
+  name:        string | null;
+  email:       string | null;
+  className:   string | null;
+  admissionNo: string | null;
+  /** Newest first. */
+  records:     { date: string; status: AttendanceStatus; note: string | null }[];
+  /** excused on a pupil's line, on_leave on a teacher's — as the phone counts. */
+  counts:      { present: number; absent: number; late: number; excused: number; on_leave: number; total: number };
+  /** present ÷ total, rounded; 0 with no records (report/students.js:120-124). */
+  rate:        number;
+}
+
+/**
+ * Records into one line per person, as the phone's buildStudentSummaries /
+ * buildTeacherSummaries do (report/students.js:70-125, teachers.js:73-145):
+ * every record counts towards the total, its status towards its own column,
+ * and the rate is the share marked PRESENT — late is not present.
+ */
+export const summariseByPerson = (
+  subject: AttendanceSubject,
+  records: AttendanceRecord[],
+  roster:  RosterEntry[],
+): PersonAttendance[] => {
+  const byId = new Map(roster.map((r) => [r.id, r]));
+  const lines = new Map<string, PersonAttendance>();
+  const own = subject === "students" ? "excused" : "on_leave";
+
+  for (const r of records) {
+    const id = subject === "students" ? r.studentId : r.teacherId;
+    if (!id) continue;
+    let line = lines.get(id);
+    if (!line) {
+      const who = byId.get(id);
+      line = {
+        id,
+        name:        who?.name ?? null,
+        email:       who?.email ?? null,
+        className:   who?.className ?? null,
+        admissionNo: who?.admissionNo ?? null,
+        records:     [],
+        counts:      { present: 0, absent: 0, late: 0, excused: 0, on_leave: 0, total: 0 },
+        rate:        0,
+      };
+      lines.set(id, line);
+    }
+    line.records.push({ date: r.date, status: r.status, note: r.note ?? null });
+    const s = r.status || "present";
+    if (s === "present" || s === "absent" || s === "late" || s === own) line.counts[s]++;
+    line.counts.total++;
+  }
+
+  return [...lines.values()].map((l) => ({
+    ...l,
+    records: [...l.records].sort((a, b) => b.date.localeCompare(a.date)),
+    rate:    l.counts.total > 0 ? Math.round((l.counts.present / l.counts.total) * 100) : 0,
+  }));
+};
+
+/** The records in a range, with the roster that names them. */
+export async function fetchRangeReport(args: {
+  subject:   AttendanceSubject;
+  schoolId:  string;
+  startDate: string;
+  endDate:   string;
+}): Promise<PersonAttendance[]> {
+  const { data } = await api.get(`${BASE}/${args.subject}`, {
+    params: { schoolId: args.schoolId, startDate: args.startDate, endDate: args.endDate },
+  });
+  const records = unwrapList<Record<string, unknown>>(data, "records").map(normaliseRecord);
+  if (records.length === 0) return [];
+  // As on the phone, a roster that cannot be read leaves the lines unnamed
+  // rather than failing the report (report/students.js:493-501).
+  const roster = await fetchRoster({ subject: args.subject, schoolId: args.schoolId }).catch(() => []);
+  return summariseByPerson(args.subject, records, roster);
+}

@@ -668,6 +668,11 @@ app.post(
 // a current client, web or desktop passes without a lookup.
 app.use("/api", optionalAuthenticate, requireSupportedMobileBuild({ writesOnly: true }), require("../middleware/idempotency"));
 
+// After idempotency, so a replayed answer carries them too: every
+// version-checked row a write changed, as `syncVersions` in its answer, for
+// the desktop to rebase its queued edits onto (db/plugins/syncVersions.js).
+app.use("/api", require("./db/plugins/syncVersions").middleware);
+
 // ─────────────────────────────────────────────────────────────────────────────
 // STUDENT ROUTES
 // ─────────────────────────────────────────────────────────────────────────────

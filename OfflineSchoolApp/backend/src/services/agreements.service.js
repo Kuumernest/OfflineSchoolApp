@@ -139,7 +139,7 @@ async function basisFor({ schoolId, studentId, academicYear, instalments }) {
 async function studentLabel(schoolId, studentId) {
   const s = await Student.findOne({ _id: studentId, schoolId })
     .select("studentName name firstName lastName enrollmentNo").lean();
-  return s ? `${displayName(s)}${s.enrollmentNo ? ` (${s.enrollmentNo})` : ""}` : "a pupil";
+  return s ? `${displayName(s)}${s.enrollmentNo ? ` (${s.enrollmentNo})` : ""}` : "a student";
 }
 
 /** Put an agreement (or a change to one) in the approvals queue. */

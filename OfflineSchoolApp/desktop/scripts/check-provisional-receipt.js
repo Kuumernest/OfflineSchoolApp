@@ -61,7 +61,7 @@ const main = () => {
   };
   const ctx = { docs, meta, queue, session };
 
-  const YEAR = "2026-2027";
+  const YEAR = "2026/2027";
   docs.put("school", { _id: "S1", name: "Lycée Bilingue de Test", motto: "Work", phone: "677000000" });
   docs.put("school", { _id: "S2", name: "Other School" });
   docs.put("class",  { _id: "c1", schoolId: "S1", name: "Form 2" });
@@ -129,11 +129,37 @@ const main = () => {
   check("…and not the other child's", has(benHtml, fmtMoney(40000, "en")), false);
   check("both children's receipts are numbered apart",
     ben.receiptNo !== payment.receiptNo, true);
+  const alternateYearFormat = call("POST", "/api/fees/payments", { body: {
+    schoolId: "S1", studentId: "kid-a", academicYear: "2026-2027",
+    amount: 1000, method: "cash",
+  } }).data.data;
+  check("slash and hyphen year forms share one normalized device counter",
+    alternateYearFormat.receiptNo,
+    `RCT-2026-2027-${meta.deviceCode()}-0003`);
+  meta.set("receiptSeq:S1:2026/2027", 8);
+  const migratedCounter = call("POST", "/api/fees/payments", { body: {
+    schoolId: "S1", studentId: "kid-a", academicYear: "2026-2027",
+    amount: 1000, method: "cash",
+  } }).data.data;
+  check("existing slash-year counter values are preserved after normalization",
+    migratedCounter.receiptNo,
+    `RCT-2026-2027-${meta.deviceCode()}-0009`);
 
   // ── refusals stay with the server ───────────────────────────────────────
   console.log("--- declined to the server ---");
   ctx.session = { ...session, permissions: ["students.view"] };
   check("no fees.view: declined", receipt(payment._id), null);
+  const queuedBeforeDeniedWrites = queue.all().length;
+  check("no fees.manage: payment is not recorded locally",
+    call("POST", "/api/fees/payments", { body: {
+      schoolId: "S1", studentId: "kid-a", academicYear: YEAR, amount: 1000,
+    } }), null);
+  check("no expenses.manage: expense is not recorded locally",
+    call("POST", "/api/finance/expenses", { body: {
+      schoolId: "S1", categoryId: "cat-1", amount: 1000,
+    } }), null);
+  check("unauthorized money writes do not enter the outbox",
+    queue.all().length, queuedBeforeDeniedWrites);
   ctx.session = session;
   check("another school's id in the query: declined",
     call("GET", `/api/fees/receipt/${payment._id}`, { query: { schoolId: "S2" } }), null);
@@ -145,6 +171,13 @@ const main = () => {
     body: { schoolId: "S1", reason: "wrong child" },
   });
   check("the reversal is queued", rev?.queued, true);
+  const queuedBeforeRepeat = queue.all().length;
+  const repeatedReversal = call("POST", `/api/fees/payments/${ben._id}/reverse`, {
+    body: { schoolId: "S1", reason: "wrong child again" },
+  });
+  check("a second local reversal is refused before reaching the server",
+    [repeatedReversal?.status, repeatedReversal?.data?.code, queue.all().length],
+    [409, "ALREADY_REVERSED", queuedBeforeRepeat]);
   const voided = receipt(ben._id).data;
   check("the original's provisional receipt says VOID",
     [has(voided, L.voidBanner), has(voided, `>${L.voidWatermark}<`)], [true, true]);

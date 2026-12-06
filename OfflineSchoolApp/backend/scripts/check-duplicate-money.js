@@ -191,7 +191,7 @@ const bad = (label, detail) => {
   ]) {
     const text = read(file);
     if (text == null) { bad(`${what} can be read`, file); continue; }
-    if (/useAttemptId\(\)/.test(text) && /_id:\s*attemptId\(/.test(text)) {
+    if (/useAttemptId\(\)/.test(text) && /_id:\s*attemptId(?:\.forAttempt)?\(/.test(text)) {
       ok(`${what} sends a client id derived from the payload`);
     } else {
       bad(`${what} sends a client id`,

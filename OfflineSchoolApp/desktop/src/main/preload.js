@@ -54,13 +54,6 @@ contextBridge.exposeInMainWorld("school", {
     routes:  ()    => ipcRenderer.invoke("api:routes"),
   },
 
-  /** Reading the local mirror. */
-  docs: {
-    get:   (collection, id)           => ipcRenderer.invoke("docs:get",   collection, id),
-    find:  (collection, filter, opts) => ipcRenderer.invoke("docs:find",  collection, filter, opts),
-    count: (collection, filter)       => ipcRenderer.invoke("docs:count", collection, filter),
-  },
-
   /** What has not reached the server yet, and what is stuck. */
   outbox: {
     summary: ()    => ipcRenderer.invoke("outbox:summary"),

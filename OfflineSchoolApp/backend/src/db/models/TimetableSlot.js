@@ -95,4 +95,7 @@ TimetableSlotSchema.index({ schoolId: 1, deletedAt: 1 });
 // idle poll, examining N documents to return none (docs/37). The mobile pull
 // (updatedAt >= since) is served by the same prefix.
 TimetableSlotSchema.index({ schoolId: 1, updatedAt: 1, _id: 1 });
+// Lists its rows a write request changed in the answer (db/plugins/syncVersions.js).
+TimetableSlotSchema.plugin(require("../plugins/syncVersions"), { entity: "timetableSlot" });
+
 module.exports = mongoose.model("TimetableSlot", TimetableSlotSchema);

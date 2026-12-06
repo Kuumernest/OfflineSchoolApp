@@ -143,4 +143,43 @@ async function unpublishAnnual(req, { schoolId, academicYear, classId, reason })
   return done("annual", modifiedCount, { academicYear: String(academicYear), classId: String(classId) });
 }
 
-module.exports = { unpublishSequence, unpublishTerm, unpublishAnnual, ISSUED_NOTE };
+/**
+ * A deleted exam's results are taken back (owner, 2026-12-06).
+ *
+ * Deleting an exam only stamps deletedAt; its ResultSummary rows stayed
+ * published, so anything reading them directly could still show a parent or a
+ * teacher a result the school had deleted. Every class at once, for the exam
+ * and the CA exams archived with it; no reason asked — deleting is the reason.
+ * Issued report cards stay as issued (ISSUED_NOTE). Term and annual results
+ * already computed from the exam are left as they are: they drop it when they
+ * are recalculated (deleted exams are skipped there).
+ *
+ * @returns {Promise<number>} how many results were taken back
+ */
+async function retractExamResults(req, { schoolId, exam, examIds }) {
+  const ids = [...new Set(examIds.map(String))];
+  const filter = { examId: { $in: ids }, schoolId, deletedAt: null, isPublished: true };
+  const { modifiedCount } = await ResultSummary.updateMany(
+    filter,
+    { $set: { isPublished: false, publishedAt: null } }
+  );
+  await Exam.updateMany(
+    { _id: { $in: ids }, schoolId, resultsPublished: true },
+    { $set: { resultsPublished: false, resultsPublishedAt: null } }
+  );
+  if (modifiedCount > 0) {
+    const actor = { id: req.user?._id ? String(req.user._id) : null, name: req.user?.name || null, role: req.user?.role || null };
+    await logResultChange({ examId: String(exam._id), schoolId, reason: "Exam deleted", isOverride: false, actor }, {
+      entity: "exam", entityId: String(exam._id), action: "unpublished", field: "isPublished",
+      oldValue: { published: modifiedCount }, newValue: { published: 0 },
+    });
+    await recordAudit(req, {
+      action: "results.unpublished", schoolId,
+      resource: { type: "sequence", id: String(exam._id), label: `${exam.name ?? exam._id} · deleted` },
+      before: { published: modifiedCount }, after: { published: 0 }, reason: "Exam deleted",
+    });
+  }
+  return modifiedCount;
+}
+
+module.exports = { unpublishSequence, unpublishTerm, unpublishAnnual, retractExamResults, ISSUED_NOTE };

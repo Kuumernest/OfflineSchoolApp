@@ -306,6 +306,32 @@ export const pullOutstanding = async ({ schoolId, academicYear }) => {
   return byStudent;
 };
 
+/**
+ * The whole arrears report, as web's fetchOutstanding reads it
+ * (web/src/services/fee.service.ts:291): GET /fees/outstanding
+ * (backend/src/routes/fees.routes.js:1070) for one year and optionally one
+ * class. Rows are per CHILD, biggest balance first; the totals count overdue
+ * pupils and, separately, the families behind them (siblings sharing a
+ * guardian are one family) — nothing is summed here.
+ *
+ * @returns {Promise<{ count, totalOutstanding, overdueTotal, overdueCount,
+ *                     overdueFamilies, rows: object[] }>}
+ */
+export const pullOutstandingReport = async ({ schoolId, academicYear, classId }) => {
+  const params = { schoolId };
+  if (academicYear) params.academicYear = academicYear;
+  if (classId)      params.classId      = classId;
+  const { data } = await api.get("/fees/outstanding", { params });
+  return {
+    count:            Number(data?.count) || 0,
+    totalOutstanding: Number(data?.totalOutstanding) || 0,
+    overdueTotal:     Number(data?.overdueTotal) || 0,
+    overdueCount:     Number(data?.overdueCount) || 0,
+    overdueFamilies:  Number(data?.overdueFamilies) || 0,
+    rows:             Array.isArray(data?.data) ? data.data : [],
+  };
+};
+
 export const pullStudentAccount = async ({ schoolId, studentId, academicYear }) => {
   const { data } = await api.get(`/fees/students/${studentId}`, {
     params: { schoolId, academicYear },
@@ -351,6 +377,208 @@ export const pullStudentAccount = async ({ schoolId, studentId, academicYear }) 
   return {
     charges:  (account.charges  ?? []).length,
     payments: (account.payments ?? []).length,
+    /*
+     * What only the server can say, handed back rather than mirrored: the
+     * active individual fee agreement and where the family stands against it
+     * (fees.routes.js:329-359). The standing is cumulative arithmetic in
+     * shared/arrears.js; doing it again here could disagree with the gate and
+     * the arrears list. `serverTotals` are the server's own figures, which the
+     * plan form must add up to (agreements.service.js basisFor) — unlike the
+     * mirror's totals, they do not include payments still queued here.
+     */
+    plan:         account.plan ?? null,
+    planStatus:   account.planStatus ?? null,
+    planApplies:  account.planApplies ?? true,
+    serverTotals: account.totals ?? null,
+  };
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// INDIVIDUAL FEE AGREEMENTS (instalment plans) — online only
+// ─────────────────────────────────────────────────────────────────────────────
+//
+// The same three calls as web (web/src/services/fee.service.ts:162-199), all
+// gated by fees.plan on the server (fees.routes.js:92). Online only: the
+// server decides whether the instalments add up (agreements.service.js
+// basisFor) against its own ledger, and a refused write queued here would stop
+// the outbox behind it.
+
+/**
+ * Propose an agreement. POST /fees/plans (fees.routes.js:641). Created pending
+ * approval. `_id` is chosen by the caller so a retry after a lost reply is a
+ * replay (fees.routes.js:657), not a second agreement.
+ */
+export const createPlan = async ({
+  planId, schoolId, studentId, academicYear, term = null, reason, instalments,
+  effectiveFrom = null, expiresAt = null, notes = null,
+}) => {
+  const { data } = await api.post("/fees/plans", {
+    _id: planId, schoolId, studentId, academicYear, term,
+    reason, instalments, effectiveFrom, expiresAt, notes,
+  });
+  return data?.data ?? null;
+};
+
+/** Propose a change. PATCH /fees/plans/:id (fees.routes.js:672). */
+export const updatePlan = async (planId, {
+  schoolId, reason, instalments, effectiveFrom = null, expiresAt = null, notes = null,
+}) => {
+  const { data } = await api.patch(`/fees/plans/${planId}`, {
+    schoolId, reason, instalments, effectiveFrom, expiresAt, notes,
+  });
+  return data?.data ?? null;
+};
+
+/** Cancel, with the reason the server requires (fees.routes.js:696-703). */
+export const cancelPlan = async (planId, { schoolId, reason }) => {
+  const { data } = await api.post(`/fees/plans/${planId}/cancel`, { schoolId, reason });
+  return data?.data ?? null;
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// REVERSING A PAYMENT — online only
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Reverse one payment: the server appends a row with the opposite sign and
+ * marks the original. Nothing is edited or deleted.
+ *
+ * Online only, deliberately. The server refuses a second reversal of the same
+ * payment (409 ALREADY_REVERSED), and a reversal queued on a phone could meet
+ * one made at the office desk in the meantime — the bursar should find that
+ * out now, not when the outbox stalls. The caller checks the connection first.
+ *
+ * `_id` is chosen here so a retry after a lost reply is answered as a replay
+ * (200) rather than a second reversal or a 409.
+ *
+ * On success both rows are written into the local mirror straight away, so
+ * the screen shows the reversal even if the refresh that follows fails.
+ *
+ * @returns {Promise<{ reversal: object, totals: object|null }>}
+ */
+export const reversePayment = async ({ schoolId, paymentId, reason, reversalId = generateUUID() }) => {
+  const why = String(reason ?? "").trim();
+  if (!paymentId) throw new Error("paymentId is required");
+  if (!why) throw appError("serverRefusal.REASON_REQUIRED", "A reason is required to reverse a payment");
+
+  const { data } = await api.post(`/fees/payments/${paymentId}/reverse`, {
+    _id: reversalId,
+    schoolId,
+    reason: why,
+  });
+  const reversal = data?.data ?? null;
+
+  if (reversal?._id) {
+    const db = await getDatabase();
+    await ensureSchema(db);
+    await db.runAsync(
+      `INSERT OR REPLACE INTO ${PAYMENTS}
+         (id, school_id, student_id, academic_year, term, amount, method,
+          reference, note, receipt_no, received_at, reverses_id,
+          reversed_by_id, _synced, _synced_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
+      [reversal._id, schoolId, reversal.studentId, reversal.academicYear,
+       reversal.term ?? null, reversal.amount, reversal.method ?? "cash",
+       reversal.reference ?? null, reversal.note ?? null,
+       reversal.receiptNo ?? null, reversal.receivedAt ?? nowIso(),
+       reversal.reversesId ?? String(paymentId), null, nowIso()]
+    ).catch(() => {});
+    await db.runAsync(
+      `UPDATE ${PAYMENTS} SET reversed_by_id = ? WHERE id = ?`,
+      [String(reversal._id), String(paymentId)]
+    ).catch(() => {});
+  }
+
+  return { reversal, totals: data?.totals ?? null };
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// REMINDERS — online only, never cached
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Who a reminder would go to, per child. GET /fees/reminders.
+ *
+ * Each row is one pupil: siblings sharing a guardian appear once each, because
+ * what is owed and how late it is belong to the child.
+ *
+ * @param {{ schoolId: string, academicYear?: string, classId?: string,
+ *           mode?: "overdue"|"dueSoon"|"all" }} opts
+ * @returns {Promise<{ rows: object[], cooldownDays: number }>}
+ */
+export const fetchReminderCandidates = async ({ schoolId, academicYear, classId, mode = "overdue" }) => {
+  const params = { schoolId, mode };
+  if (academicYear) params.academicYear = academicYear;
+  if (classId)      params.classId      = classId;
+  const { data } = await api.get("/fees/reminders", { params });
+  return {
+    rows:         Array.isArray(data?.data) ? data.data : [],
+    cooldownDays: Number(data?.cooldownDays) || 0,
+  };
+};
+
+/**
+ * Queue the reminders. POST /fees/reminders. The server recomputes the list
+ * itself; `force` also sends to families reminded inside the cooldown.
+ *
+ * @returns {Promise<{ queued: number, skippedRecent: number, skippedUnreachable: number, failed: number, unreachable: object[] }>}
+ */
+export const sendReminders = async ({ schoolId, academicYear, classId, mode = "overdue", force = false }) => {
+  const body = { schoolId, mode, force: force === true };
+  if (academicYear) body.academicYear = academicYear;
+  if (classId)      body.classId      = classId;
+  const { data } = await api.post("/fees/reminders", body);
+  return {
+    queued:             Number(data?.queued) || 0,
+    skippedRecent:      Number(data?.skippedRecent) || 0,
+    skippedUnreachable: Number(data?.skippedUnreachable) || 0,
+    failed:             Number(data?.failed) || 0,
+    /** Who could not be reached, by name — "nothing was sent" needs a WHO. */
+    unreachable:        Array.isArray(data?.unreachable) ? data.unreachable : [],
+  };
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// LATE FEES — online only, never cached
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Who has earned a late fee, and how much. GET /fees/penalties
+ * (backend/src/routes/fees.routes.js:818, gated by fees.penalize).
+ *
+ * The amounts are the server's (feeReminders.service.js penaltyPreview), worked
+ * out per child from what that child owes; nothing is calculated here. Same
+ * call as web's fetchPenaltyCandidates (web/src/services/fee.service.ts:271):
+ * by academic year only — late fees are not narrowed by class.
+ *
+ * @returns {Promise<{ rows: object[], total: number }>}
+ */
+export const fetchPenaltyCandidates = async ({ schoolId, academicYear }) => {
+  const params = { schoolId };
+  if (academicYear) params.academicYear = academicYear;
+  const { data } = await api.get("/fees/penalties", { params });
+  return {
+    rows:  Array.isArray(data?.data) ? data.data : [],
+    total: Number(data?.total) || 0,
+  };
+};
+
+/**
+ * Raise the late fees. POST /fees/penalties (fees.routes.js:837). The server
+ * recomputes the preview itself rather than trusting a list from the client,
+ * and a second run collides with the unique index, so a double tap raises
+ * nothing twice (feeReminders.service.js applyPenalties).
+ *
+ * @returns {Promise<{ raised: number, total: number, skipped: number }>}
+ */
+export const applyPenalties = async ({ schoolId, academicYear }) => {
+  const body = { schoolId };
+  if (academicYear) body.academicYear = academicYear;
+  const { data } = await api.post("/fees/penalties", body);
+  return {
+    raised:  Number(data?.raised)  || 0,
+    total:   Number(data?.total)   || 0,
+    skipped: Number(data?.skipped) || 0,
   };
 };
 
@@ -361,4 +589,13 @@ export default {
   listPendingPayments,
   pullStudentAccount,
   pullOutstanding,
+  pullOutstandingReport,
+  reversePayment,
+  fetchReminderCandidates,
+  sendReminders,
+  fetchPenaltyCandidates,
+  applyPenalties,
+  createPlan,
+  updatePlan,
+  cancelPlan,
 };

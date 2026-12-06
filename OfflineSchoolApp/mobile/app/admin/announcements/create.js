@@ -19,12 +19,14 @@ import {
   KeyboardAvoidingView,
   ActivityIndicator,
 } from "react-native";
-import { useRouter }        from "expo-router";
+import { useRouter, useLocalSearchParams } from "expo-router";
 import { Ionicons }         from "@expo/vector-icons";
-import AnnouncementService  from "../../../src/services/announcement.service";
+import AnnouncementService, { serverPriority } from "../../../src/services/announcement.service";
 import { ClassService }     from "../../../src/services/class.service";
 import { useTranslation }   from "../../../src/i18n/useTranslation";
 import { errorText } from "../../../src/utils/appError";
+import DateField from "../../../src/components/DateField";
+import { expiryFromDay, dayOfExpiry } from "../../../src/utils/announcementLifecycle";
 import { HeaderIcon, IconSquare } from "../../../src/components/Tinted";
 import {
   COLORS, ACCENT, SEMANTIC, roleAccent, statusBadge,
@@ -37,11 +39,12 @@ import {
 // The preview's priority pill takes the status tone; the chips, the section
 // square and the send button take the priority's accent.
 const PRIORITY_COLORS = {
+  low:       statusBadge("info"),
   normal:    statusBadge("info"),
-  important: statusBadge("warning"),
+  high:      statusBadge("warning"),
   urgent:    statusBadge("error"),
 };
-const PRIORITY_ACCENT = { normal: "sky", important: "amber", urgent: "red" };
+const PRIORITY_ACCENT = { low: "slate", normal: "sky", high: "amber", urgent: "red" };
 
 const AUDIENCES = [
   {
@@ -65,6 +68,16 @@ const AUDIENCES = [
     icon:     "school-outline",
     accent:   roleAccent("student"),
   },
+  // Every guardian in the school — web's audience set (types/announcement
+  // .types.ts:7, 97-99). POST expands it to audiences:["parents"]
+  // (Announcement.expandLegacyAudience), read by the guardian portal.
+  {
+    key:      "parents",
+    labelKey: "annMore.audParents",
+    descKey:  "annMore.audParentsDesc",
+    icon:     "home-outline",
+    accent:   roleAccent("parent"),
+  },
   {
     key:      "class",
     labelKey: "annAdmin.audClass",
@@ -74,7 +87,16 @@ const AUDIENCES = [
   },
 ];
 
+// The server's own set (Announcement.priority: low, normal, high, urgent),
+// as web offers it. This offered "important", which the server's enum
+// refuses: such a notice failed to save, or sat in the upload queue.
 const PRIORITIES = [
+  {
+    key:      "low",
+    labelKey: "annAdmin.prioLow",
+    icon:     "remove-circle-outline",
+    accent:   PRIORITY_ACCENT.low,
+  },
   {
     key:      "normal",
     labelKey: "annAdmin.prioNormal",
@@ -82,10 +104,10 @@ const PRIORITIES = [
     accent:   PRIORITY_ACCENT.normal,
   },
   {
-    key:      "important",
-    labelKey: "annAdmin.prioImportant",
+    key:      "high",
+    labelKey: "annAdmin.prioHigh",
     icon:     "alert-circle-outline",
-    accent:   PRIORITY_ACCENT.important,
+    accent:   PRIORITY_ACCENT.high,
   },
   {
     key:      "urgent",
@@ -111,10 +133,20 @@ function SectionLabel({ icon, accent = "sky", children }) {
 // MAIN SCREEN
 // ─────────────────────────────────────────────────────────
 
+/** A class reference as stored: an id, or a populated { _id, name }. */
+const classIdOf = (c) => (typeof c === "string" ? c : String(c?._id || c?.id || ""));
+
 export default function CreateAnnouncementScreen() {
   const router   = useRouter();
   const { t }    = useTranslation();
   const titleRef = useRef(null);
+  // ?id=… opens this composer on an existing notice, as web's openEdit does
+  // (web/src/pages/announcements/index.tsx:229-243): same form, saved through
+  // updateAnnouncement (PUT /announcements/:id, or the outbox offline).
+  const { id: editParam } = useLocalSearchParams();
+  const editId = Array.isArray(editParam) ? editParam[0] : editParam;
+  const isEdit = Boolean(editId);
+  const [loadingEdit, setLoadingEdit] = useState(isEdit);
 
   // ── Form state ──────────────────────────────────────────
   const [title,           setTitle]           = useState("");
@@ -123,6 +155,8 @@ export default function CreateAnnouncementScreen() {
   const [priority,        setPriority]        = useState("normal");
   const [isPinned,        setIsPinned]        = useState(false);
   const [selectedClasses, setSelectedClasses] = useState([]);
+  // "YYYY-MM-DD" or "" — web's date input (index.tsx:568-577), optional.
+  const [expiryDay,       setExpiryDay]       = useState("");
 
   // ── Data state ──────────────────────────────────────────
   const [classes,        setClasses]        = useState([]);
@@ -154,6 +188,30 @@ export default function CreateAnnouncementScreen() {
     const timer = setTimeout(() => titleRef.current?.focus(), 400);
     return () => clearTimeout(timer);
   }, []);
+
+  // ── Edit: the notice as stored on this phone ────────────
+  useEffect(() => {
+    if (!editId) return undefined;
+    let alive = true;
+    (async () => {
+      try {
+        const a = await AnnouncementService.getAnnouncementById(editId);
+        if (!alive || !a) return;
+        setTitle(a.title || "");
+        setBody(a.body || "");
+        setAudience(a.audience || "all");
+        setPriority(serverPriority(a.priority));
+        setIsPinned(Boolean(a.isPinned));
+        setSelectedClasses((a.targetClasses || []).map(classIdOf).filter(Boolean));
+        setExpiryDay(dayOfExpiry(a.expiresAt));
+      } catch (err) {
+        console.warn("load announcement for edit failed:", err.message);
+      } finally {
+        if (alive) setLoadingEdit(false);
+      }
+    })();
+    return () => { alive = false; };
+  }, [editId]);
 
   // ── Clear class selection when audience changes ─────────
   useEffect(() => {
@@ -204,6 +262,27 @@ export default function CreateAnnouncementScreen() {
 
     setSaving(true);
     try {
+      if (isEdit) {
+        // The fields web's composer sends on edit (index.tsx:168-180). Classes
+        // only matter for "class"; the server clears them otherwise.
+        await AnnouncementService.updateAnnouncement(editId, {
+          title:         title.trim(),
+          body:          body.trim(),
+          audience,
+          targetClasses: audience === "class" ? selectedClasses : [],
+          priority,
+          isPinned,
+          // null clears it (PUT /:id: expiresAt ? new Date(expiresAt) : null).
+          expiresAt:     expiryFromDay(expiryDay),
+        });
+        Alert.alert(
+          t("annMore.updatedTitle"),
+          t("annMore.updatedBody"),
+          [{ text: t("annAdmin.ok"), onPress: () => router.back() }]
+        );
+        return;
+      }
+
       await AnnouncementService.createAnnouncement({
         title:         title.trim(),
         body:          body.trim(),
@@ -211,6 +290,7 @@ export default function CreateAnnouncementScreen() {
         targetClasses: audience === "class" ? selectedClasses : [],
         priority,
         isPinned,
+        expiresAt:     expiryFromDay(expiryDay),
       });
 
       Alert.alert(
@@ -219,7 +299,7 @@ export default function CreateAnnouncementScreen() {
         [{ text: t("annAdmin.ok"), onPress: () => router.back() }]
       );
     } catch (err) {
-      Alert.alert(t("annAdmin.errorTitle"), errorText(t, err, "annAdmin.errCreate"));
+      Alert.alert(t("annAdmin.errorTitle"), errorText(t, err, isEdit ? "annMore.errUpdate" : "annAdmin.errCreate"));
     } finally {
       setSaving(false);
     }
@@ -231,12 +311,21 @@ export default function CreateAnnouncementScreen() {
   const allSelected =
     classes.length > 0 && selectedClasses.length === classes.length;
 
-  const submitLabel =
-    audience === "class" && selectedClasses.length > 0
+  const submitLabel = isEdit
+    ? t("annMore.saveChanges")
+    : audience === "class" && selectedClasses.length > 0
       ? t("announceCreate.sendClasses", { count: selectedClasses.length })
       : audience !== "all"
       ? t("annAdmin.sendToAudience", { name: t(selAudience.labelKey) })
       : t("announceCreate.sendAnnouncement");
+
+  if (loadingEdit) {
+    return (
+      <View style={[styles.container, styles.centered]}>
+        <ActivityIndicator size="large" color={ACCENT.sky.solid} />
+      </View>
+    );
+  }
 
   // ─────────────────────────────────────────────────────────
   // RENDER
@@ -258,7 +347,7 @@ export default function CreateAnnouncementScreen() {
 
         <View style={styles.headerCenter}>
           <HeaderIcon />
-          <Text style={styles.headerTitle}>{t("announcements.new")}</Text>
+          <Text style={styles.headerTitle}>{isEdit ? t("annMore.editTitle") : t("announcements.new")}</Text>
         </View>
 
         <TouchableOpacity
@@ -271,8 +360,8 @@ export default function CreateAnnouncementScreen() {
             <ActivityIndicator size="small" color={COLORS.textSecondary} />
           ) : (
             <>
-              <Ionicons name="send" size={18} color={COLORS.onPrimary} />
-              <Text style={styles.sendText}>{t("announceCreate.send")}</Text>
+              <Ionicons name={isEdit ? "checkmark" : "send"} size={18} color={COLORS.onPrimary} />
+              <Text style={styles.sendText}>{isEdit ? t("annMore.save") : t("announceCreate.send")}</Text>
             </>
           )}
         </TouchableOpacity>
@@ -468,6 +557,22 @@ export default function CreateAnnouncementScreen() {
             ))}
           </View>
 
+          {/* ── Expiry ── */}
+          <SectionLabel icon="time" accent="amber">{t("annMore.expiry")}</SectionLabel>
+          <DateField
+            label={t("annMore.expiryOn")}
+            value={expiryDay}
+            onChange={setExpiryDay}
+            hint={t("annMore.expiryHint")}
+            minimumDate={isEdit ? undefined : new Date()}
+          />
+          {expiryDay ? (
+            <TouchableOpacity onPress={() => setExpiryDay("")} style={styles.clearExpiry} hitSlop={8}>
+              <Ionicons name="close-circle-outline" size={15} color={COLORS.textSecondary} />
+              <Text style={styles.clearExpiryText}>{t("annMore.expiryClear")}</Text>
+            </TouchableOpacity>
+          ) : null}
+
           {/* ── Pin toggle ── */}
           <View style={styles.optionRow}>
             <View style={styles.optionLeft}>
@@ -581,6 +686,9 @@ export default function CreateAnnouncementScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.page },
+  centered:  { alignItems: "center", justifyContent: "center" },
+  clearExpiry:     { flexDirection: "row", alignItems: "center", gap: 6, marginTop: -8, marginBottom: 12 },
+  clearExpiryText: { fontSize: 13, color: COLORS.textSecondary, fontWeight: "600" },
 
   // ── Header ──────────────────────────────────────────────
   header: {

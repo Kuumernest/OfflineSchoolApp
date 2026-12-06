@@ -209,3 +209,59 @@ export const previewHtml = (html: string): void => {
   // Revoked late: revoking immediately can beat the new tab to the load.
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 };
+
+/**
+ * A document as a file someone can pass on.
+ *
+ * The phone shares a receipt as a PDF through the share sheet
+ * (mobile/src/services/document.service.js:164 shareDocument). A browser has
+ * no PDF engine to call, so the PDF is the print dialog's "Save as PDF"
+ * destination, and what the share sheet carries is the sheet itself: a
+ * self-contained HTML file (the receipt inlines its styles and logo) that
+ * opens and prints anywhere.
+ */
+const htmlFile = (html: string, fileName: string): File =>
+  new File([html], fileName.endsWith(".html") ? fileName : `${fileName}.html`, { type: "text/html" });
+
+/** Whether this browser's share sheet takes a file (most phones; few desktops; not Electron). */
+export const canShareFiles = (): boolean => {
+  try {
+    if (typeof navigator === "undefined" || typeof navigator.share !== "function") return false;
+    if (typeof navigator.canShare !== "function") return false;
+    return navigator.canShare({ files: [htmlFile("<!doctype html>", "check.html")] });
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Hand the document to the Web Share API. "cancelled" when the reader closed
+ * the sheet, which is not a failure; "unsupported" when there is no sheet, so
+ * the caller can offer the download instead.
+ */
+export const shareHtml = async (
+  html: string,
+  { fileName, title }: { fileName: string; title: string },
+): Promise<"shared" | "cancelled" | "unsupported"> => {
+  if (!canShareFiles()) return "unsupported";
+  try {
+    await navigator.share({ files: [htmlFile(html, fileName)], title });
+    return "shared";
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") return "cancelled";
+    throw err;
+  }
+};
+
+/** Save the document as a file, where there is no share sheet. */
+export const downloadHtml = (html: string, fileName: string): void => {
+  const file = htmlFile(html, fileName);
+  const url  = URL.createObjectURL(file);
+  const a    = document.createElement("a");
+  a.href     = url;
+  a.download = file.name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+};

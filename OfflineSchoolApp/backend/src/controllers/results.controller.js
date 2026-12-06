@@ -340,6 +340,9 @@ const buildStudentReportCardData = async (examId, studentId, req) => {
   const scoped = await loadScopedExam(req, examId, req?.query?.schoolId ?? req?.body?.schoolId);
   if (!scoped) return { ok: false };
   const { exam, schoolId } = scoped;
+  // A deleted exam prints no card, for staff as for the portal: its result
+  // rows stay live after the delete, so without this the card still came out.
+  if (exam.deletedAt) return { ok: false };
 
   const [scores, examSubjects, summary] = await Promise.all([
     // Sorted, because the card's subject rows follow this order. Unsorted,
@@ -1288,7 +1291,7 @@ const calculateStudentReportCard = asyncHandler(async (req, res) => {
     // No paper mark in any subject: no result, not a 0 (check:weightednomarks).
     return res.status(404).json({
       success: false, code: "NO_RESULT",
-      error:   "This pupil has no paper mark in this exam, so there is no result to calculate.",
+      error:   "This student has no paper mark in this exam, so there is no result to calculate.",
     });
   }
 

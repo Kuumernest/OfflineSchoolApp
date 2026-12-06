@@ -5,6 +5,7 @@ import React, {
   useEffect,
   useCallback,
   useMemo,
+  useRef,
 } from "react";
 import {
   View,
@@ -24,19 +25,13 @@ import { getDatabase }       from "../../../src/db/database";
 import { getTeacherClasses } from "../../../src/services/teacherScope.service";
 import { COLORS, ACCENT, SEMANTIC, levelAccent, accentBadge } from "../../../src/theme/colors";
 import { HeaderIcon, IconSquare } from "../../../src/components/Tinted";
+import RegisterDateStepper, { formatDateKey } from "../../../src/components/RegisterDateStepper";
+import { clampToToday, todayKey } from "../../../src/utils/localDate";
 
 // ─────────────────────────────────────────────────────────────
 // HELPERS
 // ─────────────────────────────────────────────────────────────
 
-const todayStr = () => new Date().toISOString().slice(0, 10);
-const DAYS     = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
-const MONTHS   = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-
-const formatDate = (d) => {
-  const dt = new Date(d);
-  return `${DAYS[dt.getDay()]}, ${MONTHS[dt.getMonth()]} ${dt.getDate()}`;
-};
 
 // ─────────────────────────────────────────────────────────────
 // FETCH TEACHER'S ASSIGNED CLASSES FROM SQLITE
@@ -285,7 +280,11 @@ export default function TeacherAttendanceScreen() {
   const user      = useAuthStore((s) => s.user);
   const schoolId  = user?.schoolId;
   const teacherId = user?._id || user?.id || user?.userId;
-  const today     = useMemo(() => todayStr(), []);
+  // The day the class summaries are for, and the day a register opens on.
+  // A past day can be opened and corrected; the stepper stops at today.
+  const [date, setDate] = useState(() => todayKey());
+  const isToday = date === todayKey();
+  const loadedOnce = useRef(false);
 
   const [classes,    setClasses]    = useState([]);
   const [summaries,  setSummaries]  = useState({});
@@ -302,8 +301,10 @@ export default function TeacherAttendanceScreen() {
     }
 
     try {
-      if (isRefresh) setRefreshing(true);
-      else           setLoading(true);
+      // Only the first load takes the whole screen; another day keeps the
+      // date stepper in place under the pull-to-refresh spinner.
+      if (isRefresh || loadedOnce.current) setRefreshing(true);
+      else                                 setLoading(true);
       setError(null);
 
       // 1. Get teacher's assigned classes from SQLite
@@ -316,15 +317,16 @@ export default function TeacherAttendanceScreen() {
 
       if (!assignedClasses.length) return;
 
-      // 2. Fetch today's summary for each class in parallel
+      // 2. The chosen day's summary for each class, in parallel
       const summaryMap = {};
 
       await Promise.all(
         assignedClasses.map(async (cls) => {
           try {
-            const data = await AttendanceService.getStudentAttendanceToday(
+            const data = await AttendanceService.getStudentAttendanceForDate(
               cls.id,
-              schoolId
+              schoolId,
+              date
             );
 
             const s       = data?.summary || {};
@@ -357,10 +359,11 @@ export default function TeacherAttendanceScreen() {
       console.error("[TeacherAttendance] loadData failed:", err?.message);
       setError(t("attTeacher.loadFailed"));
     } finally {
+      loadedOnce.current = true;
       setLoading(false);
       setRefreshing(false);
     }
-  }, [teacherId, schoolId, t]);
+  }, [teacherId, schoolId, date, t]);
 
   useEffect(() => { loadData(); }, [loadData]);
 
@@ -385,9 +388,9 @@ export default function TeacherAttendanceScreen() {
   const handleMark = useCallback((cls) => {
     router.push({
       pathname: "/teacher/attendance/mark",
-      params:   { classId: cls.id, className: cls.name },
+      params:   { classId: cls.id, className: cls.name, date },
     });
-  }, [router]);
+  }, [router, date]);
 
   const handleReport = useCallback((cls) => {
     router.push({
@@ -425,7 +428,7 @@ export default function TeacherAttendanceScreen() {
         <HeaderIcon style={styles.headerIcon} />
         <View style={styles.headerCenter}>
           <Text style={styles.headerTitle}>{t("attTeacher.title")}</Text>
-          <Text style={styles.headerSub}>{formatDate(today)}</Text>
+          <Text style={styles.headerSub}>{formatDateKey(date, t)}</Text>
         </View>
 
         <TouchableOpacity
@@ -436,6 +439,12 @@ export default function TeacherAttendanceScreen() {
           <Ionicons name="refresh" size={20} color={ACCENT.green.solid} />
         </TouchableOpacity>
       </View>
+
+      <RegisterDateStepper
+        date={date}
+        onChange={(next) => setDate(clampToToday(next))}
+        disabled={refreshing}
+      />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -460,7 +469,7 @@ export default function TeacherAttendanceScreen() {
         {classes.length > 0 && (
           <View style={styles.overallCard}>
             <Text style={styles.overallTitle}>
-              {t("attTeacher.myClassesToday", { count: classes.length })}
+              {t(isToday ? "attTeacher.myClassesToday" : "attDate.myClassesOn", { count: classes.length })}
             </Text>
 
             <View style={styles.overallPills}>

@@ -130,4 +130,7 @@ reportTemplateSchema.index({ schoolId: 1, deletedAt: 1 });
 
 // ── Model ─────────────────────────────────────────────────────────────────
 
+// Lists its rows a write request changed in the answer (db/plugins/syncVersions.js).
+reportTemplateSchema.plugin(require("../plugins/syncVersions"), { entity: "reportTemplate" });
+
 module.exports = mongoose.model("ReportTemplate", reportTemplateSchema);

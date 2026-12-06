@@ -690,7 +690,7 @@ two known legacy indexes.
 `Student.userId` and `Student.enrollmentNo` were unique + sparse, and sparse
 skips only a MISSING field: a stored `null` is indexed, so once built they
 refused a second school without a code, a second non-direct conversation per
-school, a second exam-less report per pupil, a second pupil without an account
+school, a second exam-less report per student, a second student without an account
 (confirmed on MongoDB, and found in the demo data). They are now partial
 `{ $type: "string" }` indexes under new names (`schools_email_unique_present`,
 `schools_code_unique_present`, `conversation_direct_pair_unique`,
@@ -703,7 +703,7 @@ its old rule on every write. A **new** production database has none (it only
 ever gets what provisioning creates). An older database does: the demo/staging
 `school_db` had 12 (2026-10-17). Review each — some replace a rule the models
 now state differently (`schools_code_unique` → the partial index; the old
-`unique_student_attendance` without `periodId` refused a pupil's second lesson
+`unique_student_attendance` without `periodId` refused a student's second lesson
 of one subject in a day), some may be a rule worth declaring again (unique
 class names per school) — then drop superseded ones by hand
 (`db.<coll>.dropIndex("<name>")`, staging first). The tool never drops

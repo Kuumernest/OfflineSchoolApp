@@ -29,9 +29,9 @@ desktop SQLite (better-sqlite) handlers put    outbox            engine.push    
 | Step | Mobile (Expo) | Desktop (Electron) | Server |
 |---|---|---|---|
 | Local write | service function writes its table inside a transaction and calls `MutationQueue.enqueue` — `src/services/*.service.js` (37 call sites) | write handler returns `{collection, doc, request}`; `api/index.js handle()` puts the doc as `_pending` and `queue.add()`s the request in one transaction | — |
-| Queue | `mutation_outbox` (`src/services/mutationQueue.service.js`): `id` (= Idempotency-Key), `entity_key`, `method`, `endpoint`, `payload` (JSON, with `__local`, `__reconcile`, `__resolve`, `__endpoints` metadata stripped before the wire), `base_version`, `status` pending/retrying/conflict/failed/synced, `retry_count`, `next_attempt_at`, `error`, `conflict`, `silent`, **`owner_id` (new)** | `outbox` (`src/main/db/outbox.js`, schema in `db/schema.js`): `seq` FIFO, `idem_key` UNIQUE, `dedupe_key`, `method`, `path`, `body`, `collection`, `doc_id`, `extra_docs`, `attempts`, `next_try_at`, `last_error`, `last_status`, `status` pending/blocked, **`user_id` (new, migration 4)** | — |
+| Queue | `mutation_outbox` (`src/services/mutationQueue.service.js`): `id` (= Idempotency-Key), `entity_key`, `method`, `endpoint`, `payload` (JSON, with `__local`, `__reconcile`, `__resolve`, `__endpoints` metadata stripped before the wire), `base_version`, `status` pending/retrying/conflict/failed/synced, `retry_count`, `next_attempt_at`, `error`, `conflict`, `silent`, **`owner_id` (new)** | `outbox` (`src/main/db/outbox.js`, schema in `db/schema.js`): `seq` FIFO, `idem_key` UNIQUE, `dedupe_key`, `method`, `path`, `body`, `collection`, `doc_id`, `extra_docs`, `attempts`, `next_try_at`, `last_error`, `last_status`, `status` pending/blocked, **`user_id` (migration 4), `if_match` (migration 7), `server_url` (migration 9)** | — |
 | Scheduler | `syncManager.syncAll()` on connectivity change, foreground, timer → `backfillOutbox()` (dirty rows without a queue row are enqueued) → `drainOutbox()` → `MutationQueue.drain()` | `engine.cycle()` on session set, reconnect, interval → `push()` then `pull()` | — |
-| Send | `api.request` with `Idempotency-Key: row.id`, `If-Match: base_version`; ids rewritten through `sync_id_map` (`applyIdMap`); alternate endpoints tried on 404 (`sendWithFallback`) | `client.replay()` with `Idempotency-Key: idem_key`, token held in memory only | `middleware/auth.js` authenticates, refuses a body/query naming another school (`SCHOOL_ACCESS_DENIED`); `middleware/idempotency.js` scoped `(key, userId)`, stored response replayed, in-flight → `409 IDEMPOTENCY_IN_PROGRESS`, 5xx deletes the key; route authorization and relationship checks; attendance and scores derive `_id` from the natural key |
+| Send | `api.request` with `Idempotency-Key: row.id`, `If-Match: base_version`; ids rewritten through `sync_id_map` (`applyIdMap`); alternate endpoints tried on 404 (`sendWithFallback`) | `client.replay()` with `Idempotency-Key: idem_key`; selected updates also send `If-Match: if_match`; account and server URL must match the queued row; token held in memory only | `middleware/auth.js` authenticates, refuses a body/query naming another school (`SCHOOL_ACCESS_DENIED`); `middleware/idempotency.js` scoped `(key, userId)`, stored response replayed, in-flight → `409 IDEMPOTENCY_IN_PROGRESS`, 5xx deletes the key; route authorization and relationship checks; attendance and scores derive `_id` from the natural key |
 | Reconcile | `_settle`: row → synced, registered reconciler adopts the server id into `sync_id_map`, `_clearLocalFlag` sets `_synced=1` on the rows named by `payload.__local` | `queue.markSent` deletes the row; `docs.settle` clears `_pending` on the doc and `extra_docs`; response document copied into the mirror; next pull overwrites | — |
 
 ## 2. Queue behaviour
@@ -43,10 +43,54 @@ A row is written before any network attempt and survives process termination
 
 **Ordering.** Mobile drains by `created_at`; desktop by `seq`. Neither models
 dependencies; both rely on "the order the user did things" plus the id map
-(mobile) for a child queued behind its parent. Desktop is strict FIFO with
-head-of-line blocking: a refused request stops the queue until a person
-unblocks or discards it (**DESIGN CHOICE**, stated in `outbox.js`). Mobile
-parks the refused row and continues.
+(mobile) for a child queued behind its parent. Desktop preserves order for
+transient failures and holds dependent writes after a permanent refusal; later
+independent writes may proceed. Mobile parks the refused row and continues.
+
+**Desktop server isolation.** Migration 8 partitions the local document mirror
+by server address; switching servers pauses the active cycle and selects that
+server's retained cache. Migration 9 pins queued requests to both account and
+server, so changing addresses holds old requests until the user switches back.
+The sync indicator reports those held counts. Existing queued requests are
+assigned to the configured server when it is known.
+
+**Desktop stale-write preconditions.** The outbox captures the last confirmed
+`updatedAt` for selected updates to school settings, grading, academic structure,
+classes, subjects, exams, exam subjects, fee structures, report templates and
+timetable. The server atomically compares that timestamp and returns
+`412 VERSION_CONFLICT` rather than applying a stale queued update. When an
+earlier queued write to the same document succeeds, later writes from that
+account are rebased onto the returned server timestamp. Migration 7 backfills
+the precondition for existing pending updates when their server baseline is
+known. Routes without a known baseline and audited last-write-wins records are
+not given this precondition; web requests remain unchanged.
+
+**Every versioned route answers with the new version of each row it changed**
+(audit 2026-12-06): the rebase finds `{ _id, updatedAt }` for the queued row,
+and for the rows in its `extraDocs`, in the server's answer. A reply without it
+leaves the next queued write to that row on the old version, so this machine's
+own second edit comes back 412 and holds the outbox. All 17 routes were
+checked: `PUT /admin/settings/id-card` (fixed, `school`) and
+`PATCH /templates/:id/default` (fixed: `template` and `cleared`, and it now
+clears only the old default instead of bumping every template's `updatedAt`)
+were missing it; the DELETE routes answer without a version, which is harmless
+because nothing is queued after a delete. `check:versionedreplies`.
+
+**Side effects too** (2026-12-06). Many writes change OTHER version-checked rows:
+marks move their exam subject, a coefficient change re-weights the subject's
+exam subjects, approval thresholds and payroll settings are stored on the
+school, a new default template clears the old one, deleting an exam archives
+its CA exams. `backend/src/db/plugins/syncVersions.js` (on School,
+GradingConfig, AcademicStructure, Class, Subject, Exam, ExamSubject,
+FeeStructure, ReportTemplate, TimetableSlot; mounted after idempotency in
+`server.js`) tracks each write request and adds
+`syncVersions: [{ collection, _id, updatedAt }]` to a successful JSON answer —
+only rows whose `updatedAt` actually moved, so a row matched but unchanged keeps
+its version and a real conflict from another machine still shows. The desktop
+engine rebases queued edits onto every row listed. Not covered: writes through
+`Model.collection` or `bulkWrite`. Limitation, as for the primary row: if
+another machine changed a row before this machine's side-effect write, a
+queued edit to it is applied (only its own fields) rather than held.
 
 **Retries.** Mobile: transient (no response, 5xx, 408/425/429, 409
 IDEMPOTENCY_IN_PROGRESS) → exponential backoff 5 s to 30 min, 8 attempts, then
@@ -116,7 +160,7 @@ real middleware), `check-cross-school`, `check-tenant-ids`.
 | **Ownerless row (queued before owners were recorded)** | **held under every account; never stamped; discardable** | **HELD, PRESERVED** (mobile 5b, desktop 2b) | recovery is a person's action (§7) | **D6** |
 | **Create committed, then 5xx** | **key deleted, retry reaches the handler; four creates made a second record** | **DUPLICATE → fixed: replay by client id** (backend check-create-replays) | six creates end 409 instead (§8) | **D7** |
 | Partial batch (one refused) | mobile parks the row and continues; desktop stops at it, nothing removed | PRESERVED — VERIFIED (drain G, mobile 8/10, desktop 5) | head-of-line on desktop is by design | — |
-| Conflict (412) | parked as conflict with the server's current version; a person releases or discards | REQUIRES USER — VERIFIED (drain E) | only homework checks If-Match; others last-write-wins | none (documented) |
+| Conflict (412) | parked as conflict with the server's current version; a person releases or discards | REQUIRES USER — VERIFIED (drain E) | homework and selected desktop queued configuration/reference updates check `If-Match`; audited last-write-wins records are unchanged | none (documented) |
 | Stale / foreign ids | server refuses (403 SCHOOL_ACCESS_DENIED, 404); row parked, releasable | PERMANENTLY FAILED, PRESERVED — VERIFIED (mobile 8, backend cross-school 15 / tenant-ids 53) | — | — |
 | Large queue | 500 rows (drain H, 188 ms), 200 rows with a refusal in the middle: order kept, none dropped or doubled | RECONCILED — VERIFIED (mobile 10) | — | — |
 | **Malformed queue row** | **mobile: a row with no endpoint made the drain throw, stranding every row behind it for ever; desktop: an unparseable body threw inside batch selection, ending every cycle** | **INFINITE, UNRECOVERABLE → fixed: PERMANENTLY FAILED, PRESERVED** (mobile 9, desktop 3) | was a blocker | **D4, D5** |

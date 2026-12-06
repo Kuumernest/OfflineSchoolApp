@@ -22,7 +22,7 @@ evidence is not a gate.
 | Logout | Stateless (`auth.routes.js /logout`): the access token stays valid until expiry. Recorded in the lifecycle suite as a known limitation. | LOW — a token allow-list/revocation store is a future item |
 | Password reset | Operator/admin resets set a temporary password and the flag through `save()`; the plaintext leaves only by email or the operator's own typing (commit 47aa74e); `check-platform-admins` asserts it never reaches the console log. | Sound |
 | Login rate limiting | `express-rate-limit` 10 attempts / 15 min / IP on `POST /auth/login`; 15 / 15 min on the guardian `POST /portal/login`; public application 10 / 15 min / IP. `trust proxy` set in production so the IP is the client's, not nginx's. | Sound |
-| Brute force on identity | Unknown email and wrong password cost the same (`DUMMY_HASH` compare); a pupil's email answers as unknown (X20). | Sound |
+| Brute force on identity | Unknown email and wrong password cost the same (`DUMMY_HASH` compare); a student's email answers as unknown (X20). | Sound |
 | Session invalidation | Deactivated user → 401 at the door on the next request; deactivated/deleted school → 401 `SCHOOL_INACTIVE` (30 s cache); password change → `TOKEN_STALE`. Suites: `check-school-scope`, `check-login-response`. | Sound |
 | Role validation | `normalizeRole` at the door; an unknown stored role fails closed (403 `UNKNOWN_ROLE`). | Sound |
 

@@ -20,6 +20,7 @@ import {
   Image,
 } from "react-native";
 import { useRouter }            from "expo-router";
+import { useSafeAreaInsets }    from "react-native-safe-area-context";
 import { Ionicons }             from "@expo/vector-icons";
 import { useAuthStore }         from "../../src/store/auth.store";
 import { useSafeLogout }        from "../../src/hooks/useSafeLogout";
@@ -30,7 +31,8 @@ import { useAnnouncementStore } from "../../src/store/announcement.store";
 import { toDisplayUri }        from "../../src/utils/logoUri";
 import { useTranslation }      from "../../src/i18n/useTranslation";
 import { reminderMessageKey, reminderRoute } from "../../src/utils/attendanceReminders";
-import { StatTile, ActionTile, TileIcon } from "../../src/components/Tiles";
+import { StatTile } from "../../src/components/Tiles";
+import NavMenu               from "../../src/components/NavMenu";
 import { COLORS, SEMANTIC, ACCENT } from "../../src/theme/colors";
 import { HeaderIcon, IconSquare, EmptyState } from "../../src/components/Tinted";
 import MyPayroll                from "../../src/services/myPayroll.service";
@@ -40,36 +42,11 @@ import { formatDateTime }      from "../../src/i18n/format";
 // STATIC DATA
 // ─────────────────────────────────────────────────────────────────────────────
 
-// The one primary action is taking attendance: the task every teacher does
-// every day: it is highlighted (blue border, ringed icon), not filled. Every
-// shortcut is a tinted tile in its kind's colour.
-const buildQuickActions = (t) => [
-  { id: "my-exams",        title: t("teacherHome.qaMyExams"),        icon: "trophy-outline",        route: "/teacher/exams", kind: "exams" },
-  { id: "enter-marks",     title: t("teacherHome.qaEnterMarks"),     icon: "create-outline",        route: "/teacher/exams?filter=pending-marks", kind: "marks" },
-  { id: "upload-notes",    title: t("teacherHome.qaUploadNotes"),    icon: "document-text-outline", route: "/teacher/content/upload-notes", kind: "content" },
-  { id: "create-quiz",     title: t("teacherHome.qaCreateQuiz"),     icon: "help-circle-outline",   route: "/teacher/quizzes/create", kind: "quizzes" },
-  { id: "assign-homework", title: t("teacherHome.qaAssignHomework"), icon: "clipboard-outline",     route: "/teacher/homework/create", kind: "homework" },
-  { id: "mark-attendance", title: t("teacherHome.qaAttendance"),     icon: "checkbox-outline",      route: "/teacher/attendance", primary: true, kind: "attendance" },
-  { id: "announce",        title: t("teacherHome.qaAnnounce"),       icon: "megaphone-outline",     route: "/teacher/announcements/create", kind: "announcements" },
-  { id: "messages",        title: t("teacherHome.qaMessages"),       icon: "chatbubbles-outline",   route: "/messages", kind: "messages" },
-];
-
-const buildModules = (t) => [
-  { id: "exams",         title: t("teacherHome.modExamsTitle"),         icon: "trophy-outline",        kind: "exams",    route: "/teacher/exams",         description: t("teacherHome.modExamsDesc"),         badge: "marks"         },
-  { id: "subjects",      title: t("teacherHome.modSubjectsTitle"),      icon: "book-outline",          kind: "subjects", route: "/teacher/subjects",      description: t("teacherHome.modSubjectsDesc")                              },
-  { id: "content",       title: t("teacherHome.modContentTitle"),       icon: "folder-outline",        kind: "content",  route: "/teacher/content",       description: t("teacherHome.modContentDesc")                               },
-  { id: "quizzes",       title: t("teacherHome.modQuizzesTitle"),       icon: "help-circle-outline",   kind: "quizzes",  route: "/teacher/quizzes",       description: t("teacherHome.modQuizzesDesc")                               },
-  { id: "homework",      title: t("teacherHome.modHomeworkTitle"),      icon: "create-outline",        kind: "homework", route: "/teacher/homework",      description: t("teacherHome.modHomeworkDesc")                              },
-  { id: "results",       title: t("teacherHome.modResultsTitle"),       icon: "bar-chart-outline",     kind: "results",  route: "/teacher/results",       description: t("teacherHome.modResultsDesc")                               },
-  // Reading the guidance needs a connection; recording what you decided to do
-  // about it does not — the writer goes through the outbox like every other
-  // mutation on this handset.
-  { id: "intelligence",  title: t("teacherHome.modIntelligenceTitle"),  icon: "bulb-outline",          kind: "intelligence", route: "/teacher/intelligence",  description: t("teacherHome.modIntelligenceDesc")                          },
-  { id: "attendance",    title: t("teacherHome.modAttendanceTitle"),    icon: "calendar-outline",      kind: "attendance", route: "/teacher/attendance",    description: t("teacherHome.modAttendanceDesc")                            },
-  { id: "timetable",     title: t("teacherHome.modTimetableTitle"),     icon: "time-outline",          kind: "timetable", route: "/teacher/timetable",     description: t("teacherHome.modTimetableDesc")                             },
-  { id: "announcements", title: t("teacherHome.modAnnouncementsTitle"), icon: "megaphone-outline",     kind: "announcements", route: "/teacher/announcements", description: t("teacherHome.modAnnouncementsDesc"), badge: "announcements" },
-  { id: "payroll",       title: t("myPay.modTitle"),                    icon: "cash-outline",          kind: "finance",  route: "/teacher/payroll",       description: t("myPay.modDesc")                                            },
-];
+// Every way into a feature lives in the grouped menu (NavMenu, from
+// src/config/navigation.js): the groups the web console's sidebar draws for a
+// teacher, with the phone's own coursework under Academics. Attendance, the
+// task every teacher does every day, opens from Academics > Attendance and
+// from the reminders above it.
 
 const ALERT_STYLES = {
   danger:  { bg: SEMANTIC.error.box, icon: COLORS.danger, text: SEMANTIC.error.text },
@@ -195,6 +172,7 @@ export default function TeacherDashboard() {
   const { t }  = useTranslation();
   const user   = useAuthStore((s) => s.user);
   const safeLogout = useSafeLogout();
+  const insets = useSafeAreaInsets();
 
   // ✅ Primitive string deps — prevents infinite loop from object ref changes
   const teacherId = useAuthStore((s) =>
@@ -399,9 +377,11 @@ export default function TeacherDashboard() {
     return list;
   }, [stats, isProfileIncomplete, announcementUnread, urgentUnack, t]);
 
-  const quickActions = useMemo(() => buildQuickActions(t), [t]);
   const annTone = SEMANTIC[urgentUnack > 0 ? "error" : "info"];
-  const modules      = useMemo(() => buildModules(t),      [t]);
+  const navBadges = useMemo(() => ({
+    marks:         (stats?.pendingMarksEntry ?? 0) + (stats?.rejectedSubmissions ?? 0),
+    announcements: announcementUnread,
+  }), [stats, announcementUnread]);
 
   // ── Navigation ────────────────────────────────────────────────────────────
   const handleNav = useCallback((route) => {
@@ -819,81 +799,8 @@ export default function TeacherDashboard() {
           )}
         </View>
 
-        {/* ── QUICK ACTIONS ── */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>{t("teacherHome.sectionQuickActions")}</Text>
-          <View style={styles.actionsGrid}>
-            {quickActions.map((action) => (
-              <ActionTile
-                key={action.id}
-                primary={action.primary}
-                kind={action.kind}
-                icon={action.icon}
-                label={action.title}
-                style={styles.actionButton}
-                onPress={() => handleNav(action.route)}
-              />
-            ))}
-          </View>
-        </View>
-
-        {/* ── ALL MODULES ── */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>{t("teacherHome.sectionMyTools")}</Text>
-          {modules.map((mod) => {
-            const marksBadgeCount =
-              (stats?.pendingMarksEntry ?? 0) + (stats?.rejectedSubmissions ?? 0);
-            const badgeValue =
-              mod.badge === "marks"         ? marksBadgeCount    :
-              mod.badge === "announcements" ? announcementUnread : 0;
-            const showBadge  = badgeValue > 0;
-            const badgeRoute =
-              mod.badge === "marks"
-                ? "/teacher/exams?filter=pending-marks"
-                : "/teacher/announcements";
-
-            return (
-              <TouchableOpacity
-                key={mod.id}
-                style={styles.moduleCard}
-                activeOpacity={0.7}
-                onPress={() => handleNav(mod.route)}
-              >
-                <View style={styles.moduleIcon}>
-                  <TileIcon kind={mod.kind} icon={mod.icon} />
-                </View>
-                <View style={styles.moduleInfo}>
-                  <Text style={styles.moduleTitle}>{mod.title}</Text>
-                  {mod.description && (
-                    <Text style={styles.moduleDesc}>{mod.description}</Text>
-                  )}
-                </View>
-                {showBadge && (
-                  <TouchableOpacity
-                    style={[
-                      styles.moduleBadge,
-                      mod.badge === "announcements" && { backgroundColor: COLORS.primary },
-                    ]}
-                    onPress={(e) => { e.stopPropagation?.(); handleNav(badgeRoute); }}
-                  >
-                    <Text style={styles.moduleBadgeText}>{badgeValue}</Text>
-                  </TouchableOpacity>
-                )}
-                <Ionicons name="chevron-forward" size={16} color={COLORS.textSecondary} />
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
-        <TouchableOpacity
-          style={styles.settingsShortcut}
-          onPress={() => handleNav("/teacher/settings")}
-          activeOpacity={0.7}
-        >
-          <Ionicons name="settings-outline" size={18} color={COLORS.primary} />
-          <Text style={styles.settingsShortcutText}>{t("teacherHome.settingsShortcut")}</Text>
-          <Ionicons name="chevron-forward" size={16} color={COLORS.primary} />
-        </TouchableOpacity>
+        {/* ── EVERY FEATURE, IN THE WEB SIDEBAR'S GROUPS ── */}
+        <NavMenu surface="teacher" onNavigate={handleNav} badges={navBadges} />
 
         <TouchableOpacity
           style={styles.logoutButton}
@@ -904,7 +811,7 @@ export default function TeacherDashboard() {
           <Text style={styles.logoutText}>{t("teacherHome.logout")}</Text>
         </TouchableOpacity>
 
-        <View style={{ height: 24 }} />
+        <View style={{ height: 24 + insets.bottom }} />
       </ScrollView>
     </View>
   );
@@ -1065,19 +972,6 @@ const styles = StyleSheet.create({
   currentDot:          { width: 6, height: 6, borderRadius: 3, backgroundColor: COLORS.surface },
   currentBadgeText:    { color: COLORS.onPrimary, fontSize: 9, fontWeight: "800", letterSpacing: 0.5 },
 
-  actionsGrid:   { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  actionButton:  { width: "31.5%" },
-
-  moduleCard:      { flexDirection: "row", alignItems: "center", backgroundColor: COLORS.surface, borderRadius: 16, padding: 14, marginBottom: 8, shadowColor: COLORS.shadow, shadowOpacity: 0.08, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
-  moduleIcon:      { marginRight: 12 },
-  moduleInfo:      { flex: 1 },
-  moduleTitle:     { fontSize: 15, fontWeight: "600", color: COLORS.text },
-  moduleDesc:      { fontSize: 12, color: COLORS.textSecondary, marginTop: 2 },
-  moduleBadge:     { backgroundColor: COLORS.danger, borderRadius: 10, paddingHorizontal: 7, paddingVertical: 2, marginRight: 6, minWidth: 22, alignItems: "center" },
-  moduleBadgeText: { color: COLORS.onPrimary, fontSize: 11, fontWeight: "700" },
-
-  settingsShortcut:     { flexDirection: "row", alignItems: "center", justifyContent: "center", marginHorizontal: 20, marginBottom: 12, backgroundColor: COLORS.primaryLight, paddingVertical: 12, borderRadius: 12, gap: 8 },
-  settingsShortcutText: { color: COLORS.primary, fontWeight: "600", fontSize: 14, flex: 1, textAlign: "center" },
-  logoutButton:         { flexDirection: "row", alignItems: "center", justifyContent: "center", marginHorizontal: 20, backgroundColor: SEMANTIC.error.box, paddingVertical: 14, borderRadius: 12, gap: 8 },
+  logoutButton:         { flexDirection: "row", alignItems: "center", justifyContent: "center", marginHorizontal: 20, marginTop: 20, backgroundColor: SEMANTIC.error.box, paddingVertical: 14, borderRadius: 12, gap: 8 },
   logoutText:           { color: COLORS.danger, fontWeight: "600", fontSize: 15 },
 });

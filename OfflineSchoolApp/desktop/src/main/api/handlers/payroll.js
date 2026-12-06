@@ -93,6 +93,7 @@ const byBytes = (field) => (a, b) => {
  *                  than as a missing permission.
  */
 const NOT_MIRRORED = Symbol("staff not mirrored");
+const { dayCodeFor } = require("../../../../../shared/timetable");
 
 const staffFor = (docs, schoolId, userId) => {
   const staff = docs.get("user", String(userId));
@@ -106,6 +107,99 @@ const staffFor = (docs, schoolId, userId) => {
 };
 
 module.exports = [
+  {
+    route: "GET /api/finance/payroll/hours-preview",
+    handler: ({ query }, { docs, meta, server, session }) => {
+      const schoolId = session?.role === "super_admin"
+        ? (query.schoolId ? String(query.schoolId).trim() : null)
+        : (session?.schoolId ? String(session.schoolId) : null);
+      const periodMonth = String(query.periodMonth ?? "").trim();
+      const permissions = session?.permissions ?? [];
+      if (!schoolId || !/^\d{4}-\d{2}$/.test(periodMonth) ||
+          !["payroll.view", "payroll.setSalary", "attendance.view", "timetable.view", "periods.view", "classes.view"]
+            .every((permission) => permissions.includes(permission)) ||
+          meta?.get?.("initialSyncFor") !== `${server?.serverUrl?.()}|${schoolId}`) return null;
+
+      const [year, month] = periodMonth.split("-").map(Number);
+      const end = Date.UTC(year, month, 0, 23, 59, 59, 999);
+      const structures = docs.find("salaryStructure", {
+        schoolId, deletedAt: null, payType: "hourly",
+      }).filter((row) => {
+        const from = Date.parse(row.effectiveFrom);
+        const until = row.effectiveTo == null ? null : Date.parse(row.effectiveTo);
+        return Number.isFinite(from) && from <= end &&
+          (until === null || (Number.isFinite(until) && until >= end));
+      });
+      const ids = [...new Set(structures.map((row) => String(row.userId)))];
+      const slots = docs.find("timetableSlot", {
+        schoolId, teacherId: { in: ids }, deletedAt: null,
+      });
+      const periods = docs.find("period", { schoolId, deletedAt: null })
+        .filter((row) => row.isActive !== false && row.isBreak !== true);
+      const periodById = new Map(periods.map((row) => [String(row._id), row]));
+      const classIds = [...new Set(slots.map((row) => String(row.classId)))];
+      const liveClasses = new Set(docs.find("class", { schoolId, _id: { in: classIds }, deletedAt: null })
+        .filter((row) => row.isActive !== false).map((row) => String(row._id)));
+      const week = new Map();
+
+      for (const slot of slots) {
+        const period = periodById.get(String(slot.periodId));
+        if (!period || !liveClasses.has(String(slot.classId))) continue;
+        const teacherId = String(slot.teacherId);
+        if (!week.has(teacherId)) week.set(teacherId, new Map());
+        const days = week.get(teacherId);
+        if (!days.has(slot.dayOfWeek)) days.set(slot.dayOfWeek, new Map());
+        days.get(slot.dayOfWeek).set(String(slot.periodId), {
+          startTime: period.startTime,
+        });
+      }
+
+      const monthPrefix = `${periodMonth}-`;
+      const records = docs.find("teacherAttendance", {
+        schoolId, teacherId: { in: ids }, status: { in: ["present", "late"] },
+      }).filter((row) => String(row.date ?? "").startsWith(monthPrefix));
+      const taught = new Map();
+      for (const record of records) {
+        const dayPeriods = [...(week.get(String(record.teacherId))?.get(dayCodeFor(record.date))?.values() ?? [])];
+        let periodsTaught = dayPeriods.length;
+        if (record.status === "late" && typeof record.checkInTime === "string") {
+          const match = record.checkInTime.trim().match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+          const hour = match ? Number(match[1]) : NaN;
+          const minute = match ? Number(match[2]) : NaN;
+          if (match && hour <= 23 && minute <= 59) {
+            const arrived = hour * 60 + minute;
+            periodsTaught = dayPeriods.filter(({ startTime }) => {
+              if (typeof startTime !== "string") return false;
+              const start = startTime.trim().match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+              const h = start ? Number(start[1]) : NaN;
+              const m = start ? Number(start[2]) : NaN;
+              return Boolean(start && h <= 23 && m <= 59 && h * 60 + m >= arrived);
+            }).length;
+          }
+        }
+        if (!periodsTaught) continue;
+        const current = taught.get(String(record.teacherId)) ?? { periods: 0, days: 0 };
+        current.periods += periodsTaught;
+        current.days += 1;
+        taught.set(String(record.teacherId), current);
+      }
+
+      const data = structures.map((structure) => {
+        const result = taught.get(String(structure.userId));
+        const periods = result?.periods ?? 0;
+        return {
+          userId: String(structure.userId),
+          hourlyRate: structure.baseAmount,
+          periods,
+          hours: periods,
+          daysWorked: result?.days ?? 0,
+          estimatedPay: Math.round(structure.baseAmount * periods),
+        };
+      });
+      return ok({ count: data.length, data });
+    },
+  },
+
   {
     route: "GET /api/finance/payroll",
     handler: ({ query }, { docs }) => {
@@ -283,3 +377,14 @@ module.exports = [
     },
   },
 ];
+
+const { guardReads } = require("./readPermissions");
+
+guardReads(module.exports, {
+  "GET /api/finance/payroll": { permissions: ["payroll.view"] },
+  "GET /api/finance/payroll/:runId": { permissions: ["payroll.view"] },
+  "GET /api/finance/staff": { permissions: ["payroll.view"] },
+});
+guardReads(module.exports, {
+  "GET /api/finance/salary-structures": { permissions: ["payroll.view"] },
+}, { ownWrites: ["/api/finance/salary-structures"] });

@@ -95,6 +95,8 @@ const main = () => {
   check("a document comes back", docs.get("student", "stu-1")?.studentName, "Ada Nkeng");
   check("and is not marked pending when it came from the server",
     docs.get("student", "stu-1")?._pending, false);
+  check("server baseline is the stored document",
+    docs.base("student", "stu-1")?.updatedAt, "2026-08-01T10:00:00.000Z");
   check("a document that was never stored is null",
     docs.get("student", "nobody"), null);
 
@@ -117,6 +119,13 @@ const main = () => {
   check("the same id twice is one row", docs.count("student"), 2);
   check("and holds the newer version",
     docs.get("student", "stu-1").studentName, "Ada Nkeng-Fomba");
+  docs.put("student", {
+    ...docs.get("student", "stu-1"),
+    studentName: "Local edit", updatedAt: "2026-08-02T10:00:00.000Z",
+  }, { pending: true });
+  check("a pending edit retains its server baseline",
+    docs.base("student", "stu-1")?.updatedAt, "2026-08-01T10:00:00.000Z");
+  docs.restore("student", "stu-1");
 
   // ═══════════════════════════════════════════════════════════════════════
   console.log("--- filters ---");
@@ -270,12 +279,31 @@ const main = () => {
   check("and is stable — receipt numbers already issued must keep meaning",
     m.deviceCode(), code);
 
+  console.log("--- each server has its own offline mirror ---");
+  docs.setServerUrl("https://school-a.example");
+  docs.put("class", { _id: "shared-id", name: "School A class" });
+  docs.setServerUrl("https://school-b.example");
+  check("server B cannot read server A's cached document",
+    docs.get("class", "shared-id"), null);
+  docs.put("class", { _id: "shared-id", name: "School B class" });
+  check("direct aggregate queries use the active server view",
+    docs.sql("SELECT json_extract(json, '$.name') AS name FROM docs WHERE collection='class' AND id='shared-id'")[0]?.name,
+    "School B class");
+  docs.setServerUrl("https://school-a.example");
+  check("switching back restores server A's offline document",
+    docs.get("class", "shared-id")?.name, "School A class");
+  docs.setServerUrl("");
+
   // ═══════════════════════════════════════════════════════════════════════
   console.log("--- and all of it survives a restart ---");
 
   db.close();
   db = store.open(file);
-  docs = store.documents(db);
+  docs = store.documents(db, { serverUrl: () => "https://school-a.example" });
+  check("server A's mirror survives restart", docs.get("class", "shared-id")?.name, "School A class");
+  docs.setServerUrl("https://school-b.example");
+  check("server B's separate mirror survives restart", docs.get("class", "shared-id")?.name, "School B class");
+  docs.setServerUrl("");
 
   check("documents are still there", docs.count("feeCharge"), 5);
   check("with their contents", docs.get("student", "stu-1").studentName, "Ada Nkeng-Fomba");

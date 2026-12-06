@@ -17,16 +17,38 @@ import api          from "./api";
 const cacheKey = (schoolId, academicYear) => `academicTerms:${schoolId}:${academicYear}`;
 
 /**
- * The structure's terms as [{ number, name }], in number order; null if the
- * structure has none. Exam.term is a number 1–3, so anything else is dropped.
+ * The structure's terms as [{ number, name, sequences: [{ number, name }] }],
+ * in number order; null if the structure has none. Exam.term is a number 1–3
+ * and Exam.sequenceNumber 1–6, so anything else is dropped.
  */
+const named = (x) => (typeof x?.name === "string" ? x.name.trim() : "");
+
 export const termsOfStructure = (structure) => {
   const terms = Array.isArray(structure?.terms) ? structure.terms : [];
   const out = terms
-    .map((term) => ({ number: Number(term?.number), name: typeof term?.name === "string" ? term.name.trim() : "" }))
+    .map((term) => ({
+      number: Number(term?.number),
+      name:   named(term),
+      sequences: (Array.isArray(term?.sequences) ? term.sequences : [])
+        .map((sq) => ({ number: Number(sq?.number), name: named(sq) }))
+        .filter((sq) => Number.isInteger(sq.number) && sq.number >= 1 && sq.number <= 6)
+        .sort((a, b) => a.number - b.number),
+    }))
     .filter((term) => Number.isInteger(term.number) && term.number >= 1 && term.number <= 3)
     .sort((a, b) => a.number - b.number);
   return out.length ? out : null;
+};
+
+/**
+ * The fixed sequences of a term when the school's structure names none:
+ * two per term (1–2, 3–4, 5–6), the same set web falls back to
+ * (web SEQUENCE_MAP).
+ */
+export const fallbackSequencesOf = (term) => {
+  const n = Number(term);
+  return Number.isInteger(n) && n >= 1 && n <= 3
+    ? [2 * n - 1, 2 * n].map((number) => ({ number, name: "" }))
+    : [];
 };
 
 export const fetchAcademicTerms = async (schoolId, academicYear) => {

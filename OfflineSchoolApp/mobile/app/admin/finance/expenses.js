@@ -331,13 +331,19 @@ export default function ExpensesScreen() {
           {expenses.length === 0 ? (
             <Text style={styles.empty}>{t("expenses.none")}</Text>
           ) : (
-            expenses.map((e) => (
+            expenses.map((e) => {
+              // As on web: awaiting approval or rejected is struck through
+              // and badged, is not in the total, and cannot be voided.
+              const waiting  = e.status === "pending";
+              const refused  = e.status === "rejected";
+              const excluded = Boolean(e.voidedAt) || waiting || refused;
+              return (
               <View
                 key={e._id}
                 style={[
                   styles.line,
                   styles.lineEdge,
-                  { borderLeftColor: e.voidedAt ? ACCENT.red.base : ACCENT[categoryAccent(labelFor(e.categoryId))].base },
+                  { borderLeftColor: e.voidedAt || refused ? ACCENT.red.base : ACCENT[categoryAccent(labelFor(e.categoryId))].base },
                 ]}
               >
                 <View style={{ flex: 1, minWidth: 0 }}>
@@ -362,7 +368,7 @@ export default function ExpensesScreen() {
                 <Text
                   style={[
                     styles.lineAmount,
-                    e.voidedAt && styles.lineAmountVoid,
+                    excluded && styles.lineAmountVoid,
                   ]}
                 >
                   {formatMoney(e.amount)}
@@ -370,6 +376,10 @@ export default function ExpensesScreen() {
 
                 {e.voidedAt ? (
                   <Badge label={t("expenses.voided")} tone="error" textStyle={styles.voidTag} />
+                ) : waiting ? (
+                  <Badge label={t("expenses.awaitingApproval")} tone="warning" textStyle={styles.voidTag} />
+                ) : refused ? (
+                  <Badge label={t("expenses.rejected")} tone="error" textStyle={styles.voidTag} />
                 ) : (
                   <TouchableOpacity onPress={() => askUndo(e)} hitSlop={8}>
                     <Ionicons
@@ -380,7 +390,8 @@ export default function ExpensesScreen() {
                   </TouchableOpacity>
                 )}
               </View>
-            ))
+              );
+            })
           )}
         </View>
       </ScrollView>

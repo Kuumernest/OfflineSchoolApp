@@ -117,7 +117,7 @@ const historyFor = (docs, schoolId, studentIds) => {
   return academicOrder.orderPublishedHistory(summaries, exams);
 };
 
-module.exports = [
+const handlers = [
   {
     /*
      * GET /api/insights/class/:classId
@@ -273,3 +273,6 @@ module.exports = [
     },
   },
 ];
+
+handlers.historyFor = historyFor;
+module.exports = handlers;

@@ -23,7 +23,7 @@ function unsentCopy(row, now = new Date()) {
     savedAt:     now.toISOString(),
     queuedAt:    row.created_at ?? null,
     request:     { method: row.method, path: row.path, body },
-    refused:     { status: row.last_status ?? null, message: row.last_error ?? null },
+    refused:     { status: row.last_status ?? null, code: row.last_code ?? null, message: row.last_error ?? null },
     record:      row.collection ? { collection: row.collection, id: row.doc_id ?? null } : null,
   };
 }

@@ -38,12 +38,14 @@ import GateStatusPill     from "../../../src/components/gate/GateStatusPill";
 import StudentPhoto       from "../../../src/components/StudentPhoto";
 import { isStale }        from "../../../src/components/gate/gateRules";
 import { useIsOnline }    from "../../../src/hooks/useNeedsInternet";
-import { formatTime }     from "../../../src/i18n/format";
+import { formatTime, formatDateTime } from "../../../src/i18n/format";
 import { useTranslation } from "../../../src/i18n/useTranslation";
 import { useAuthStore }   from "../../../src/store/auth.store";
 import { errorText } from "../../../src/utils/appError";
 import { COLORS, ACCENT, SEMANTIC } from "../../../src/theme/colors";
 import { HeaderIcon, IconSquare } from "../../../src/components/Tinted";
+import GateAuthorizationPanel from "../../../src/components/gate/GateAuthorizationPanel";
+import { canAuthorizeGate, canScanGate } from "../../../src/utils/gatePermissions";
 
 const C = {
   primary:   ACCENT.green.solid,
@@ -62,10 +64,86 @@ const C = {
   canvas:    COLORS.page,
 };
 
+/** Web's direction picker (GatePage.tsx:420-440): automatic, or forced in / out. */
+const DIRECTIONS = [
+  { key: "auto", labelKey: "gateMore.direction.auto", icon: "swap-vertical-outline" },
+  { key: "in",   labelKey: "gateMore.direction.in",   icon: "log-in-outline" },
+  { key: "out",  labelKey: "gateMore.direction.out",  icon: "log-out-outline" },
+];
+
+/** Web refreshes the server's list every minute (GatePage.tsx:59). */
+const HISTORY_EVERY_MS = 60_000;
+
+/** The time alone for today's passages, the date too for older ones. */
+const whenOf = (at) => {
+  const d = new Date(at);
+  return GateService.dayKey(d) === GateService.dayKey() ? formatTime(at) : formatDateTime(at);
+};
+
+/**
+ * Web's HistoryPanel (web/src/pages/gate/HistoryPanel.tsx:41-69): the
+ * server's last passages (GET /gate/history), with this phone's unsent scans
+ * on top marked as waiting. A scan the server already has shows once, as the
+ * server's.
+ */
+const mergeHistory = (serverRows, localEvents) => {
+  const fromServer = (serverRows ?? []).map((r) => ({
+    id:        String(r._id),
+    name:      r.studentName ?? null,
+    at:        r.at,
+    direction: r.direction ?? null,
+    method:    r.method ?? "card",
+    status:    r.serverVerification?.status ?? r.verification?.status ?? null,
+    waiting:   false,
+    voided:    Boolean(r.voided),
+  }));
+  const ids = new Set(fromServer.map((r) => r.id));
+  const fromPhone = (localEvents ?? []).filter((e) => !e.isSynced && !ids.has(String(e.id))).map((e) => ({
+    id:        String(e.id),
+    name:      e.studentName ?? null,
+    at:        e.at,
+    direction: e.direction ?? null,
+    method:    e.method ?? "card",
+    status:    e.verificationStatus ?? null,
+    waiting:   true,
+    voided:    false,
+  }));
+  return [...fromPhone, ...fromServer].sort((a, b) => new Date(b.at) - new Date(a.at));
+};
+
 /** How long the result banner stays before the scanner is armed again. */
 const RESULT_MS = 1800;
 
+/**
+ * The gate.scan half, checked here as web does (GatePage.tsx:65-78): the route
+ * is reachable from the admin section and from the teacher section
+ * (app/teacher/gate/index.js), and a school can take the gate away from a
+ * role, so the role alone does not decide it. The server enforces it too
+ * (gate.routes.js:34, router.use(requirePermission) on gate.scan).
+ */
 export default function GateScannerScreen() {
+  const canScan = useAuthStore(() => canScanGate());
+  // A list stored before an administrator granted the gate: re-read it.
+  useEffect(() => { if (!canScan) useAuthStore.getState().revalidateUser(); }, [canScan]);
+  return canScan ? <GateScreen /> : <NoGateAccess />;
+}
+
+function NoGateAccess() {
+  const router = useRouter();
+  const { t }  = useTranslation();
+  return (
+    <View style={styles.centre}>
+      <IconSquare icon="shield-outline" accent="amber" size={56} radius={16} />
+      <Text style={styles.permTitle}>{t("gateMore.noAccessTitle")}</Text>
+      <Text style={styles.permBody}>{t("gateMore.noAccess")}</Text>
+      <TouchableOpacity onPress={() => router.back()} style={{ marginTop: 14 }}>
+        <Text style={styles.link}>{t("common.back")}</Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
+
+function GateScreen() {
   const router   = useRouter();
   const { t }    = useTranslation();
   const schoolId = useAuthStore((s) => s.user?.schoolId ?? "");
@@ -86,7 +164,22 @@ export default function GateScannerScreen() {
   // A selector, so the screen re-renders when the list changes.
   const verify = useAuthStore(() => GateSnapshot.canVerify());
   useEffect(() => { useAuthStore.getState().revalidateUser(); }, []);
+  // Gate passes: administrators, not delegable (web GatePage.tsx:104,
+  // utils/gatePermissions.js).
+  const canAuthorize = useAuthStore(() => canAuthorizeGate());
+  // While a gate-pass form is open the camera records nothing: a card passing
+  // the lens must not replace the pupil whose pass is being written.
+  const formOpen = useRef(false);
+  const onFormOpen = useCallback((open) => { formOpen.current = open; }, []);
   const [meta, setMeta]       = useState(null);
+  // "auto" | "in" | "out". Kept for the session, like web's (GatePage.tsx:154):
+  // a teacher on the afternoon gate sets "out" once.
+  const [direction, setDirection] = useState("auto");
+  // The bottom list: "today" (this phone's log) or "server" (GET /gate/history).
+  const [logTab, setLogTab]   = useState("today");
+  const [remote, setRemote]   = useState(null);     // rows, or null before the first answer
+  const [remoteFailed, setRemoteFailed] = useState(false);
+  const [remoteLoading, setRemoteLoading] = useState(false);
   // The verification card: stays until closed or replaced by the next scan.
   const [card, setCard]       = useState(null);
   const [recording, setRecording] = useState(false);
@@ -104,6 +197,25 @@ export default function GateScannerScreen() {
   const refreshLog = useCallback(async () => {
     setLog(await GateService.todayLocal());
   }, []);
+
+  const refreshRemote = useCallback(async () => {
+    if (!schoolId) return;
+    setRemoteLoading(true);
+    const rows = await GateSnapshot.remoteHistory({ schoolId, limit: 30 });
+    setRemoteLoading(false);
+    if (rows === null) { setRemoteFailed(true); return; }
+    setRemoteFailed(false);
+    setRemote(rows);
+  }, [schoolId]);
+
+  // While the server tab is open and there is signal: now, then every minute.
+  useEffect(() => {
+    if (logTab !== "server") return undefined;
+    if (!isOnline) { setRemoteFailed(true); return undefined; }
+    refreshRemote();
+    const timer = setInterval(refreshRemote, HISTORY_EVERY_MS);
+    return () => clearInterval(timer);
+  }, [logTab, isOnline, refreshRemote]);
 
   const refreshMeta = useCallback(async () => {
     if (!verify) return;
@@ -222,7 +334,7 @@ export default function GateScannerScreen() {
     const known = (await GateSnapshot.findById(student.student_id)) ?? student;
     const [verification, next] = await Promise.all([
       verify ? GateSnapshot.verifyLocal(known.student_id) : null,
-      GateService.nextDirection(known.student_id),
+      GateService.nextDirection(known.student_id, direction),
     ]);
     if (cardSeq.current !== seq) return;
     setCard({
@@ -230,7 +342,7 @@ export default function GateScannerScreen() {
       passage: null, verifying: false, feeUnavailable: initialFeeReason(verification),
     });
     upgradeFromServer(seq, known.student_id);
-  }, [verify, upgradeFromServer, initialFeeReason]);
+  }, [verify, upgradeFromServer, initialFeeReason, direction]);
 
   const recordManual = useCallback(async () => {
     if (!card?.manual || recording) return;
@@ -243,6 +355,7 @@ export default function GateScannerScreen() {
         // it has arrived, the device's otherwise.
         // (The server keeps it only from an account that may see fees.)
         verification: card.verification ?? null,
+        direction,
       });
       if (!r.ok) return;
       Haptics.notificationAsync(
@@ -267,14 +380,20 @@ export default function GateScannerScreen() {
     } finally {
       setRecording(false);
     }
-  }, [card, recording, schoolId, refreshLog, t]);
+  }, [card, recording, schoolId, refreshLog, t, direction]);
+
+  /** After a pass is issued or revoked: fresh snapshot, fresh answer (web GatePage.tsx:325-340). */
+  const onAuthorizationChanged = useCallback(async (studentId) => {
+    try { await pullSnapshot(); } catch { /* the stored snapshot stands */ }
+    if (card && card.student?.student_id === studentId) upgradeFromServer(card.seq, studentId);
+  }, [pullSnapshot, card, upgradeFromServer]);
 
   const onScan = useCallback(async ({ data }) => {
-    if (busy.current) return;
+    if (busy.current || formOpen.current) return;
     busy.current = true;
 
     try {
-      const r = await GateService.scan({ schoolId, token: data });
+      const r = await GateService.scan({ schoolId, token: data, direction });
 
       // The next scan replaces whatever card is open — the child in front
       // of the operator is the one that matters.
@@ -323,7 +442,7 @@ export default function GateScannerScreen() {
       // result before the next child's card replaces it.
       setTimeout(() => { busy.current = false; setResult(null); }, RESULT_MS);
     }
-  }, [schoolId, refreshLog, t, upgradeFromServer, initialFeeReason]);
+  }, [schoolId, refreshLog, t, upgradeFromServer, initialFeeReason, direction]);
 
   if (!permission) {
     return <View style={styles.centre}><ActivityIndicator color={C.primary} /></View>;
@@ -425,6 +544,26 @@ export default function GateScannerScreen() {
         ) : null}
       </View>
 
+      <View style={styles.dirBar} accessibilityRole="radiogroup" accessibilityLabel={t("gateMore.directionLabel")}>
+        <Text style={styles.dirLabel}>{t("gateMore.directionLabel")}</Text>
+        {DIRECTIONS.map((d) => {
+          const on = direction === d.key;
+          return (
+            <TouchableOpacity
+              key={d.key}
+              onPress={() => setDirection(d.key)}
+              style={[styles.dirChip, on && styles.dirChipOn]}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: on }}
+              activeOpacity={0.7}
+            >
+              <Ionicons name={d.icon} size={13} color={on ? ACCENT.green.deep : COLORS.textSecondary} />
+              <Text style={[styles.dirChipText, on && styles.dirChipTextOn]}>{t(d.labelKey)}</Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+
       <View style={styles.cameraWrap}>
         <CameraView
           style={StyleSheet.absoluteFill}
@@ -458,10 +597,24 @@ export default function GateScannerScreen() {
               verifying={card.verifying}
               onClose={closeCard}
               onRecord={card.manual ? recordManual : undefined}
-              recordLabel={card.next?.direction === "out" ? t("gate.recordOut") : t("gate.recordIn")}
+              recordLabel={
+                (!card.next?.duplicate && direction !== "auto" ? direction : card.next?.direction) === "out"
+                  ? t("gate.recordOut") : t("gate.recordIn")
+              }
               recordDisabled={card.next?.duplicate === true}
               recordNote={card.next?.duplicate ? t("gate.recordedRecently") : null}
               recording={recording}
+              footer={verify && canAuthorize && card.student?.student_id ? (
+                <GateAuthorizationPanel
+                  key={card.student.student_id}
+                  schoolId={schoolId}
+                  studentId={card.student.student_id}
+                  studentName={card.student.student_name ?? null}
+                  isOnline={isOnline}
+                  onChanged={onAuthorizationChanged}
+                  onEditingChange={onFormOpen}
+                />
+              ) : null}
             />
           </View>
         )}
@@ -513,8 +666,67 @@ export default function GateScannerScreen() {
       </View>
 
       <View style={styles.logWrap}>
-        <Text style={styles.logTitle}>{t("gate.recent")}</Text>
-        {!ready ? (
+        <View style={styles.logTabs}>
+          {[
+            { key: "today",  labelKey: "gate.recent" },
+            { key: "server", labelKey: "gateMore.history.title" },
+          ].map((tab) => (
+            <TouchableOpacity
+              key={tab.key}
+              onPress={() => setLogTab(tab.key)}
+              style={[styles.logTab, logTab === tab.key && styles.logTabOn]}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: logTab === tab.key }}
+            >
+              <Text style={[styles.logTitle, logTab !== tab.key && styles.logTitleOff]}>{t(tab.labelKey)}</Text>
+            </TouchableOpacity>
+          ))}
+          {logTab === "server" && remoteLoading ? <ActivityIndicator size="small" color={C.primary} /> : null}
+        </View>
+        {logTab === "server" ? (
+          <>
+            {remoteFailed && <Text style={styles.historyNote}>{t("gateMore.history.offline")}</Text>}
+            {(() => {
+              const rows = mergeHistory(remote, log.events);
+              if (rows.length === 0) {
+                return <Text style={styles.empty}>{remote === null && !remoteFailed ? t("common.loading") : t("gateMore.history.empty")}</Text>;
+              }
+              return (
+                <ScrollView>
+                  {rows.map((r) => (
+                    <View
+                      key={r.id}
+                      style={[
+                        styles.row,
+                        { borderLeftColor: r.direction === "out" ? ACCENT.amber.base : r.direction === "in" ? ACCENT.green.base : COLORS.border },
+                        r.voided && { opacity: 0.6 },
+                      ]}
+                    >
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text style={styles.rowName} numberOfLines={1}>{r.name || t("gate.unknownStudent")}</Text>
+                        <Text style={styles.historyMeta} numberOfLines={1}>
+                          {[
+                            whenOf(r.at),
+                            r.direction === "out" ? t("gateMore.dirOut") : r.direction === "in" ? t("gateMore.dirIn") : t("gateMore.dirLater"),
+                            r.method === "manual" ? t("gate.methodManual") : t("gate.methodCard"),
+                            r.voided ? t("gateMore.history.voided") : null,
+                          ].filter(Boolean).join(" · ")}
+                        </Text>
+                      </View>
+                      {verify && r.status ? <GateStatusPill status={r.status} short /> : null}
+                      <Ionicons
+                        name={r.waiting ? "cloud-upload-outline" : "cloud-done-outline"}
+                        size={14}
+                        color={r.waiting ? C.out : COLORS.textSubtle}
+                        accessibilityLabel={r.waiting ? t("gateMore.history.waiting") : t("gateMore.history.synced")}
+                      />
+                    </View>
+                  ))}
+                </ScrollView>
+              );
+            })()}
+          </>
+        ) : !ready ? (
           <ActivityIndicator color={C.primary} style={{ marginTop: 12 }} />
         ) : log.events.length === 0 ? (
           <Text style={styles.empty}>{t("gate.noScans")}</Text>
@@ -583,6 +795,21 @@ const styles = StyleSheet.create({
 
   cameraWrap: { flex: 1, position: "relative", overflow: "hidden" },
 
+  dirBar: {
+    flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap",
+    paddingHorizontal: 14, paddingVertical: 6,
+    backgroundColor: COLORS.surface, borderBottomWidth: 1, borderBottomColor: COLORS.border,
+  },
+  dirLabel:      { fontSize: 12, color: COLORS.textSecondary, marginRight: 2 },
+  dirChip:       {
+    flexDirection: "row", alignItems: "center", gap: 4,
+    paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999,
+    borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.surface,
+  },
+  dirChipOn:     { borderColor: ACCENT.green.base, backgroundColor: ACCENT.green.wash },
+  dirChipText:   { fontSize: 12, fontWeight: "600", color: COLORS.textSecondary },
+  dirChipTextOn: { color: ACCENT.green.deep },
+
   fresh: {
     flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 12,
     paddingHorizontal: 16, paddingVertical: 6,
@@ -635,6 +862,12 @@ const styles = StyleSheet.create({
     borderTopWidth: 1, borderTopColor: C.line, padding: 14,
   },
   logTitle: { fontSize: 12, fontWeight: "700", color: ACCENT.green.deep, textTransform: "uppercase", letterSpacing: 0.6 },
+  logTitleOff: { color: COLORS.textSecondary },
+  logTabs:  { flexDirection: "row", alignItems: "center", gap: 14 },
+  logTab:   { paddingBottom: 4, borderBottomWidth: 2, borderBottomColor: "transparent" },
+  logTabOn: { borderBottomColor: ACCENT.green.base },
+  historyNote: { marginTop: 6, fontSize: 11, color: SEMANTIC.warning.text },
+  historyMeta: { marginTop: 2, fontSize: 11, color: COLORS.textSecondary },
   empty:    { marginTop: 12, fontSize: 13, color: COLORS.textSecondary },
 
   row: {

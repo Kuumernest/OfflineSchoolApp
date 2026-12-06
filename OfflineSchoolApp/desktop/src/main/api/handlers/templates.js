@@ -43,6 +43,9 @@
  * whole document because that is what the server sends.
  */
 
+const { SECTIONS } = require("../../../../../shared/reportSections");
+const { PRESET_DESCRIPTORS } = require("../../../../../shared/reportPresets");
+
 const ok = (payload) => ({ status: 200, data: { success: true, ...payload } });
 
 /** The name POST /seed-default recognises its own row by. Exactly this string. */
@@ -65,6 +68,11 @@ const resolveSchoolId = (session, provided) => {
 /** The router's single guard. Without it there is nothing to answer with. */
 const mayManage = (session) =>
   Array.isArray(session?.permissions) && session.permissions.includes("reports.manage");
+
+const syncedForScope = (meta, server, schoolId) =>
+  typeof meta?.get === "function" &&
+  typeof server?.serverUrl === "function" &&
+  meta.get("initialSyncFor") === `${server.serverUrl()}|${schoolId}`;
 
 /**
  * One template, as findOne({ _id, schoolId, deletedAt: null }) would find it.
@@ -115,6 +123,57 @@ const listOrder = (rows) => {
 };
 
 module.exports = [
+  {
+    route: "GET /api/templates/sections",
+
+    /**
+     * The catalogue is pure shared data; no school-specific or server-only
+     * state is involved. Keep this before /:id, which would otherwise capture
+     * "sections" and decline before the dispatcher could reach this handler.
+     */
+    handler: (_req, { session }) => {
+      if (!mayManage(session)) return null;
+
+      return ok({
+        sections: SECTIONS.map(({ id, label, description }) => ({
+          id, label, description, default: true,
+        })),
+      });
+    },
+  },
+
+  {
+    route: "GET /api/templates/presets",
+
+    /**
+     * Preset labels are shared with the server; the current default template
+     * is in the reports.manage mirror.
+     */
+    handler: ({ query }, { docs, session, meta, server }) => {
+      if (!mayManage(session)) return null;
+
+      const schoolId = resolveSchoolId(session, query.schoolId);
+      if (!schoolId || !syncedForScope(meta, server, schoolId)) return null;
+
+      const defaults = docs.find("reportTemplate", {
+        schoolId,
+        isDefault: true,
+        deletedAt: null,
+      });
+      if (defaults.length > 1) return null;
+
+      const current = defaults[0] ?? null;
+      return ok({
+        presets: PRESET_DESCRIPTORS.map(({ id, name, description }) => ({
+          id, name, description, inUse: current?.name === name,
+        })),
+        custom: current && !PRESET_DESCRIPTORS.some((preset) => preset.name === current.name)
+          ? current.name
+          : null,
+      });
+    },
+  },
+
   {
     route: "GET /api/templates",
 

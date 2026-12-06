@@ -320,3 +320,12 @@ module.exports = [
     },
   }] : []),
 ];
+
+const { guardReads } = require("./readPermissions");
+
+guardReads(module.exports, {
+  "GET /api/admin/teachers/stats": { permissions: ["dashboard.view"] },
+  "GET /api/admin/teachers": { permissions: ["teachers.view"] },
+  "GET /api/admin/teachers/:id": { permissions: ["teachers.view"] },
+  "GET /api/admin/teacher-assignments": { permissions: ["teachers.manage"] },
+});

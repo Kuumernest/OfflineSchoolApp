@@ -72,4 +72,7 @@ subjectSchema.index(
 // and a deleted id cannot be recreated (db/plugins/syncTombstones.js).
 subjectSchema.plugin(require("../plugins/syncTombstones"), { entity: "subject" });
 
+// Lists its rows a write request changed in the answer (db/plugins/syncVersions.js).
+subjectSchema.plugin(require("../plugins/syncVersions"), { entity: "subject" });
+
 module.exports = mongoose.models.Subject || mongoose.model("Subject", subjectSchema);

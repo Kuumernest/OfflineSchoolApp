@@ -14,6 +14,7 @@
  */
 
 const { DEFAULT_TEMPLATE_HTML, DEFAULT_TEMPLATE_CSS } = require("./defaultReportTemplate");
+const { PRESET_DESCRIPTORS } = require("../../../shared/reportPresets");
 
 const COMPACT_CSS = `
   /* ── Compact: one page, tighter spacing ─────────────── */
@@ -39,17 +40,15 @@ const CLEAR_CSS = `
   .subjects-table tr:nth-child(even) { background: #f3f4f6; }
 `;
 
-const PRESETS = Object.freeze([
-  { id: "classic", name: "Classic report card",
-    description: "The standard card: official header, blue title band, full subject table.",
-    css: DEFAULT_TEMPLATE_CSS },
-  { id: "compact", name: "Compact report card",
-    description: "The same card in smaller type and tighter spacing, to fit a long subject list on one page.",
-    css: DEFAULT_TEMPLATE_CSS + COMPACT_CSS },
-  { id: "clear", name: "Clear report card",
-    description: "Larger type and black-and-white bands — easiest to read and to photocopy.",
-    css: DEFAULT_TEMPLATE_CSS + CLEAR_CSS },
-]);
+const CSS_BY_ID = {
+  classic: DEFAULT_TEMPLATE_CSS,
+  compact: DEFAULT_TEMPLATE_CSS + COMPACT_CSS,
+  clear: DEFAULT_TEMPLATE_CSS + CLEAR_CSS,
+};
+const PRESETS = Object.freeze(PRESET_DESCRIPTORS.map((preset) => Object.freeze({
+  ...preset,
+  css: CSS_BY_ID[preset.id],
+})));
 
 const presetById = (id) => PRESETS.find((p) => p.id === id) ?? null;
 

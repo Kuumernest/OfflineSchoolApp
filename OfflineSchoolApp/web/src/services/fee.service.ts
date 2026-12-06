@@ -224,8 +224,8 @@ export interface ReminderCandidate {
   daysOverdue:    number;
   /** Whether a message can actually reach this family. */
   reachable:      boolean;
-  /** Already reminded inside the cooldown, so sending would skip them. */
-  recentlyReminded: boolean;
+  /** null offline: notification history is not part of the local mirror. */
+  recentlyReminded: boolean | null;
 }
 
 export interface PenaltyCandidate {
@@ -301,7 +301,7 @@ export async function fetchOutstanding(
     totalOutstanding: number;
     overdueTotal?:    number;
     overdueCount?:    number;
-    overdueFamilies?: number;
+    overdueFamilies?: number | null;
     data: OutstandingRow[];
   };
   return {
@@ -309,7 +309,8 @@ export async function fetchOutstanding(
     totalOutstanding: body.totalOutstanding ?? 0,
     overdueTotal:     body.overdueTotal ?? 0,
     overdueCount:     body.overdueCount ?? 0,
-    overdueFamilies:  body.overdueFamilies ?? 0,
+    // null from the desktop offline: siblings cannot be grouped there.
+    overdueFamilies:  body.overdueFamilies ?? null,
     rows:             body.data ?? [],
   };
 }
@@ -353,3 +354,15 @@ export async function fetchUnconfirmedPaymentIds(): Promise<string[]> {
     .filter((e) => e.collection === "feePayment" && String(e.method).toUpperCase() === "POST" && e.doc_id)
     .map((e) => String(e.doc_id));
 }
+
+/**
+ * The reference a provisional receipt carries, from the payment id: P-1A2B3C4D.
+ * The phone shows it on an unconfirmed row (mobile/app/admin/fees/
+ * [studentId].js:411-415) and the provisional paper prints it. A copy of
+ * shared/receipts.js:166 provisionalReference — that module is CommonJS, which
+ * the console cannot import — with the same rule.
+ */
+export const provisionalReference = (id: unknown): string | null => {
+  const hex = String(id ?? "").replace(/[^0-9a-fA-F]/g, "").slice(0, 8).toUpperCase();
+  return hex.length === 8 ? `P-${hex}` : null;
+};

@@ -12,7 +12,7 @@
  * is newer. Pushing first removes the question: by the time a page arrives, our
  * write has either been accepted — so the server's version IS the newer one and
  * taking it is correct — or refused, in which case it is sitting blocked in the
- * outbox and merge() leaves the local row alone.
+ * outbox, dependent writes stay held, and merge() leaves the local row alone.
  *
  * ── One cycle at a time ───────────────────────────────────────────────────
  *
@@ -48,6 +48,26 @@ const MAX_PAGES_PER_CYCLE = 40;
  * between each forty pages kept the screens half-filled for no reason.
  */
 const CONTINUE_INTERVAL_MS = 1_000;
+
+const findVersionedDocument = (value, id) => {
+  if (!id || !value || typeof value !== "object") return null;
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const found = findVersionedDocument(item, id);
+      if (found) return found;
+    }
+    return null;
+  }
+  if (String(value._id ?? value.id ?? "") === String(id ?? "") &&
+      typeof value.updatedAt === "string") {
+    return value;
+  }
+  for (const item of Object.values(value)) {
+    const found = findVersionedDocument(item, id);
+    if (found) return found;
+  }
+  return null;
+};
 
 /**
  * @param feedCollections  Optional. Leave it out — see the note in pull().
@@ -153,8 +173,9 @@ const engine = ({
   // ── PUSH ────────────────────────────────────────────────────────────────
 
   /**
-   * Send what is waiting, oldest first, stopping at the first thing that cannot
-   * go.
+   * Send what is waiting, oldest first. Permanent refusals hold dependent
+   * writes, while independent requests continue; transient failures stop the
+   * line until their retry is due.
    *
    * @returns {Promise<{sent:number, stopped:string|null}>}
    */
@@ -166,13 +187,70 @@ const engine = ({
     // different batch.
     for (;;) {
       // Only the signed-in account's requests. See migration 4 in db/schema.js.
-      const batch = queue.nextBatch(1, { userId: currentUser() });
-      if (!batch.length) return { sent, stopped: null };
+      const batch = queue.nextBatch(1, {
+        userId: currentUser(),
+        serverUrl: client.serverUrl(),
+      });
+      if (!batch.length) {
+        return {
+          sent,
+          stopped: queue.hasBlocked({ userId: currentUser(), serverUrl: client.serverUrl() })
+            ? "blocked"
+            : null,
+        };
+      }
 
       const item = batch[0];
 
       try {
         const answer = await client.replay(item);
+        const versionedDoc = findVersionedDocument(answer, item.doc_id);
+        if (versionedDoc?.updatedAt && typeof queue.advanceIfMatch === "function") {
+          queue.advanceIfMatch(item.seq, {
+            collection: item.collection,
+            docId: item.doc_id,
+            userId: item.user_id,
+            serverUrl: item.server_url,
+            updatedAt: versionedDoc.updatedAt,
+          });
+        }
+        // Every version-checked row the request changed as a side effect, as the
+        // server lists them (backend db/plugins/syncVersions.js): marks move
+        // their exam subject, a coefficient moves every exam subject of the
+        // subject, thresholds move the school. A later queued edit to any of
+        // them must carry the new version, or this machine's own edit comes
+        // back 412.
+        if (typeof queue.advanceIfMatch === "function" && Array.isArray(answer?.syncVersions)) {
+          for (const v of answer.syncVersions) {
+            if (!v?.collection || !v?._id || !v?.updatedAt) continue;
+            queue.advanceIfMatch(item.seq, {
+              collection: v.collection,
+              docId: v._id,
+              userId: item.user_id,
+              serverUrl: item.server_url,
+              updatedAt: v.updatedAt,
+            });
+          }
+        }
+
+        // Rows the request changed besides its own (setting a default template
+        // clears the old default): their new versions are in the answer too, and
+        // a later queued edit to one of them must carry it, or this machine's
+        // own edit comes back 412.
+        if (typeof queue.advanceIfMatch === "function") {
+          for (const extra of item.extraDocs ?? []) {
+            if (!extra?.collection || !extra?.docId) continue;
+            const version = findVersionedDocument(answer, extra.docId);
+            if (!version?.updatedAt) continue;
+            queue.advanceIfMatch(item.seq, {
+              collection: extra.collection,
+              docId: extra.docId,
+              userId: item.user_id,
+              serverUrl: item.server_url,
+              updatedAt: version.updatedAt,
+            });
+          }
+        }
 
         // The server has it. The local rows are no longer provisional.
         queue.markSent(item.seq);
@@ -251,11 +329,13 @@ const engine = ({
           // request that is simply still being processed.
           code:    err.code,
           message: err.message,
+          retryAfter: err.retryAfter,
         });
 
-        // Either way the queue does not move: a retry is not due yet, and a
-        // block is a full stop until somebody deals with it.
-        return { sent, stopped: decision === "blocked" ? "blocked" : "waiting" };
+        // A refusal is now visible in the queue, where dependent writes will
+        // remain held, while the next selection may find independent work.
+        if (decision === "blocked") continue;
+        return { sent, stopped: "waiting" };
       }
     }
   };
@@ -395,6 +475,8 @@ const engine = ({
         return status;
       }
 
+      queue.pinUnassignedToServer?.(client.serverUrl());
+
       // The last cycle could not reach the server. If this one can, the
       // connection is back — see the second push after the pull.
       const wasOffline = status.phase === "offline";
@@ -436,7 +518,10 @@ const engine = ({
       // belief is out of date. Bring those requests forward and push again,
       // once. Refused (blocked) and 5xx-backed-off requests are untouched —
       // see outbox.retryNetworkNow().
-      if (wasOffline && pushed.stopped !== "blocked" && queue.retryNetworkNow() > 0) {
+      if (wasOffline && queue.retryNetworkNow({
+        userId: currentUser(),
+        serverUrl: client.serverUrl(),
+      }) > 0) {
         publish({ phase: "pushing" });
         const again = await push();
         pushed.sent += again.sent;
@@ -522,13 +607,13 @@ const engine = ({
    */
   let rerun = null;
   const kick = async () => {
-    queue.retryNetworkNow();
+    queue.retryNetworkNow({ userId: currentUser(), serverUrl: client.serverUrl() });
     if (!running) return cycle();
     if (!rerun) {
       rerun = (async () => {
         while (running) await new Promise((r) => whenIdle.push(r));
         rerun = null;
-        queue.retryNetworkNow();
+        queue.retryNetworkNow({ userId: currentUser(), serverUrl: client.serverUrl() });
         return cycle();
       })();
     }
@@ -559,6 +644,12 @@ const engine = ({
     stop() {
       stopped = true;
       clearTimeout(timer);
+    },
+
+    async pause() {
+      stopped = true;
+      clearTimeout(timer);
+      if (running) await new Promise((resolve) => whenIdle.push(resolve));
     },
 
     status: () => ({ ...status, initialSync: initialSync(), lastSyncedAt: lastSyncedAt() }),

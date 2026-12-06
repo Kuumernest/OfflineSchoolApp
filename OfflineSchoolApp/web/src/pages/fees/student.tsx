@@ -32,13 +32,12 @@ import {
   fetchStudentAccount,
   recordPayment,
   reversePayment,
-  fetchReceiptHtml,
   fetchUnconfirmedPaymentIds,
+  provisionalReference,
 } from "@/services/fee.service";
 import { isDesktop } from "@/lib/offline/bridge";
-import { printHtml } from "@/print/document";
-import { useSingleFlight } from "@/hooks/useSingleFlight";
 import type { PaymentMethod } from "@/types/fees.types";
+import ReceiptDialog from "@/pages/fees/ReceiptDialog";
 import PaymentPlanPanel from "@/pages/fees/PaymentPlanPanel";
 import { useAttemptId } from "@/hooks/useAttemptId";
 
@@ -47,7 +46,7 @@ const METHODS: PaymentMethod[] = [
 ];
 
 export default function StudentFeeAccountPage() {
-  const { t, i18n } = useTranslation();
+  const { t }        = useTranslation();
   const fmt          = useFormat();
   const navigate     = useNavigate();
   const qc           = useQueryClient();
@@ -58,9 +57,11 @@ export default function StudentFeeAccountPage() {
   const year         = params.get("year") ?? "";
 
   const [payOpen, setPayOpen] = useState(false);
-  // One receipt at a time, and "Preparing…" on its row until the print
-  // dialog has it.
-  const receipts = useSingleFlight();
+  // The receipt open in the dialog — shown, printed or shared, as the phone
+  // offers (mobile/app/admin/fees/[studentId].js:158-170).
+  const [receiptFor, setReceiptFor] = useState<
+    { payment: { _id: string; receiptNo?: string | null }; provisional: boolean } | null
+  >(null);
   const [form, setForm] = useState({
     amount:    "",
     method:    "cash" as PaymentMethod,
@@ -107,20 +108,30 @@ export default function StudentFeeAccountPage() {
         reference:    form.reference.trim() || null,
         note:         form.note.trim() || null,
       };
-      return recordPayment({ _id: attemptId(payload), ...payload });
+      return recordPayment({ _id: attemptId.forAttempt(payload), ...payload });
     },
     onSuccess: async ({ payment }) => {
+      attemptId.created();
       // Recorded on this desktop and not yet on the server: the receipt that
       // can be printed now is provisional, and the bursar should know before
       // handing it over.
       const pending = isDesktop()
         && (await fetchUnconfirmedPaymentIds().catch(() => [] as string[])).includes(payment._id);
+      // As on the phone (mobile/app/admin/fees/[studentId].js:241-250): the
+      // provisional receipt is offered straight away — the parent is at the desk.
       toast({
         kind:    "success",
         title:   t("fees.recorded"),
         message: pending
           ? t("fees.recordedProvisional", { receiptNo: payment.receiptNo ?? "" })
           : payment.receiptNo ?? undefined,
+        ...(pending ? {
+          duration: 0,
+          action: {
+            label:   t("receiptW.provisionalTitle"),
+            onClick: () => setReceiptFor({ payment, provisional: true }),
+          },
+        } : {}),
       });
       setPayOpen(false);
       setForm({ amount: "", method: "cash", reference: "", note: "" });
@@ -139,16 +150,6 @@ export default function StudentFeeAccountPage() {
     },
     onError: (err) =>
       toast({ kind: "error", title: t("fees.reverseFailed"), message: getErrorMessage(err) }),
-  });
-
-  const printReceipt = (paymentId: string) => receipts.run(paymentId, async () => {
-    try {
-      const lang = i18n?.language?.startsWith("fr") ? "fr" : "en";
-      const html = await fetchReceiptHtml(paymentId, schoolId, lang);
-      await printHtml(html);
-    } catch (err) {
-      toast({ kind: "error", title: t("fees.receipt"), message: getErrorMessage(err) });
-    }
   });
 
   // Whole francs only. The server rejects anything else, but catching it here
@@ -321,6 +322,7 @@ export default function StudentFeeAccountPage() {
                 const isReversal = Boolean(p.reversesId);
                 const isReversed = Boolean(p.reversedById);
                 const provisional = unconfirmed.has(p._id);
+                const provRef     = provisional ? provisionalReference(p._id) : null;
                 return (
                   <Tr key={p._id}>
                     <Td className="font-medium text-ink">
@@ -328,6 +330,11 @@ export default function StudentFeeAccountPage() {
                       {provisional && (
                         <span className="ml-2 align-middle" title={t("fees.provisionalHint")}>
                           <Badge variant="warning">{t("fees.provisional")}</Badge>
+                        </span>
+                      )}
+                      {provRef && (
+                        <span className="block text-xs font-normal text-ink-muted">
+                          {t("receiptW.provisionalRef", { ref: provRef })}
                         </span>
                       )}
                     </Td>
@@ -351,14 +358,11 @@ export default function StudentFeeAccountPage() {
                         {!isReversal && !isReversed && p.receiptNo && (
                           <button
                             type="button"
-                            disabled={receipts.busy}
-                            onClick={() => printReceipt(p._id)}
+                            onClick={() => setReceiptFor({ payment: p, provisional })}
                             className="inline-flex items-center gap-1 rounded-control px-2 py-1 text-xs font-medium text-ink-muted transition-colors hover:bg-canvas hover:text-primary-700 disabled:opacity-50"
                           >
                             <Printer className="h-3.5 w-3.5" aria-hidden="true" />
-                            {receipts.busyKey === p._id
-                              ? t("common.preparing")
-                              : provisional ? t("fees.printProvisional") : t("common.print")}
+                            {provisional ? t("receiptW.provisionalTitle") : t("receiptW.title")}
                           </button>
                         )}
                         {isReversal ? (
@@ -369,6 +373,7 @@ export default function StudentFeeAccountPage() {
                           <button
                             type="button"
                             onClick={() => askReverse(p._id, p.amount)}
+                            disabled={reverseMutation.isPending}
                             className="inline-flex items-center gap-1 rounded-control px-2 py-1 text-xs font-medium text-ink-muted transition-colors hover:bg-canvas hover:text-danger-text"
                           >
                             <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -384,6 +389,13 @@ export default function StudentFeeAccountPage() {
           </Table>
         )}
       </Card>
+
+      <ReceiptDialog
+        payment={receiptFor?.payment ?? null}
+        provisional={receiptFor?.provisional ?? false}
+        schoolId={schoolId}
+        onClose={() => setReceiptFor(null)}
+      />
 
       {/* Record a payment */}
       <Modal

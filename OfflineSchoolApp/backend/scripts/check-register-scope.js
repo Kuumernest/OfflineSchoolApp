@@ -45,6 +45,7 @@ const check = (label, actual, expected) => {
   const Student           = mongoose.model("Student");
   const TeacherAssignment = mongoose.model("TeacherAssignment");
   const Register          = mongoose.model("StudentAttendance");
+  await Register.syncIndexes();
 
   const A = "68c0000000000000000000a1";
   const B = "68c0000000000000000000b2";
@@ -152,6 +153,48 @@ const check = (label, actual, expected) => {
   check("not assigned → 403 CLASS_NOT_ASSIGNED", [r.status, r.body?.code], [403, "CLASS_NOT_ASSIGNED"]);
   r = await single(idle, "form3a", "st-a1");
   check("inactive assignment → 403", r.status, 403);
+
+  console.log("\n--- periodId is part of student attendance identity ---");
+  const periodBulk = (periodId, status) => physics.post("/attendance/students/bulk", {
+    classId: "form3a",
+    subjectId: "physics-3a",
+    periodId,
+    date: DAY,
+    records: [{ studentId: "st-a1", status }],
+  });
+  r = await periodBulk("period-1", "present");
+  check("bulk mark for period 1 is saved", [r.status, r.body?.saved], [201, 1]);
+  r = await single(physics, "form3a", "st-a1", {
+    subjectId: "physics-3a",
+    periodId: "period-2",
+    status: "late",
+  });
+  check("single mark for period 2 is saved separately", r.status, 201);
+
+  const periodRows = () => Register.find({
+    schoolId: A,
+    classId: "form3a",
+    studentId: "st-a1",
+    subjectId: "physics-3a",
+    date: DAY,
+    periodId: { $in: ["period-1", "period-2"] },
+  }).sort({ periodId: 1 }).lean();
+  let perPeriod = await periodRows();
+  check("same pupil and date retain one row for each period", [
+    perPeriod.map((row) => [row.periodId, row.status]),
+    new Set(perPeriod.map((row) => row._id)).size,
+  ], [[["period-1", "present"], ["period-2", "late"]], 2]);
+
+  const periodOneId = perPeriod.find((row) => row.periodId === "period-1")?._id;
+  r = await periodBulk("period-1", "excused");
+  perPeriod = await periodRows();
+  check("a correction updates only that period's row", [
+    r.status,
+    perPeriod.length,
+    perPeriod.find((row) => row.periodId === "period-1")?._id,
+    perPeriod.find((row) => row.periodId === "period-1")?.status,
+    perPeriod.find((row) => row.periodId === "period-2")?.status,
+  ], [201, 2, periodOneId, "excused", "late"]);
 
   console.log("\n--- the legacy teacher route answers the same (X25) ---");
   // Its lazy model getter used to hand back the Attendance MODULE and the

@@ -446,6 +446,10 @@ function ScoreEntry({
   // Through the exam service, which caches the sheet on the device and reads
   // it back from there: offline the marks already saved — including ones still
   // waiting to upload — come back, where this used to show an empty sheet.
+  // Per pupil, the fields this screen shows no control for but must send
+  // back unchanged on save. Filled by loadScores.
+  const keptFieldsRef = useRef({});
+
   const loadScores = useCallback(async () => {
     if (!examId) return {};
     const res = await ExamService
@@ -453,13 +457,23 @@ function ScoreEntry({
       .catch(() => ({ scores: [] }));
 
     const existing = res?.scores || [];
-    const map = {};
+    const map  = {};
+    const kept = {};
     for (const s of existing) {
       map[String(s.studentId)] = {
         score:    s.score ?? "",
         isAbsent: s.isAbsent ?? false,
       };
+      // Not edited on this screen, but the server overwrites both on every
+      // save (exam.routes.js bulk scores: `teacherRemark || null`,
+      // `isExempt ?? false`). Sending them back unchanged is what keeps a
+      // remark or an exemption set elsewhere from being wiped.
+      kept[String(s.studentId)] = {
+        teacherRemark: s.teacherRemark ?? null,
+        isExempt:      Boolean(s.isExempt),
+      };
     }
+    keptFieldsRef.current = kept;
     return map;
   }, [examId, subjectId, classId, schoolId]);
 
@@ -526,7 +540,11 @@ function ScoreEntry({
     return () => clearTimeout(timer);
   }, [scores, isDirty, examId, subjectId]);
 
-  const handleSave = useCallback(async () => {
+  // `draft`: "Save draft" — keeps blanks and does not submit, as web's
+  // (web/src/pages/exams/[id]/index.tsx handleSave(changeReason, draft)).
+  // The header's Submit passes nothing and behaves exactly as before.
+  const handleSave = useCallback(async (draft = false) => {
+    const isDraft = draft === true;
     if (!safeStudents.length) {
       Alert.alert(
         t("teacherExamSubjects.noStudentsAlertTitle"),
@@ -546,12 +564,15 @@ function ScoreEntry({
     const current = flush();
     const records = safeStudents.map((s) => {
       const entry = current[s._id] || {};
+      const kept  = keptFieldsRef.current[String(s._id)] || {};
       const raw   = String(entry.score ?? "").trim();
       return {
-        studentId: s._id,
-        score:     raw === "" ? null : Number(raw),
+        studentId:     s._id,
+        score:         raw === "" ? null : Number(raw),
         maxScore,
-        isAbsent:  entry.isAbsent ?? false,
+        isAbsent:      entry.isAbsent ?? false,
+        isExempt:      kept.isExempt ?? false,
+        teacherRemark: kept.teacherRemark ?? null,
       };
     });
 
@@ -572,8 +593,10 @@ function ScoreEntry({
       return;
     }
 
-    const unentered = records.filter(
-      (r) => !r.isAbsent && r.score === null
+    // Submitting wants every present pupil marked; a draft may be unfinished
+    // (web: `draft ? [] : records.filter(...)`).
+    const unentered = isDraft ? [] : records.filter(
+      (r) => !r.isAbsent && !r.isExempt && r.score === null
     );
 
     const doSave = async () => {
@@ -587,14 +610,24 @@ function ScoreEntry({
         // service undoes the local write.
         const res = await ExamService.saveBulkScores({
           examId, classId, subjectId, examSubjectId, schoolId,
-          scores:    records.map((r) => ({ ...r, teacherRemark: null })),
+          scores:    records,
           enteredBy: userId || null,
+          ...(isDraft ? { draft: true } : {}),
         });
         await AsyncStorage.removeItem(
           draftKey(examId, subjectId)
         ).catch(() => {});
         setIsDirty(false);
         refreshSheetSync();
+        if (isDraft) {
+          // Web stays on the sheet after a draft; so does this.
+          Alert.alert(
+            res?.queued ? t("examMore.draftSavedOfflineTitle") : t("examMore.draftSavedTitle"),
+            t(res?.queued ? "examMore.draftSavedOfflineBody" : "examMore.draftSavedBody",
+              { count: Number(res?.saved) || 0 }),
+          );
+          return;
+        }
         Alert.alert(
           res?.queued
             ? t("teacherExamSubjects.savedOfflineTitle")
@@ -1394,7 +1427,9 @@ function SubjectListView({ examId, schoolId, teacherId, onSelect }) {
                       count: sub.totalScoresEntered ?? 0,
                     })}
                   </Text>
-                  {isRejected && sub.rejectionReason && (
+                  {/* rejectReason, as the API and ExamSubject name it; this
+                      read rejectionReason, so the reason never showed. */}
+                  {isRejected && sub.rejectReason && (
                     <View style={sv.rejectionBox}>
                       <Ionicons
                         name="alert-circle"
@@ -1402,7 +1437,7 @@ function SubjectListView({ examId, schoolId, teacherId, onSelect }) {
                         color={SEMANTIC.error.icon}
                       />
                       <Text style={sv.rejectionText} numberOfLines={2}>
-                        {sub.rejectionReason}
+                        {sub.rejectReason}
                       </Text>
                     </View>
                   )}
@@ -1567,6 +1602,8 @@ export default function TeacherExamSubjectsScreen() {
 
   const [selectedSubject, setSelectedSubject] = useState(null);
   const [saving,          setSaving]          = useState(false);
+  // Which header button started the save in flight, for its spinner.
+  const [savingDraft,     setSavingDraft]     = useState(false);
 
   const saveRef  = useRef(null);
   const dirtyRef = useRef(false);
@@ -1671,15 +1708,34 @@ export default function TeacherExamSubjectsScreen() {
         </View>
         {step === 1 && (
           <TouchableOpacity
-            style={[ms.saveBtn, saving && ms.saveBtnDisabled]}
-            onPress={() => saveRef.current?.()}
+            style={[ms.draftBtn, saving && ms.saveBtnDisabled]}
+            onPress={() => { setSavingDraft(true); saveRef.current?.(true); }}
             activeOpacity={0.8}
             disabled={saving}
+            accessibilityRole="button"
+            accessibilityLabel={t("examMore.saveDraft")}
           >
-            {saving
+            {saving && savingDraft
+              ? <ActivityIndicator size="small" color={C.primary} />
+              : <Text style={ms.draftBtnText} numberOfLines={1}>
+                  {t("examMore.saveDraft")}
+                </Text>
+            }
+          </TouchableOpacity>
+        )}
+        {step === 1 && (
+          <TouchableOpacity
+            style={[ms.saveBtn, saving && ms.saveBtnDisabled]}
+            onPress={() => { setSavingDraft(false); saveRef.current?.(false); }}
+            activeOpacity={0.8}
+            disabled={saving}
+            accessibilityRole="button"
+            accessibilityLabel={t("examMore.submit")}
+          >
+            {saving && !savingDraft
               ? <ActivityIndicator size="small" color={THEME.onPrimary} />
-              : <Text style={ms.saveBtnText}>
-                  {t("teacherExamSubjects.save")}
+              : <Text style={ms.saveBtnText} numberOfLines={1}>
+                  {t("examMore.submit")}
                 </Text>
             }
           </TouchableOpacity>
@@ -1794,6 +1850,12 @@ const ms = StyleSheet.create({
   },
   saveBtnDisabled: { opacity: 0.6 },
   saveBtnText:     { color: THEME.onPrimary, fontWeight: "700", fontSize: 14 },
+  draftBtn: {
+    borderWidth: 1, borderColor: C.primary, backgroundColor: THEME.surface,
+    borderRadius: 10, paddingVertical: 9, paddingHorizontal: 10,
+    marginRight: 8, alignItems: "center",
+  },
+  draftBtnText:    { color: C.primary, fontWeight: "700", fontSize: 13 },
   breadcrumb: {
     flexDirection: "row", alignItems: "center", gap: 6,
     paddingHorizontal: 16, paddingVertical: 10,

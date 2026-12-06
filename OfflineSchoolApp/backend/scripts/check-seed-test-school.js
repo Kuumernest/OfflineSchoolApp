@@ -48,7 +48,7 @@ const SRC = path.join(__dirname, "..", "src");
   const { timetableSlotProblem } = require("../../shared/timetableRules");
   const { firstUnpaid } = require(path.join(SRC, "services/feeReminders.service"));
   const portal = require(path.join(SRC, "services/portal.service"));
-  const { seedTestSchool, SCHOOL_NAME } = require("./seed-test-school");
+  const { seedTestSchool, SCHOOL_NAME, OLD_TEST_SCHOOLS } = require("./seed-test-school");
 
   let pass = 0, fail = 0;
   const check = (label, actual, expected) => {
@@ -58,7 +58,20 @@ const SRC = path.join(__dirname, "..", "src");
   };
 
   const NOW = new Date("2026-10-27T10:00:00Z");
+
+  console.log("\n--- only one test school: the old ones must go first ---");
+  for (const o of OLD_TEST_SCHOOLS) {
+    const doc = await M("School").collection.insertOne({ ...(o.id ? { _id: new mongoose.Types.ObjectId(o.id) } : {}), name: o.name, deletedAt: null });
+    const blocked = await seedTestSchool({ now: NOW });
+    check(`refused while "${o.name}" is there`, [typeof blocked.refused === "string" && blocked.refused.includes(o.name), !blocked.schoolId], [true, true]);
+    check("and nothing is written", await M("School").countDocuments({ name: SCHOOL_NAME }), 0);
+    await M("School").collection.deleteOne({ _id: doc.insertedId });
+  }
+  // An old school already deleted (soft) does not block it: the main run below goes ahead.
+  const gone = await M("School").collection.insertOne({ name: "Kena Academy", deletedAt: new Date() });
   const out = await seedTestSchool({ now: NOW });
+  check("a deleted old school does not block it", [out.refused ?? null, !!out.schoolId], [null, true]);
+  await M("School").collection.deleteOne({ _id: gone.insertedId });
   const S = out.schoolId;
 
   console.log("\n--- the school ---");

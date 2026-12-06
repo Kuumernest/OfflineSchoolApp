@@ -141,9 +141,10 @@ module.exports = [
       const schoolId = query.schoolId
         ? String(query.schoolId).trim()
         : (session?.schoolId ?? null);
-      if (!schoolId) return null;
+      if (!schoolId || !session?.role) return null;
 
       const filter = { examId: String(params.examId), schoolId, deletedAt: null };
+      if (!ADMIN_ROLES.includes(session.role)) filter.isPublished = true;
       if (query.classId) filter.classId = String(query.classId).trim();
 
       // The server's examStatistics: shared/examAnalytics on /20, the school's
@@ -153,7 +154,7 @@ module.exports = [
       const grading = gradingOf(docs, schoolId);
       return ok({ data: {
         ...examAnalytics(rows, grading),
-        classes:   classesOf(docs.find("resultSummary", { examId: filter.examId, schoolId, deletedAt: null })),
+        classes:   classesOf(docs.find("resultSummary", filter)),
         topBottom: filter.classId ? classTopBottom(rows, grading) : null,
       } });
     },
@@ -173,7 +174,7 @@ module.exports = [
       const schoolId = query.schoolId
         ? String(query.schoolId).trim()
         : (session?.schoolId ?? null);
-      if (!schoolId) return null;
+      if (!schoolId || !session?.role) return null;
 
       const examId = String(params.examId);
       const scope  = ["class", "grade", "school"].includes(String(query.rankBy))
@@ -191,6 +192,7 @@ module.exports = [
         // $ne: null, spelled for the mirror's filter language.
         [sortField]: { not: null },
       };
+      if (!ADMIN_ROLES.includes(session.role)) filter.isPublished = true;
       if (query.classId) filter.classId = String(query.classId).trim();
 
       // Every class's class positions are grouped by class, Form 1 before

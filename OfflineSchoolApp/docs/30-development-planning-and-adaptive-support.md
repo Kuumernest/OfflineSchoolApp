@@ -1,6 +1,6 @@
 # 30 — Development Planning & Adaptive Support Intelligence (Stage 16)
 
-> A development plan turns guidance into something a pupil and a teacher work
+> A development plan turns guidance into something a student and a teacher work
 > on together: a bounded objective, controlled actions, observable milestones,
 > a review date. At review the system reads the evidence and answers with one
 > categorical outcome; a person decides. Nothing is a score, a probability, a
@@ -13,8 +13,8 @@ evidence 1.0.0 · learning integration 1.0.0 · development 1.0.0 · guidance
 
 ## 1. Purpose
 
-Stage 15 can say "the pupil could try additional practical activities". Stage
-16 lets an authorised person and the pupil turn that into a plan: an objective,
+Stage 15 can say "the student could try additional practical activities". Stage
+16 lets an authorised person and the student turn that into a plan: an objective,
 a chosen action, milestones that are observable events, a review that reads
 what evidence became available, and an adaptation the human may take. The
 loop — evidence → development → guidance → intervention → plan → milestones →
@@ -57,7 +57,7 @@ never copied. **Why a new collection:** the existing records were considered
 first. An Intervention is one support action with its own eight-state
 lifecycle; a plan aggregates guidance and interventions, carries milestones
 with their own state machine, reviews with a system reading beside a human
-decision, adaptations that replace actions without deleting them, the pupil's
+decision, adaptations that replace actions without deleting them, the student's
 reflections and documented constraints, and runs a ten-state lifecycle. Folding
 it into Intervention would hand the legacy readers rows that are not
 interventions and a status they cannot derive. `StrengthProfileSnapshot` is
@@ -82,7 +82,7 @@ carries, whose history is sufficient — except `RESOLVE_EVIDENCE_GAP`, which is
 what an insufficient history calls for. One mark, one activity, one
 observation or one reflection never opens a plan, because the guidance beneath
 already needs two independent observations. The service refuses a duplicate
-open plan for the same pupil, dimension/subject and objective unless the new
+open plan for the same student, dimension/subject and objective unless the new
 one explicitly supersedes it with a reason.
 
 ## 5. Milestones
@@ -101,12 +101,12 @@ progress is counts, never a percentage.
 ## 6. Student participation
 
 `GUIDANCE → PLAN PROPOSAL → PLAN ACCEPTANCE → EXECUTION → REVIEW` are separate
-acts. A pupil accepts, declines, pauses, resumes, completes or skips their own
+acts. A student accepts, declines, pauses, resumes, completes or skips their own
 milestones, reflects with controlled codes (`USEFUL`, `NOT_USEFUL`, `TOO_EASY`,
 `TOO_DIFFICULT`, `INTERESTING`, `NOT_INTERESTING`, `NEED_MORE_SUPPORT`,
 `PREFER_DIFFERENT_APPROACH`, `RESOURCE_PROBLEM`, `OTHER`) and an optional short
-note, and may record a constraint on their own plan. A pupil may create only a
-plan they own themselves. A pupil never activates, reviews, completes or
+note, and may record a constraint on their own plan. A student may create only a
+plan they own themselves. A student never activates, reviews, completes or
 closes. Declining is recorded as a decision and read as nothing else. A
 reflection is evidence about the experience — it changes what is suggested,
 never a strength.
@@ -132,12 +132,12 @@ it; the two may differ, and both are kept.
 teacherReview, constraints, asOf })` reads the plan as it stood, the milestones
 that occurred, the independent observations since the plan's evidence boundary,
 the development reading before and after the start, the linked interventions'
-outcomes (Stage 15's engine, reused as it is), what the pupil reported and
+outcomes (Stage 15's engine, reused as it is), what the student reported and
 what the teacher observed, and answers with one of `CONTINUE`, `ADAPT`,
 `COMPLETE`, `PAUSE`, `INSUFFICIENT_EVIDENCE` and its reasons. Priority when
 several apply: a documented constraint or a resource problem → PAUSE;
 completion criteria met → COMPLETE; a contradiction, a decline, the expected
-change not shown, or a request for a change from the pupil or the teacher →
+change not shown, or a request for a change from the student or the teacher →
 ADAPT; nothing new and nothing in progress → INSUFFICIENT_EVIDENCE; otherwise
 CONTINUE. Completion is milestones plus new independent evidence, never a mark
 going up. A contradiction is explained and the original evidence kept. "The
@@ -181,7 +181,7 @@ engine never computes one.
 ## 12. Privacy
 
 The engines are name-free and carry no reflection text; a reflection reaches
-them as codes. A pupil's view omits staff notes, actor ids and review
+them as codes. A student's view omits staff notes, actor ids and review
 boundaries; the parent's view carries objective, support, completed and
 upcoming milestones and review status — no reflection, no note, no reason
 code. A constraint is an explicit operational fact recorded by an authorised
@@ -192,10 +192,10 @@ contains no such term.
 
 | Route | Who |
 |---|---|
-| `GET …/development-plans`, `GET …/development-plans/:planId` | pupil (own), teacher in scope, school admin, operator with `schoolId` |
-| `POST …/development-plans` | staff with the intervention capability; a pupil for a plan they own |
+| `GET …/development-plans`, `GET …/development-plans/:planId` | student (own), teacher in scope, school admin, operator with `schoolId` |
+| `POST …/development-plans` | staff with the intervention capability; a student for a plan they own |
 | `PATCH …/:planId`, `POST …/:planId/accept|decline|pause`, `POST …/:planId/milestones/:milestoneId`, `POST …/:planId/constraints` | same; the engines' role tables decide which move |
-| `POST …/:planId/reflect` | the pupil only |
+| `POST …/:planId/reflect` | the student only |
 | `POST …/:planId/review` | staff only |
 | `GET /api/portal/children/:id/development-plans` | a guardian, for an unlocked child |
 
@@ -223,16 +223,16 @@ objectives and observable milestones, every lifecycle move and every invalid
 one, roles, replay, duplicates, milestones (create, complete, skip with a
 reason, block, unblock, roles, no-op), reconstruction, purity and vocabulary;
 then the routes: refusal on weak evidence, creation, idempotent replay,
-duplicate refusal, the pupil's ownership rule, authorisation, propose, accept,
+duplicate refusal, the student's ownership rule, authorisation, propose, accept,
 activate, milestones, reflection, historical replay, pause, resume, review,
 constraints, decline, close, the guardian, live = offline, the feed
 registration. `check-adaptive-support.js` (32): the five outcomes from
 improving, stable, declining, contradictory and missing evidence; completion by
-criteria; the pupil's and the teacher's feedback; a constraint; the
+criteria; the student's and the teacher's feedback; a constraint; the
 intervention outcome; the boundary rule; the expected-change rule; the nine
 questions; the adaptation record; determinism; historical asOf; purity; then
 the routes: a reading on an active plan, a contradiction after a new boundary,
-a review that adapts with a chosen action, the pupil's limited view, refusals,
+a review that adapts with a chosen action, the student's limited view, refusals,
 a second review, live = offline.
 
 ## 17. Limitations
@@ -243,12 +243,12 @@ a second review, live = offline.
 - The completion criteria, the two-review bar for "expected change not shown"
   and the 14–120-day review window were not tuned on real data.
 - Parents read; they do not yet accept, decline or reflect through the portal.
-- A review reads the pupil's codes, not their words; the note is kept for a
+- A review reads the student's codes, not their words; the note is kept for a
   person to read.
 
 ## 18. Real-world validation requirements
 
-No real pupil has been through a plan. Deterministic rules and green tests say
+No real student has been through a plan. Deterministic rules and green tests say
 nothing about whether a plan helps a child; that needs authorised real-school
 evidence, read with the teachers who were in the room, before any threshold
 moves. **Real-world validation is still pending.**

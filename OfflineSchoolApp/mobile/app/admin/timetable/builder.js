@@ -29,7 +29,12 @@ import {
 import { useTranslation } from "../../../src/i18n/useTranslation";
 
 import SlotEditorModal from "./components/SlotEditorModal";
+import {
+  teacherWorkload, WORKLOAD_SHOWN, WORKLOAD_HEAVY, findGaps, GAPS_SHOWN,
+  buildTimetablePrintHtml,
+} from "../../../src/utils/timetableInsights";
 import { errorText } from "../../../src/utils/appError";
+import { printDocument, shareDocument } from "../../../src/services/document.service";
 import {
   COLORS, ACCENT, SEMANTIC, TONE_EDGE, levelAccent, categoryAccent,
 } from "../../../src/theme/colors";
@@ -51,6 +56,15 @@ const DAYS = [
   { key: "THU", labelKey: "timetable.thu" },
   { key: "FRI", labelKey: "timetable.fri" },
 ];
+
+/** Full day names for the printed sheet's columns (web DAY_LABEL_KEYS). */
+const DAY_FULL_KEYS = {
+  MON: "timetable.monday",
+  TUE: "timetable.tuesday",
+  WED: "timetable.wednesday",
+  THU: "timetable.thursday",
+  FRI: "timetable.friday",
+};
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -95,7 +109,13 @@ export default function AdminTimetableBuilder() {
 
   const [classes,    setClasses]    = useState([]);
   const [periods,    setPeriods]    = useState([]);
+  // The same periods with the breaks kept: the printed sheet shows break rows,
+  // as the web grid does (web/src/pages/timetable/index.tsx:466-477).
+  const [printPeriods, setPrintPeriods] = useState([]);
   const [slots,      setSlots]      = useState([]);
+  // Every slot in the school, not just this class: teacher load is a
+  // school-wide figure (web/src/pages/timetable/index.tsx:136-143).
+  const [allSlots,   setAllSlots]   = useState([]);
   const [subjectMap, setSubjectMap] = useState(new Map());
   const [teacherMap, setTeacherMap] = useState(new Map());
 
@@ -223,6 +243,20 @@ export default function AdminTimetableBuilder() {
     }
   }, [refreshUnsyncedCount, t]);
 
+  // ── Every slot in the school, for the teacher-load panel ────────────────────
+  // `pull` asks the server for the whole school first (GET /admin/timetable
+  // with no classId — what web fetchSlots({ schoolId }) reads); without a
+  // signal, or after a local edit, the phone's own copy answers.
+  const loadAllSlots = useCallback(async (pull = false) => {
+    try {
+      if (pull) await syncTimetableFromServer();
+      const rows = await timetableService.getAll();
+      if (mountedRef.current) setAllSlots(rows || []);
+    } catch (err) {
+      console.warn("[timetable] loadAllSlots failed:", err.message);
+    }
+  }, []);
+
   // ── Full initial load ───────────────────────────────────────────────────────
   const loadInitialData = useCallback(async (isRefresh = false) => {
     try {
@@ -256,19 +290,18 @@ export default function AdminTimetableBuilder() {
         (c) => c.isActive !== 0 && c.isActive !== false
       );
 
-      const activePeriods = (periodRows || [])
-        .filter((p) =>
-          p.isActive !== 0 && p.isActive !== false &&
-          !p.isbreak && !p.isBreak
-        )
+      const sortedActive = (periodRows || [])
+        .filter((p) => p.isActive !== 0 && p.isActive !== false)
         .sort((a, b) => {
           const ao = a.sortOrder ?? a.sortorder ?? a.periodNumber ?? 0;
           const bo = b.sortOrder ?? b.sortorder ?? b.periodNumber ?? 0;
           return ao - bo;
         });
+      const activePeriods = sortedActive.filter((p) => !p.isbreak && !p.isBreak);
 
       setClasses(activeClasses);
       setPeriods(activePeriods);
+      setPrintPeriods(sortedActive);
       setSubjectMap(newSubjectMap);
       setTeacherMap(newTeacherMap);
 
@@ -280,6 +313,7 @@ export default function AdminTimetableBuilder() {
       }
 
       await refreshUnsyncedCount();
+      await loadAllSlots(true);
     } catch (err) {
       console.error("loadInitialData failed:", err);
       if (mountedRef.current) setError(t("ttAdmin.loadConfigFailed"));
@@ -290,7 +324,7 @@ export default function AdminTimetableBuilder() {
         initialLoadDoneRef.current = true;
       }
     }
-  }, [buildLookupMaps, refreshUnsyncedCount, t, paramClass]);
+  }, [buildLookupMaps, refreshUnsyncedCount, loadAllSlots, t, paramClass]);
 
   // A second "Open in timetable" while this screen is already mounted.
   useEffect(() => {
@@ -371,6 +405,7 @@ export default function AdminTimetableBuilder() {
         await syncTimetableFromServer(selectedClassIdRef.current);
         await loadSlots();
       }
+      await loadAllSlots(true);
 
       await refreshUnsyncedCount();
       if (mountedRef.current) Alert.alert(t("ttAdmin.syncedTitle"), t("ttAdmin.syncedBody"));
@@ -379,7 +414,7 @@ export default function AdminTimetableBuilder() {
     } finally {
       if (mountedRef.current) setSyncing(false);
     }
-  }, [syncing, loadSlots, refreshUnsyncedCount, t]);
+  }, [syncing, loadSlots, loadAllSlots, refreshUnsyncedCount, t]);
 
   // ── Derived data ─────────────────────────────────────────────────────────────
   const selectedClass = useMemo(
@@ -478,6 +513,68 @@ export default function AdminTimetableBuilder() {
     [slotMap]
   );
 
+  // Lessons per teacher across the school, busiest first — the web's counting
+  // (web/src/services/timetable.service.ts:313-331). The name is the teacher's
+  // as the phone knows it, as the web uses the slot's populated teacher.
+  const workload = useMemo(
+    () => teacherWorkload(allSlots, (id, s) =>
+      teacherMap.get(id) || s?.teacherName || s?.teacher?.name || t("ttMore.unknownTeacher")),
+    [allSlots, teacherMap, t]
+  );
+
+  // This class's empty teaching periods — the web's rule (timetable.service.ts:
+  // 338-350): every school day × every period, breaks skipped. `periods` here
+  // already holds the active non-break periods.
+  const gaps = useMemo(
+    () => findGaps((day, periodId) => slotMap.has(`${day}|${periodId}`), DAYS.map((d) => d.key), periods),
+    [slotMap, periods]
+  );
+
+  // ── Print ───────────────────────────────────────────────────────────────────
+  // What the web prints from this page (window.print(), web/src/pages/
+  // timetable/index.tsx:392): the class's week, then the unfilled periods and
+  // the teacher load. Built from the phone's own copy, so it prints offline.
+  const handlePrint = useCallback(() => {
+    if (!selectedClass) return;
+    const html = buildTimetablePrintHtml({
+      title:   `${t("timetable.title")} — ${selectedClass.name}`,
+      days:    DAYS.map((d) => ({ key: d.key, label: t(DAY_FULL_KEYS[d.key]), short: t(d.labelKey) })),
+      periods: printPeriods,
+      lessonAt: (day, periodId) => getSlot(day, periodId),
+      gaps,
+      workload,
+      labels: {
+        period:      t("periods.period"),
+        break:       t("timetable.break"),
+        unfilled:    t("timetable.unfilled"),
+        noGaps:      t("ttMore.noGaps"),
+        gapsCount:   t("ttMore.gapsCount", { count: gaps.length }),
+        gapsMore:    t("ttMore.gapsMore", { count: gaps.length - GAPS_SHOWN }),
+        teacherLoad: t("timetable.teacherLoad"),
+        blurb:       t("timetable.blurb"),
+        nothingYet:  t("timetable.nothingYet"),
+      },
+    });
+    const share = async () => {
+      try {
+        const { uri, shared } = await shareDocument(html, `${t("timetable.title")} — ${selectedClass.name}`);
+        if (!shared) Alert.alert(t("ttMore.pdfSaved"), t("ttMore.savedTo", { uri }));
+      } catch (err) {
+        Alert.alert(t("ttAdmin.errorTitle"), errorText(t, err, "ttMore.printFailed"));
+      }
+    };
+    const print = async () => {
+      try { await printDocument(html); } catch (err) {
+        Alert.alert(t("ttAdmin.errorTitle"), errorText(t, err, "ttMore.printFailed"));
+      }
+    };
+    Alert.alert(t("ttMore.printTitle"), t("ttMore.printBody"), [
+      { text: t("common.cancel"), style: "cancel" },
+      { text: t("ttMore.sharePdf"), onPress: share },
+      { text: t("common.print"), onPress: print },
+    ]);
+  }, [selectedClass, printPeriods, getSlot, gaps, workload, t]);
+
   const openCreateModal = useCallback((dayOfWeek, period) => {
     setModalMode("create");
     setSelectedSlot(null);
@@ -539,6 +636,7 @@ export default function AdminTimetableBuilder() {
           setTeacherMap(newTeacherMap);
         }
         await loadSlots();
+        await loadAllSlots();
         if (mountedRef.current) Alert.alert(t("ttAdmin.savedTitle"), t("ttAdmin.savedBody"));
       }
     } catch (err) {
@@ -547,7 +645,7 @@ export default function AdminTimetableBuilder() {
       console.error("handleSaveSlot failed:", err);
       Alert.alert(t("ttAdmin.saveFailedTitle"), errorText(t, err, "ttAdmin.saveFailedBody"));
     }
-  }, [modalMode, selectedSlot, selectedCell, loadSlots, closeModal, buildLookupMaps, t]);
+  }, [modalMode, selectedSlot, selectedCell, loadSlots, loadAllSlots, closeModal, buildLookupMaps, t]);
 
   const handleDeleteSlot = useCallback(async () => {
     if (!selectedSlot) return;
@@ -570,6 +668,7 @@ export default function AdminTimetableBuilder() {
               if (mountedRef.current) {
                 closeModal();
                 await loadSlots();
+                await loadAllSlots();
                 if (mountedRef.current) Alert.alert(t("ttAdmin.removedTitle"), t("ttAdmin.removedBody"));
               }
             } catch (err) {
@@ -579,7 +678,7 @@ export default function AdminTimetableBuilder() {
         },
       ]
     );
-  }, [selectedSlot, loadSlots, closeModal, t]);
+  }, [selectedSlot, loadSlots, loadAllSlots, closeModal, t]);
 
   // ── Render ───────────────────────────────────────────────────────────────────
   if (loading) {
@@ -751,10 +850,21 @@ export default function AdminTimetableBuilder() {
           </View>
         ) : (
           <View>
-            <Text style={styles.gridMetaTitle}>
-              {`${t("ttAdmin.editing")} `}
-              <Text style={styles.highlightText}>{selectedClass?.name || ""}</Text>
-            </Text>
+            <View style={styles.gridMetaRow}>
+              <Text style={[styles.gridMetaTitle, { flex: 1, marginBottom: 0 }]}>
+                {`${t("ttAdmin.editing")} `}
+                <Text style={styles.highlightText}>{selectedClass?.name || ""}</Text>
+              </Text>
+              <TouchableOpacity
+                style={styles.printButton}
+                onPress={handlePrint}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+              >
+                <Ionicons name="print-outline" size={16} color={ACCENT.teal.deep} />
+                <Text style={styles.printButtonText}>{t("common.print")}</Text>
+              </TouchableOpacity>
+            </View>
 
             <ScrollView horizontal showsHorizontalScrollIndicator={false} bounces={false}>
               <View>
@@ -862,6 +972,71 @@ export default function AdminTimetableBuilder() {
           </View>
         )}
 
+        {/* ── Unfilled periods (web/src/pages/timetable/index.tsx:527-561) ── */}
+        {!!selectedClassId && periods.length > 0 && (
+          <View style={styles.panel}>
+            <View style={styles.panelHead}>
+              <IconSquare icon="calendar-clear-outline" accent="teal" size={32} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.panelTitle}>{t("timetable.unfilled")}</Text>
+                <Text style={styles.panelSub}>
+                  {gaps.length === 0 ? t("ttMore.noGaps") : t("ttMore.gapsCount", { count: gaps.length })}
+                </Text>
+              </View>
+            </View>
+            {gaps.length > 0 && (
+              <View style={styles.gapChips}>
+                {gaps.slice(0, GAPS_SHOWN).map(({ day, period }) => (
+                  <TouchableOpacity
+                    key={`${day}-${period.id}`}
+                    style={styles.gapChip}
+                    onPress={() => openCreateModal(day, period)}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.gapChipText}>
+                      {t(DAYS.find((d) => d.key === day).labelKey)} · {period.name}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+                {gaps.length > GAPS_SHOWN && (
+                  <Text style={styles.panelSub}>{t("ttMore.gapsMore", { count: gaps.length - GAPS_SHOWN })}</Text>
+                )}
+              </View>
+            )}
+          </View>
+        )}
+
+        {/* ── Teacher load (web/src/pages/timetable/index.tsx:563-588) ── */}
+        {!!selectedClassId && periods.length > 0 && (
+          <View style={styles.panel}>
+            <View style={styles.panelHead}>
+              <IconSquare icon="people-outline" accent="teal" size={32} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.panelTitle}>{t("timetable.teacherLoad")}</Text>
+                <Text style={styles.panelSub}>{t("timetable.blurb")}</Text>
+              </View>
+            </View>
+            {workload.length === 0 ? (
+              <Text style={styles.panelSub}>{t("timetable.nothingYet")}</Text>
+            ) : (
+              workload.slice(0, WORKLOAD_SHOWN).map((w) => {
+                const heavy = w.slots > WORKLOAD_HEAVY;
+                return (
+                  <View key={w.teacherId} style={styles.loadRow}>
+                    <Ionicons name="people-outline" size={14} color={ACCENT.teal.solid} />
+                    <Text style={styles.loadName} numberOfLines={1}>{w.name}</Text>
+                    <View style={[styles.loadBadge, heavy ? styles.loadBadgeHeavy : null]}>
+                      <Text style={[styles.loadBadgeText, heavy ? styles.loadBadgeTextHeavy : null]}>
+                        {w.slots}
+                      </Text>
+                    </View>
+                  </View>
+                );
+              })
+            )}
+          </View>
+        )}
+
         <View style={styles.bottomSpacer} />
       </ScrollView>
 
@@ -959,6 +1134,13 @@ const styles = StyleSheet.create({
   sectionLabel:  { fontSize: 14, fontWeight: "700", color: COLORS.text, marginBottom: 8 },
   gridMetaTitle: { fontSize: 14, fontWeight: "600", color: COLORS.textSecondary, marginBottom: 12 },
   highlightText: { color: COLORS.text, fontWeight: "700" },
+  gridMetaRow:   { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 12 },
+  printButton: {
+    flexDirection: "row", alignItems: "center", gap: 6,
+    paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10,
+    backgroundColor: ACCENT.teal.wash, borderWidth: 1, borderColor: ACCENT.teal.base,
+  },
+  printButtonText: { fontSize: 13, fontWeight: "700", color: ACCENT.teal.deep },
 
   classChipsScroll:  { marginBottom: 16, marginHorizontal: -20 },
   classChipsContent: { paddingHorizontal: 20 },
@@ -1011,4 +1193,29 @@ const styles = StyleSheet.create({
     marginBottom: 16, gap: 6,
   },
   emptyText: { color: COLORS.textSecondary, fontSize: 13, textAlign: "center" },
+
+  panel: {
+    backgroundColor: COLORS.surface, borderRadius: 14, padding: 14, marginTop: 16,
+    borderWidth: 1, borderColor: COLORS.border, gap: 8,
+  },
+  panelHead:  { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 2 },
+  panelTitle: { fontSize: 14, fontWeight: "700", color: COLORS.text },
+  panelSub:   { fontSize: 12, color: COLORS.textSecondary, marginTop: 1 },
+
+  gapChips: { flexDirection: "row", flexWrap: "wrap", gap: 6, alignItems: "center" },
+  gapChip: {
+    paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6,
+    backgroundColor: ACCENT.teal.wash, borderWidth: 1, borderColor: ACCENT.teal.base,
+  },
+  gapChipText: { fontSize: 12, color: ACCENT.teal.deep, fontWeight: "600" },
+
+  loadRow:  { flexDirection: "row", alignItems: "center", gap: 10 },
+  loadName: { flex: 1, fontSize: 13, color: COLORS.text },
+  loadBadge: {
+    minWidth: 30, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10,
+    alignItems: "center", backgroundColor: SEMANTIC.info.bg,
+  },
+  loadBadgeHeavy:     { backgroundColor: SEMANTIC.warning.box },
+  loadBadgeText:      { fontSize: 12, fontWeight: "700", color: SEMANTIC.info.text },
+  loadBadgeTextHeavy: { color: SEMANTIC.warning.text },
 });

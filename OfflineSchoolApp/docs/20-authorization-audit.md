@@ -334,17 +334,17 @@ convention. Status for each is in §10.
 
 | # | Sev | Finding |
 |---|---|---|
-| X1 | High | `DELETE /api/exams/:examId/subjects/:subjectId` (`exam.routes.js`) carried no guard at all — any signed-in account of the school, a pupil included, could soft-delete a subject out of an exam. |
-| X2 | High | `results.controller.js` per-student reads — `getStudentResult`, `getExamRankings` → `results.service.getRankings`, `buildStudentReportCardData` (behind `/reportcard`, `/reportcard/html`, reissue) — filtered on `{ examId, studentId }` or `Exam.findById` with no school. A `results.view` holder in one school read another school's marks, positions, DOB/photo and full class ranking; `/reportcard/html` also minted a public verification code for the foreign pupil and archived the card into the caller's school. |
+| X1 | High | `DELETE /api/exams/:examId/subjects/:subjectId` (`exam.routes.js`) carried no guard at all — any signed-in account of the school, a student included, could soft-delete a subject out of an exam. |
+| X2 | High | `results.controller.js` per-student reads — `getStudentResult`, `getExamRankings` → `results.service.getRankings`, `buildStudentReportCardData` (behind `/reportcard`, `/reportcard/html`, reissue) — filtered on `{ examId, studentId }` or `Exam.findById` with no school. A `results.view` holder in one school read another school's marks, positions, DOB/photo and full class ranking; `/reportcard/html` also minted a public verification code for the foreign student and archived the card into the caller's school. |
 | X3 | High | `POST …/reportcard/calculate` used `Exam.findById` and an unscoped `ResultSummary.findOne`, and called no `guardResultWrite`: a teacher could rewrite any school's summary — or a published/locked one in their own — from body numbers, unlogged. |
 | X4 | High | `POST …/reportcard/reissue` looked up `GeneratedReport.findOne({ examId, studentId })` without school and overwrote the frozen card found. |
 | X5 | High | `POST /api/generated-reports` upserted on `{ examId, studentId }`; the unique index spans the platform, so another school's ids MATCHED that school's row and `$set` re-parented it to the caller with new HTML. |
 | X6 | Medium | Bulk sheet `ExamSubject.findById(body.examSubjectId)` accepted another school's row, whose `maxScore` validated the sheet and whose submission status was flipped. |
-| X7 | Medium | `POST /api/templates/:id/preview` read `{ examId, studentId }` marks and `Exam.findById` unscoped — another school's pupil rendered into this school's template. |
+| X7 | Medium | `POST /api/templates/:id/preview` read `{ examId, studentId }` marks and `Exam.findById` unscoped — another school's student rendered into this school's template. |
 | X8 | Low | Exam writes copied another school's class/subject/teacher names by id (`Class.find({_id:{$in}})`, `Subject.findById`, `User.findById`). |
-| X9 | High | `PUT /api/admin/students/:id/approve`, re-approval branch: `User.findByIdAndUpdate(user._id, { password: tempPassword, … })` bypassed the `pre("save")` hash — the temporary password was stored in clear text (and, since bcrypt then rejected it, the pupil was locked out). |
-| X10 | Medium | Same route: `Class.findById(classId)` — a pupil could be approved into another school's class. |
-| X11 | Medium | Same route: `User.findOne({ enrollmentNo })` and the `Student.findOne({$or})` were platform-wide; a prefix collision adopted (renamed, re-passworded, re-homed) another school's pupil account. |
+| X9 | High | `PUT /api/admin/students/:id/approve`, re-approval branch: `User.findByIdAndUpdate(user._id, { password: tempPassword, … })` bypassed the `pre("save")` hash — the temporary password was stored in clear text (and, since bcrypt then rejected it, the student was locked out). |
+| X10 | Medium | Same route: `Class.findById(classId)` — a student could be approved into another school's class. |
+| X11 | Medium | Same route: `User.findOne({ enrollmentNo })` and the `Student.findOne({$or})` were platform-wide; a prefix collision adopted (renamed, re-passworded, re-homed) another school's student account. |
 | X12 | Medium | `DELETE /api/admin/students/:id` fell back to `StudentApplication.findByIdAndUpdate(id)` with no tenant filter. |
 | X13 | Medium | `PUT /api/admin/teachers/:id` set `email` through `findOneAndUpdate`, skipping the staff-email uniqueness hook — a teacher could be given another school's staff address and that account's sign-in became a coin toss. |
 | X14 | Low | `POST /api/admin/classes` / `subjects` offline-replay dedup `findById(id)` returned another school's row. |
@@ -353,7 +353,7 @@ convention. Status for each is in §10.
 | X17 | Medium | Applicant documents (birth certificates, ID scans) land under `/uploads/applications`, which `express.static` serves to anyone holding the link; the signed-media gate protects `messages/` only and runs in observe mode. |
 | X18 | Low | `GET /api/public/schools?search=` compiled the term into `$regex` unescaped, unauthenticated, un-rate-limited. |
 | X19 | Low | `GET /api/users/:id` scoped by school only `if (req.user.schoolId)` — a school_admin row with no school read any user. |
-| X20 | Low | Login answered a pupil's email with a distinct message ("Students must log in with their enrollment number"), an account-existence oracle the file's own `DUMMY_HASH` exists to prevent. |
+| X20 | Low | Login answered a student's email with a distinct message ("Students must log in with their enrollment number"), an account-existence oracle the file's own `DUMMY_HASH` exists to prevent. |
 | X21 | Low | A `mustResetPassword` login received a 90-day refresh token beside its 15-minute access token; the ceiling was nominal. |
 | X22 | Low | Public application duplicate detection (`already_enrolled` / `already_pending` / silent overwrite of a rejected application) is an enrolment oracle keyed on name + guardian email. |
 | X23 | Low | `public.routes.js` error handler echoes internal `err.message` (Mongoose cast errors) to anonymous callers. |
@@ -391,12 +391,12 @@ established by reading, no HTTP check (reason given); **Open** = not changed.
 | F6 platform-wide debug count | Fixed | `students.routes.js /debug-count` (school-scoped, governance roles; the `deletedAt` cast that 500'd it repaired) | `check-tenant-ids` |
 | F7 403-after-`findById` oracle | Fixed | nine by-id student routes → scoped `findOne`, 404 | `check-tenant-ids` |
 | F8 enrollment-number minting cross-school | Verified | `server.js` inline handler: student scoped to caller's school, login's school = student's, email lookup scoped | inline in `server.js`, not mountable in a harness; read line by line |
-| F9 pupil rewrites guardian contact | Fixed | `PUT /profile` guardian fields fill-only | `check-tenant-ids` |
+| F9 student rewrites guardian contact | Fixed | `PUT /profile` guardian fields fill-only | `check-tenant-ids` |
 | F10 portal login brute force | Verified | `portal.routes.js` route limiter (15/15 min/IP, test opt-out) | rate limiter; not exercised in a suite |
 | F11 public application trusts school/class/document URLs | Fixed | `students.routes.js /apply` (school exists, open, class of it, relative upload URLs only) | `check-tenant-ids` |
 | N1 assignment dedup | Fixed | `admin.routes.js handleCreateAssignment` (scoped, ids-only shape) | `check-tenant-ids` |
-| N2 bulk sheet ignores assignment | Fixed | `exam.routes.js`: pair derived from the exam's `ExamSubject`, `teacherAssigned` (active rows), pupils verified in school | `check-marks-scope` |
-| N3 single mark unscoped / unassigned | Fixed | `results.controller.js upsertScore`: exam in school, pupil in school, class from `ExamSubject`, pair check before the write | `check-marks-scope` |
+| N2 bulk sheet ignores assignment | Fixed | `exam.routes.js`: pair derived from the exam's `ExamSubject`, `teacherAssigned` (active rows), students verified in school | `check-marks-scope` |
+| N3 single mark unscoped / unassigned | Fixed | `results.controller.js upsertScore`: exam in school, student in school, class from `ExamSubject`, pair check before the write | `check-marks-scope` |
 | N4 publish unscoped | Fixed | `publishResult` scoped (`publishResults` scoped too, but unrouted — X26) | `check-marks-scope` |
 | N5 score delete trusts the row's school | Fixed | `deleteScore` scoped to the caller | `check-marks-scope` |
 | N6 super_admin without a school reads across | Open (documented) | platform behaviour, consistent with Info-A | — |
@@ -405,7 +405,7 @@ established by reading, no HTTP check (reason given); **Open** = not changed.
 | X2 | Fixed | `loadScopedExam` anchors every per-student read; `getRankings(…, schoolId)` | `check-marks-scope` |
 | X3 | Fixed | scoped, `guardResultWrite`, class-level teacher check, `logResultChange` | `check-marks-scope` |
 | X4 | Fixed | reissue lookup carries `schoolId` | `check-marks-scope` |
-| X5 | Fixed | exam + pupil verified in school, `schoolId` in the upsert filter, E11000 → 409 | `check-marks-scope` |
+| X5 | Fixed | exam + student verified in school, `schoolId` in the upsert filter, E11000 → 409 | `check-marks-scope` |
 | X6 | Fixed | `ExamSubject` resolved by `{ _id, examId, schoolId }` | `check-marks-scope` |
 | X7 | Fixed | preview anchored on `Exam.findOne({ _id, schoolId })` | `check-marks-scope` |
 | X8 | Fixed | class/subject/teacher lookups carry `schoolId`; mismatch → 400 | `check-marks-scope` |
@@ -436,11 +436,11 @@ established by reading, no HTTP check (reason given); **Open** = not changed.
    A teacher with no assignment writes no marks.
 2. Teachers mark the register only for classes they hold an active assignment
    in, for any subject (§8 Q2). A teacher with no assignment marks no register.
-3. Teachers recompute a pupil's summary (`/reportcard/calculate`) only for a
+3. Teachers recompute a student's summary (`/reportcard/calculate`) only for a
    class they are assigned to, and never a published or locked one; admins need
    a recorded reason. This follows from 1 and from the lock rule the mark
    routes already had.
-4. The login answers a pupil's email exactly as an unknown one.
+4. The login answers a student's email exactly as an unknown one.
 5. A `mustResetPassword` session carries no refresh token.
 6. Closed admissions (`applicationsOpen: false`) are refused on both intake
    paths.
@@ -510,7 +510,7 @@ that read an application.
 - The one door is `GET /api/students/applications/:applicationId/documents/:key`,
   `:key` being the stored filename. It opens for (a) a signed-in holder of
   `students.admit` or `students.viewFull` whose school owns the application
-  (or the pupil record it became; `super_admin` names the school), or (b) a
+  (or the student record it became; `super_admin` names the school), or (b) a
   link carrying a signature minted by `presentDocument` — bound to that
   application and that key, one hour, keyed with `JWT_SECRET`. The signed form
   exists because the admin console opens documents in a new tab and the phone
@@ -540,9 +540,9 @@ would have written carried a `teacherId` field the schema does not have and no
 `markedBy`, which the schema requires.
 
 *Now:* the getter resolves `StudentAttendance`; the route writes the same rows
-`/api/attendance/students/bulk` writes — natural key (school, class, pupil,
+`/api/attendance/students/bulk` writes — natural key (school, class, student,
 subject `null`, period `null`, date), `markedBy` = the caller, status from the
-schema's enum — and verifies every pupil is one of the class in the caller's
+schema's enum — and verifies every student is one of the class in the caller's
 school. Authorisation is unchanged and class-level: an active assignment to
 the target class for any subject (`getTeacherScope`, active rows only);
 administrators pass as they do on the modern route; a teacher of another
@@ -559,7 +559,7 @@ a parent's email learned whether that child is at the school.
 
 *Now:* every duplicate answers exactly as a new application does — same
 status, same message. Nothing is created. A pending application keeps its id
-in the answer (the family already holds it); an enrolled pupil's answer carries
+in the answer (the family already holds it); an enrolled student's answer carries
 a fresh id that resolves to nothing, so it cannot be traded through
 `application-status` for an enrolment number. Re-application after rejection
 still updates the rejected record (product behaviour) and now answers with the
@@ -619,7 +619,7 @@ for teachers, by the capability `students.viewTaught`.
 
 Pinned by `scripts/check-teacher-read-scope.js` (wired as `check:readscope`):
 school-wide reads of another class's scores, results and register succeed;
-Beta's exam, pupil, ranking, class register and sync rows are never answered
+Beta's exam, student, ranking, class register and sync rows are never answered
 to an Alpha teacher; writes to the class they read but do not teach are refused
 with `SUBJECT_NOT_ASSIGNED` / `CLASS_NOT_ASSIGNED`.
 

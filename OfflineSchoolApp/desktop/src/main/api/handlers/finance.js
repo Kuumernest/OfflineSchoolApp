@@ -353,3 +353,15 @@ module.exports = [
     },
   },
 ];
+
+const { guardReads } = require("./readPermissions");
+
+guardReads(module.exports, {
+  "GET /api/finance/expense-categories": { permissions: ["expenses.view"] },
+}, { ownWrites: ["/api/finance/expense-categories"] });
+guardReads(module.exports, {
+  "GET /api/finance/expenses": { permissions: ["expenses.view"] },
+}, { ownWrites: ["/api/finance/expenses"] });
+guardReads(module.exports, {
+  "GET /api/finance/reports/summary": { permissions: ["finance.reports"] },
+});

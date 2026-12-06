@@ -25,12 +25,13 @@ import {
 import { useRouter } from "expo-router";
 import { Ionicons }  from "@expo/vector-icons";
 import { StudentService } from "../../../src/services/student.service";
-import { getStudentStatusConfig } from "../../../src/utils/studentStatus";
+import { getStudentStatusConfig } from "../../../src/utils/studentStatus";
 import { useTranslation } from "../../../src/i18n/useTranslation";
 import {
   COLORS, ACCENT, SEMANTIC, TONE_EDGE, levelAccent, accentBadge, statusBadge,
 } from "../../../src/theme/colors";
 import { HeaderIcon } from "../../../src/components/Tinted";
+import { hasPermission } from "../../../src/utils/authHelpers";
 
 // ─────────────────────────────────────────────────────────
 // COLORS  (unchanged)
@@ -469,6 +470,7 @@ export default function ApprovedStudents() {
   const { t } = useTranslation();
   const router       = useRouter();
   const isMountedRef = useRef(true);
+  const canAddStudent = hasPermission("students.manage", ["super_admin", "school_admin"]);
 
   // Raw data fetched once (status="all") — client-side filtering keeps UX snappy
   const [allStudents,  setAllStudents]  = useState([]);
@@ -653,6 +655,23 @@ export default function ApprovedStudents() {
               : ""}
           </Text>
         </View>
+
+        {/* The way into enrolment. It was a dashboard quick action; the
+            dashboard's features now live in the grouped menu, which lists
+            this roster, so the add form opens from here. Same rule as that
+            tile: students.manage, administrators by default. */}
+        {canAddStudent && (
+          <TouchableOpacity
+            onPress={() => router.push("/admin/students/add")}
+            style={styles.addButton}
+            activeOpacity={0.7}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={t("dashAdmin.qa_add_student")}
+          >
+            <Ionicons name="person-add-outline" size={20} color={COLORS.onPrimary} />
+          </TouchableOpacity>
+        )}
       </View>
 
       {/* ── STATUS FILTER TABS  (mirrors web status <Select>) ───────────── */}
@@ -765,6 +784,10 @@ const styles = StyleSheet.create({
     borderColor: C.gray200,
     alignItems: "center",
     justifyContent: "center",
+  },
+  addButton: {
+    width: 44, height: 44, borderRadius: 12, marginLeft: 8,
+    backgroundColor: COLORS.primary, alignItems: "center", justifyContent: "center",
   },
   headerIcon:     { marginLeft: 12, marginRight: 0 },
   headerCenter:   { flex: 1, marginLeft: 12 },

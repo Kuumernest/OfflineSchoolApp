@@ -87,9 +87,10 @@ export default function ExpensesPage() {
         method:      form.method,
         reference:   form.reference.trim() || null,
       };
-      return recordExpense({ _id: attemptId(payload), ...payload });
+      return recordExpense({ _id: attemptId.forAttempt(payload), ...payload });
     },
     onSuccess: () => {
+      attemptId.created();
       toast({ kind: "success", title: t("expenses.recorded") });
       setExpenseOpen(false);
       setForm({ categoryId: "", amount: "", description: "", vendor: "", method: "cash", reference: "" });

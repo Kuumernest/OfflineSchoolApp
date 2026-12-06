@@ -21,21 +21,30 @@ import {
   Platform,
   Animated,
 } from "react-native";
-import { useRouter }            from "expo-router";
+import { useRouter, useLocalSearchParams } from "expo-router";
 import { Ionicons }             from "@expo/vector-icons";
 import { useTranslation }      from "../../../src/i18n/useTranslation";
 import { useAuthStore }         from "../../../src/store/auth.store";
 import { useAnnouncementStore } from "../../../src/store/announcement.store";
 import { getDatabase }          from "../../../src/db/database";
+import { getAnnouncementById, serverPriority } from "../../../src/services/announcement.service";
 import { errorText } from "../../../src/utils/appError";
+import DateField from "../../../src/components/DateField";
+import { expiryFromDay, dayOfExpiry } from "../../../src/utils/announcementLifecycle";
 import { COLORS, ACCENT, SEMANTIC } from "../../../src/theme/colors";
 import { HeaderIcon, IconSquare } from "../../../src/components/Tinted";
 
+// The server's four levels (Announcement.priority), all of which web offers a
+// teacher too (web/src/pages/announcements/index.tsx:556, PRIORITIES).
 const PRIORITIES = [
-  { key: "low",    icon: "remove-circle-outline", color: ACCENT.slate.solid, bg: ACCENT.slate.wash, deep: ACCENT.slate.deep, base: ACCENT.slate.base },
-  { key: "normal", icon: "alert-circle-outline",  color: ACCENT.sky.solid,   bg: ACCENT.sky.wash,   deep: ACCENT.sky.deep,   base: ACCENT.sky.base   },
-  { key: "urgent", icon: "warning-outline",       color: ACCENT.red.solid,   bg: ACCENT.red.wash,   deep: ACCENT.red.deep,   base: ACCENT.red.base   },
+  { key: "low",    labelKey: "announceCreate.priority.low",    icon: "remove-circle-outline", color: ACCENT.slate.solid, bg: ACCENT.slate.wash, deep: ACCENT.slate.deep, base: ACCENT.slate.base },
+  { key: "normal", labelKey: "announceCreate.priority.normal", icon: "alert-circle-outline",  color: ACCENT.sky.solid,   bg: ACCENT.sky.wash,   deep: ACCENT.sky.deep,   base: ACCENT.sky.base   },
+  { key: "high",   labelKey: "annMore.priorityHigh",           icon: "alert-circle",          color: ACCENT.amber.solid, bg: ACCENT.amber.wash, deep: ACCENT.amber.deep, base: ACCENT.amber.base },
+  { key: "urgent", labelKey: "announceCreate.priority.urgent", icon: "warning-outline",       color: ACCENT.red.solid,   bg: ACCENT.red.wash,   deep: ACCENT.red.deep,   base: ACCENT.red.base   },
 ];
+
+/** A class reference as stored: an id, or a populated { _id, name }. */
+const classIdOf = (c) => (typeof c === "string" ? c : String(c?._id || c?.id || ""));
 
 const MAX_TITLE = 120;
 const MAX_BODY  = 1000;
@@ -171,7 +180,7 @@ const PriorityPill = React.memo(({ item, selected, onSelect }) => {
         styles.priorityText,
         { color: selected ? item.deep : COLORS.textSecondary, fontWeight: selected ? "700" : "500" },
       ]}>
-        {t(`announceCreate.priority.${item.key}`)}
+        {t(item.labelKey)}
       </Text>
     </TouchableOpacity>
   );
@@ -210,6 +219,17 @@ export default function CreateAnnouncementScreen() {
   const submitting      = useAnnouncementStore((s) => s.submitting);
   const fetchClasses    = useAnnouncementStore((s) => s.fetchClasses);
   const createNew       = useAnnouncementStore((s) => s.createNew);
+  const editExisting    = useAnnouncementStore((s) => s.edit);
+
+  // ?id=… edits one of this teacher's own notices (the server lets only its
+  // author or an administrator change it: announcement.routes.js PUT /:id).
+  const { id: editParam } = useLocalSearchParams();
+  const editId = Array.isArray(editParam) ? editParam[0] : editParam;
+  const isEdit = Boolean(editId);
+  const [loadingEdit, setLoadingEdit] = useState(isEdit);
+  // What the edit keeps as it was: the audience ("class", or a legacy
+  // "students" notice) and, for a subject notice, its subject and class.
+  const [editOriginal, setEditOriginal] = useState(null);
 
   const teacherId = user?._id || user?.id || user?.userId;
 
@@ -242,6 +262,36 @@ export default function CreateAnnouncementScreen() {
   useEffect(() => {
     setSelectedSubject(null);
   }, [subjectClassId]);
+
+  useEffect(() => {
+    if (!editId) return undefined;
+    let alive = true;
+    (async () => {
+      try {
+        const a = await getAnnouncementById(editId);
+        if (!alive || !a) return;
+        setTitle(a.title || "");
+        setBody(a.body || "");
+        setPriority(serverPriority(a.priority));
+        setSelectedClassIds((a.targetClasses || []).map(classIdOf).filter(Boolean));
+        setExpiresAt(dayOfExpiry(a.expiresAt));
+        setEditOriginal({
+          audience:    a.audience || "class",
+          subjectName: a.subjectId ? (a.subjectName || null) : null,
+          isSubject:   Boolean(a.subjectId),
+        });
+      } catch (err) {
+        console.warn("[teacher edit] load failed:", err.message);
+      } finally {
+        if (alive) setLoadingEdit(false);
+      }
+    })();
+    return () => { alive = false; };
+  }, [editId]);
+
+  // Edit mode: a class notice keeps its class picker; a subject notice keeps
+  // its one class; a legacy "students" notice keeps its audience.
+  const editClassPicker = isEdit && editOriginal?.audience === "class" && !editOriginal?.isSubject;
 
   const handleNoticeTypeChange = useCallback((type) => {
     setNoticeType(type);
@@ -305,7 +355,10 @@ export default function CreateAnnouncementScreen() {
     else if (body.trim().length > MAX_BODY)
       e.body = t("announceCreate.errMaxChars", { count: MAX_BODY });
 
-    if (noticeType === "general") {
+    if (isEdit) {
+      if (editClassPicker && selectedClassIds.length === 0)
+        e.classes = t("announceCreate.errSelectClass");
+    } else if (noticeType === "general") {
       if (selectedClassIds.length === 0)
         e.classes = t("announceCreate.errSelectClass");
     } else {
@@ -315,8 +368,11 @@ export default function CreateAnnouncementScreen() {
         e.subject = t("announceCreate.errSelectSubject");
     }
 
-    if (expiresAt.trim()) {
-      const d = new Date(expiresAt.trim());
+    // A picked day ("YYYY-MM-DD"), lapsing at its end. A new notice cannot
+    // start out expired; an edit may keep a date already past (web checks
+    // neither: index.tsx:571-577).
+    if (expiresAt && !isEdit) {
+      const d = new Date(expiryFromDay(expiresAt));
       if (isNaN(d.getTime()))
         e.expiresAt = t("announceCreate.errInvalidDate");
       else if (d <= new Date())
@@ -325,11 +381,36 @@ export default function CreateAnnouncementScreen() {
 
     setErrors(e);
     return Object.keys(e).length === 0;
-  }, [title, body, noticeType, selectedClassIds, subjectClassId, selectedSubject, expiresAt, t]);
+  }, [title, body, noticeType, selectedClassIds, subjectClassId, selectedSubject, expiresAt, t, isEdit, editClassPicker]);
 
   const handleSubmit = useCallback(async () => {
     if (submitting) return;
     if (!validate()) return;
+
+    if (isEdit) {
+      try {
+        await editExisting(editId, {
+          title:    title.trim(),
+          body:     body.trim(),
+          priority,
+          // null clears it (PUT /:id: expiresAt ? new Date(expiresAt) : null).
+          expiresAt: expiryFromDay(expiresAt),
+          // Classes only for a class notice; audience never widened — the
+          // server refuses "all"/"teachers" from a teacher (PUT /:id).
+          ...(editClassPicker ? { audience: "class", targetClasses: selectedClassIds } : {}),
+        });
+        Alert.alert(t("annMore.updatedTitle"), t("annMore.updatedBody"), [
+          { text: t("annMore.ok"), onPress: () => router.back() },
+        ]);
+      } catch (err) {
+        Alert.alert(
+          t("annMore.errUpdateTitle"),
+          errorText(t, err, "annMore.errUpdate"),
+          [{ text: t("annMore.ok") }]
+        );
+      }
+      return;
+    }
 
     const finalClassIds = noticeType === "general"
       ? selectedClassIds
@@ -342,14 +423,14 @@ export default function CreateAnnouncementScreen() {
       await createNew({
         title:         title.trim(),
         body:          body.trim(),
-        audience:      "students",
+        // The service sends a teacher's notice as "class" — see
+        // createAnnouncement. Kept explicit here so the screen says the same.
+        audience:      "class",
         targetClasses: finalClassIds,
         priority,
         isPinned:      false,
         publishAt:     null,
-        expiresAt:     expiresAt.trim()
-          ? new Date(expiresAt.trim()).toISOString()
-          : null,
+        expiresAt:     expiryFromDay(expiresAt),
         subjectId:   finalSubjectId,
         subjectName: finalSubjectName,
       });
@@ -373,6 +454,7 @@ export default function CreateAnnouncementScreen() {
     submitting, validate, createNew,
     noticeType, selectedClassIds, subjectClassId, selectedSubject,
     title, body, priority, expiresAt, router, t,
+    isEdit, editExisting, editId, editClassPicker,
   ]);
 
   const selPriority = PRIORITIES.find((p) => p.key === priority) || PRIORITIES[1];
@@ -380,6 +462,14 @@ export default function CreateAnnouncementScreen() {
   const isSubject   = noticeType === "subject";
   const allSelected = selectedClassIds.length === assignedClasses.length &&
                       assignedClasses.length > 0;
+
+  if (loadingEdit) {
+    return (
+      <View style={[styles.container, { alignItems: "center", justifyContent: "center" }]}>
+        <ActivityIndicator size="large" color={ACCENT.sky.solid} />
+      </View>
+    );
+  }
 
   return (
     <KeyboardAvoidingView
@@ -400,9 +490,13 @@ export default function CreateAnnouncementScreen() {
 
           <HeaderIcon style={styles.headerIcon} />
           <View style={{ flex: 1 }}>
-            <Text style={styles.headerTitle}>{t("announceCreate.title")}</Text>
+            <Text style={styles.headerTitle}>
+              {isEdit ? t("annMore.editTitle") : t("announceCreate.title")}
+            </Text>
             <Text style={styles.headerSub}>
-              {isSubject && selectedSubject
+              {isEdit && editOriginal?.isSubject
+                ? `${t("announceCreate.subjectNotice")}${editOriginal.subjectName ? ` · ${editOriginal.subjectName}` : ""}`
+                : isSubject && selectedSubject
                 ? `${t("announceCreate.subjectNotice")} · ${selectedSubject.name}`
                 : t("announceCreate.headerSubGeneral")}
             </Text>
@@ -418,8 +512,8 @@ export default function CreateAnnouncementScreen() {
               <ActivityIndicator size="small" color="#FFF" />
             ) : (
               <>
-                <Ionicons name="send" size={15} color="#FFF" />
-                <Text style={styles.sendBtnText}>{t("announceCreate.send")}</Text>
+                <Ionicons name={isEdit ? "checkmark" : "send"} size={15} color="#FFF" />
+                <Text style={styles.sendBtnText}>{isEdit ? t("annMore.save") : t("announceCreate.send")}</Text>
               </>
             )}
           </TouchableOpacity>
@@ -430,7 +524,9 @@ export default function CreateAnnouncementScreen() {
           contentContainerStyle={styles.scroll}
           keyboardShouldPersistTaps="handled"
         >
-          {/* NOTICE TYPE */}
+          {/* NOTICE TYPE — fixed once sent: an edit changes the wording, the
+              priority, the expiry and (for a class notice) the classes. */}
+          {!isEdit && (
           <View style={styles.card}>
             <FieldLabel label={t("announceCreate.labelNoticeType")} icon="megaphone" />
             <View style={styles.typeToggleRow}>
@@ -469,9 +565,21 @@ export default function CreateAnnouncementScreen() {
               </TouchableOpacity>
             </View>
           </View>
+          )}
+
+          {isEdit && !editClassPicker && (
+            <View style={styles.card}>
+              <View style={styles.selectedNote}>
+                <Ionicons name="information-circle-outline" size={14} color={ACCENT.indigo.deep} />
+                <Text style={styles.selectedNoteText}>
+                  {editOriginal?.isSubject ? t("annMore.editSubjectFixed") : t("annMore.editAudienceFixed")}
+                </Text>
+              </View>
+            </View>
+          )}
 
           {/* GENERAL — multi-class */}
-          {!isSubject && (
+          {(isEdit ? editClassPicker : !isSubject) && (
             <View style={styles.card}>
               <FieldLabel
                 label={t("announceCreate.labelSendTo")}
@@ -705,16 +813,25 @@ export default function CreateAnnouncementScreen() {
                 <Text style={styles.optionalLabel}>{t("announceCreate.optional")}</Text>
               }
             />
-            <TextInput
-              style={[styles.input, errors.expiresAt && styles.inputErr]}
-              placeholder={t("announceCreate.phExpiry")}
-              placeholderTextColor="#9CA3AF"
+            {/* A calendar, not typed text, as web's date input
+                (index.tsx:571-577). */}
+            <DateField
+              label={t("annMore.expiryOn")}
               value={expiresAt}
-              onChangeText={(v) => { setExpiresAt(v); clearFieldError("expiresAt"); }}
-              keyboardType="numbers-and-punctuation"
-              returnKeyType="done"
+              onChange={(v) => { setExpiresAt(v); clearFieldError("expiresAt"); }}
+              error={errors.expiresAt}
+              minimumDate={isEdit ? undefined : new Date()}
             />
-            {errors.expiresAt && <Text style={styles.errText}>{errors.expiresAt}</Text>}
+            {expiresAt ? (
+              <TouchableOpacity
+                onPress={() => { setExpiresAt(""); clearFieldError("expiresAt"); }}
+                style={styles.clearExpiry}
+                hitSlop={8}
+              >
+                <Ionicons name="close-circle-outline" size={15} color={COLORS.textSecondary} />
+                <Text style={styles.clearExpiryText}>{t("annMore.expiryClear")}</Text>
+              </TouchableOpacity>
+            ) : null}
             <Text style={styles.hint}>{t("announceCreate.expiryHint")}</Text>
           </View>
 
@@ -780,7 +897,9 @@ export default function CreateAnnouncementScreen() {
                     color="#FFF"
                   />
                   <Text style={styles.submitText}>
-                    {isSubject && selectedSubject
+                    {isEdit
+                      ? t("annMore.saveChanges")
+                      : isSubject && selectedSubject
                       ? `${t("announceCreate.sendSubjectNotice")} · ${selectedSubject.name}`
                       : selectedClassIds.length > 0
                         ? t("announceCreate.sendClasses", {
@@ -802,6 +921,8 @@ export default function CreateAnnouncementScreen() {
 }
 
 const styles = StyleSheet.create({
+  clearExpiry:     { flexDirection: "row", alignItems: "center", gap: 6, marginTop: -8, marginBottom: 8 },
+  clearExpiryText: { fontSize: 13, color: COLORS.textSecondary, fontWeight: "600" },
   container: { flex: 1, backgroundColor: COLORS.page },
   scroll:    { paddingBottom: 40 },
 

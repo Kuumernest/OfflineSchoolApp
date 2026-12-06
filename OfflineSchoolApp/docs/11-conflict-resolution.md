@@ -4,8 +4,10 @@
 
 ## The actual strategy
 
-**Last-write-wins by arrival at the server (owner decision), with an audit trail
-wherever the losing write mattered.**
+**The default is last-write-wins by arrival at the server (owner decision), with
+an audit trail wherever the losing write mattered. Desktop queued updates to
+selected unaudited configuration/reference records instead use an `updatedAt`
+precondition and require review when stale.**
 
 Not optimistic locking, not CRDTs, not merge dialogs. That is a deliberate trade
 for a school: two people editing the same record in the same minute is rare, and
@@ -32,7 +34,8 @@ this commit. Money never used last-write-wins at all.
 | **Fee payments** | **Append-only.** Never edited. | The ledger itself; reversals are paired rows | **Yes** |
 | **Salary payments** | Append-only, unique per `(school, user, month, run)` | payslip records | **Yes** |
 | **Expenses** | Append-only | the ledger | **Yes** |
-| **Classes, subjects, timetable** | Last-write-wins; periods take `isActive`/`sortOrder` as absolute values | none | **No** |
+| **Classes, subjects, timetable** | Desktop queued updates compare `updatedAt`; stale writes return `412 VERSION_CONFLICT`. Online saves retain last-write-wins; periods take `isActive`/`sortOrder` as absolute values | none | **Review required for stale desktop writes** |
+| **School settings, grading, academic structure, exams, exam subjects, fee structures, report templates** | Desktop queued updates compare `updatedAt`; stale writes return `412 VERSION_CONFLICT`. Online saves retain existing behavior | none | **Review required for stale desktop writes** |
 | **Announcements** | Last-write-wins | none | **No** |
 | **Homework** | Last-write-wins, except an `If-Match` version that no longer matches → `412 VERSION_CONFLICT` | none | **No** |
 
@@ -93,7 +96,7 @@ Attendance is last-write-wins over a **unique natural key**, so a re-mark
 `UPDATE`s the row. `markedBy` names whoever set the value that survived; nothing
 recorded what it replaced.
 
-> A pupil marked present by the form master and absent by a subject teacher an
+> A student marked present by the form master and absent by a subject teacher an
 > hour later ended the day absent, with no way for anyone to learn there had been
 > a disagreement at all — which is exactly the question a parent asks.
 
@@ -314,5 +317,5 @@ flowchart TD
 | Item | Classification |
 |---|---|
 | Teacher attendance has no change log | **PARTIALLY IMPLEMENTED** — the student path writes one, the near-identical staff path does not. |
-| Classes, subjects, timetable, announcements, homework | **NO AUDIT TRAIL** (homework has `If-Match`). Last-write-wins with no trace. Acceptable for configuration; worth knowing before treating any of them as a record of fact. |
+| Classes, subjects, timetable, announcements, homework | **NO AUDIT TRAIL.** Desktop queued updates for classes, subjects, timetable and homework use `If-Match`; announcements and online saves retain last-write-wins. |
 | Results published before the lock check existed | **NOT REMEDIATED** — a data task, not a code one. See [19](19-known-limitations.md). |
