@@ -177,7 +177,12 @@ function arrearsOf(docs, { schoolId, academicYear = null, classId = null, asOf =
       owed: o.outstanding, owingStudents: rows.length,
       overdue: late.reduce((sum, r) => sum + r.overdue, 0),
       overdueStudents: late.length,
-      overdueFamilies: late.length,
+      // Unknown offline (owner, 2026-12-06). The server groups siblings by
+      // portal access code; GuardianAccess is not mirrored, and grouping by a
+      // shared guardian name, email or phone is forbidden (siblings share
+      // them). Counting one family per child overstated families, so the
+      // desktop says nothing rather than a wrong number.
+      overdueFamilies: null,
     },
   };
 }

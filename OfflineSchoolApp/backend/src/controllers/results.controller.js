@@ -340,6 +340,9 @@ const buildStudentReportCardData = async (examId, studentId, req) => {
   const scoped = await loadScopedExam(req, examId, req?.query?.schoolId ?? req?.body?.schoolId);
   if (!scoped) return { ok: false };
   const { exam, schoolId } = scoped;
+  // A deleted exam prints no card, for staff as for the portal: its result
+  // rows stay live after the delete, so without this the card still came out.
+  if (exam.deletedAt) return { ok: false };
 
   const [scores, examSubjects, summary] = await Promise.all([
     // Sorted, because the card's subject rows follow this order. Unsorted,

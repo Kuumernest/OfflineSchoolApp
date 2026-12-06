@@ -115,6 +115,13 @@ check("reminder candidates are per child in the school's current academic year",
 check("online reminder previews defer to the server's notification history",
   call("/api/fees/reminders", { schoolId }, () => false), null);
 
+// Two children on one guardian, both overdue: the server would count one
+// family through their shared portal code. The desktop has no codes and may
+// not group by shared contacts, so it reports the family count as unknown.
+const outstanding = call("/api/fees/outstanding", { schoolId, academicYear: year });
+check("offline outstanding report gives no family count (siblings cannot be grouped)",
+  [outstanding.data.overdueCount > 0, outstanding.data.overdueFamilies], [true, null]);
+
 db.close();
 console.log(`\n  ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

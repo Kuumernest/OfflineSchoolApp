@@ -13,6 +13,7 @@
  *   class analysis         analysisRuns loadEvidence (what the worker reads)
  *   transcript             GET /documents/transcript/:studentId
  *   teacher class results  GET /teacher/results
+ *   staff report card      GET /results/:examId/student/:studentId/reportcard(/html)
  *
  *   ama, Form 1, Mathematics:
  *     ex-live  Sequence 1   published summary sum-live, score 14
@@ -100,6 +101,7 @@ const check = (label, actual, expected) => {
   app.use(express.json());
   app.use("/api/documents", auth.authenticate, require(path.join(SRC, "routes/documents.routes")));
   app.use("/api/teacher",   auth.authenticate, require(path.join(SRC, "routes/teacher.routes")));
+  app.use("/api/results",   auth.authenticate, require(path.join(SRC, "routes/results.routes")));
   app.use((err, _req, res, _next) => res.status(err.statusCode || 500).json({ success: false, message: err.message }));
   const server = app.listen(0);
   const API    = `http://127.0.0.1:${server.address().port}/api`;
@@ -124,6 +126,14 @@ const check = (label, actual, expected) => {
     [cr.status, (cr.body?.results ?? []).map((r) => `${r.examId}:${r.score}`)], [200, ["ex-live:14"]]);
   const one = await teacher("/teacher/results?examId=ex-gone");
   check("asking for the deleted exam by id answers nothing", (one.body?.results ?? []).length, 0);
+
+  console.log("\n--- staff report card ---");
+  const liveCard = await admin("/results/ex-live/student/ama/reportcard");
+  check("the live exam's card is served", liveCard.status, 200);
+  const goneCard = await admin("/results/ex-gone/student/ama/reportcard");
+  check("the deleted exam's card answers 404", goneCard.status, 404);
+  const goneHtml = await admin("/results/ex-gone/student/ama/reportcard/html");
+  check("the deleted exam's printable card answers 404", goneHtml.status, 404);
 
   console.log(`\n  ${pass} passed, ${fail} failed`);
   server.close();

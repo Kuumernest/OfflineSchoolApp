@@ -2301,6 +2301,8 @@
     "overdueOfIt": "dont {{amount}} en retard",
     "overduePupils": "{{count}} élève en retard ({{families}})",
     "overduePupils_other": "{{count}} élèves en retard ({{families}})",
+    "overduePupilsOnly": "{{count}} élève en retard",
+    "overduePupilsOnly_other": "{{count}} élèves en retard",
     "overdueCount": "{{count}} en retard",
     "overdueCount_other": "{{count}} en retard",
     "noneOverdue": "Rien en retard pour l'instant"

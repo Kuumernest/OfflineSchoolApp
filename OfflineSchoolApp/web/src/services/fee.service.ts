@@ -301,7 +301,7 @@ export async function fetchOutstanding(
     totalOutstanding: number;
     overdueTotal?:    number;
     overdueCount?:    number;
-    overdueFamilies?: number;
+    overdueFamilies?: number | null;
     data: OutstandingRow[];
   };
   return {
@@ -309,7 +309,8 @@ export async function fetchOutstanding(
     totalOutstanding: body.totalOutstanding ?? 0,
     overdueTotal:     body.overdueTotal ?? 0,
     overdueCount:     body.overdueCount ?? 0,
-    overdueFamilies:  body.overdueFamilies ?? 0,
+    // null from the desktop offline: siblings cannot be grouped there.
+    overdueFamilies:  body.overdueFamilies ?? null,
     rows:             body.data ?? [],
   };
 }

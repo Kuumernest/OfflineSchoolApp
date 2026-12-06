@@ -117,7 +117,8 @@ it. Also in the repo's `CLAUDE.md`.
   - Desktop offline class insights (`handlers/intelligence.js` `historyFor`) drop summaries whose mirrored exam carries `deletedAt`, as the server does.
   - The portal's `/results/:summaryId/report-card` already refused a deleted exam's card (above).
   - Checks: backend `check:deletedexameverywhere` (in `check:all`); desktop `check:intel-deleted` (in `npm run check`).
-- [ ] Not changed: the staff report card `GET /results/:examId/student/:studentId/reportcard` still serves a deleted exam (its exam lookup has no `deletedAt` filter), and what deleting a PUBLISHED exam should do (retract, keep, archive) — both need a product decision.
+- [x] The staff report card `GET /results/:examId/student/:studentId/reportcard` (and `/html`) served a deleted exam: its exam lookup had no `deletedAt` filter. Now 404, like the portal's card (owner, 2026-12-06). `check:deletedexameverywhere` extended (fails 2 of 9 on the old code).
+- [ ] Still open: what deleting a PUBLISHED exam should do (retract, keep, archive) — product decision.
 
 ## Bug — Students to watch called the whole balance overdue (2026-11-06)
 
@@ -134,7 +135,7 @@ it. Also in the repo's `CLAUDE.md`.
   - Web and phone: the pill reads "of which X is overdue" when only part is late, "Overdue" when all of it is or the figure is missing (`overdueShare`, web `utils/feeFlag.ts`, phone `utils/overdueShare.js`).
   - The reminder carries `overdue`; the message reads "…balance of 145,000, of which 50,000 is overdue" (en/fr).
   - Checks: backend `check:portaloverdue` (in `check:all`; one guardian, three children); web `check:feeflag` (extended); mobile `scripts/check-portal-overdue.js` (in `npm run check`).
-- [ ] Desktop offline arrears count overdue FAMILIES one per child (`desktop/src/main/api/handlers/fees.js`). The server groups siblings by portal access code (`familyCount`), but `GuardianAccess` is deliberately not mirrored to the desktop (a stale copy of who may see a child must not exist), and grouping by shared guardian name/email/phone is forbidden (CLAUDE.md). Needs a decision: mirror a non-sensitive family link (e.g. a family id on Student, or a studentIds-only projection of access codes), or show no family count offline.
+- [x] Desktop offline arrears counted overdue FAMILIES one per child (`desktop/src/main/api/handlers/fees.js`). The server groups siblings by portal access code; `GuardianAccess` is deliberately not mirrored, and grouping by shared guardian contacts is forbidden. Decision (owner, 2026-12-06): no family count offline — `overdueFamilies: null`, and the web Fees page then reads "N students late" without the family figure (`fees.overduePupilsOnly`, en/fr). Desktop `check:fee-previews`.
 
 ## Bug — Students to watch did not say which exam a flag rests on (2026-11-07)
 

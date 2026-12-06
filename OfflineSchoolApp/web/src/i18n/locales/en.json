@@ -2301,6 +2301,8 @@
     "overdueOfIt": "{{amount}} of it overdue",
     "overduePupils": "{{count}} student late ({{families}})",
     "overduePupils_other": "{{count}} students late ({{families}})",
+    "overduePupilsOnly": "{{count}} student late",
+    "overduePupilsOnly_other": "{{count}} students late",
     "overdueCount": "{{count}} overdue",
     "overdueCount_other": "{{count}} overdue",
     "noneOverdue": "Nothing overdue yet"
