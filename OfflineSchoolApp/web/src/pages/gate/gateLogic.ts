@@ -103,3 +103,17 @@ export interface GateResult {
   /** In the upload queue. */
   queued:     boolean;
 }
+
+// ── Days ────────────────────────────────────────────────────────────────────
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
+
+/** This device's calendar day, YYYY-MM-DD — the key /gate/history?date= takes. */
+export const localDayKey = (d: Date = new Date()): string =>
+  `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+
+/** The day `n` days from `key` (negative for earlier), YYYY-MM-DD. */
+export const shiftDay = (key: string, n: number): string => {
+  const [y, m, d] = key.split("-").map(Number);
+  return localDayKey(new Date(y, m - 1, d + n));
+};

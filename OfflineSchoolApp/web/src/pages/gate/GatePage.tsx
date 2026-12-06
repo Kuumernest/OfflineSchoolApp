@@ -46,7 +46,7 @@ import {
   type GateDirection, type GateStudentCard, type ScanRequest, type WireCompliance,
 } from "@/services/gate.service";
 import {
-  cardOf, findById, findByToken, localCompliance, searchSnapshot, type GateResult,
+  cardOf, findById, findByToken, localCompliance, localDayKey, searchSnapshot, type GateResult,
 } from "./gateLogic";
 import { desktopPendingPayments } from "./pendingPayments";
 import { useGateQueue } from "./useGateQueue";
@@ -57,6 +57,8 @@ import { CameraScanner } from "./CameraScanner";
 /** The snapshot is a whole-school pull; every five minutes is fresh enough at a door. */
 const SNAPSHOT_EVERY_MS = 5 * 60_000;
 const HISTORY_EVERY_MS  = 60_000;
+/** Every passage of a day (the server allows up to 5000 with ?date=). */
+const HISTORY_DAY_LIMIT = 5000;
 /** See postGateScan: past this, the scan is shown from the snapshot and queued. */
 const SCAN_TIMEOUT_MS   = 10_000;
 
@@ -127,11 +129,19 @@ function GateScreen() {
   const snapshot = canVerify ? (snapshotQ.data ?? stored) : null;
 
   // ── History ─────────────────────────────────────────────────────────────
+  // One day at a time, today unless the operator picks another: the list was
+  // the last 30 passages of any day, so yesterday's piled under today's.
+  // null = follow today, so a page left open past midnight moves on with it.
+  const [pickedDay, setPickedDay] = useState<string | null>(null);
+  const today      = localDayKey();
+  const historyDay = pickedDay && pickedDay < today ? pickedDay : today;
+  const isToday    = historyDay === today;
   const historyQ = useQuery({
-    queryKey: ["gate", "history", schoolId],
-    queryFn:  () => fetchGateHistory(schoolId, 30),
+    queryKey: ["gate", "history", schoolId, historyDay],
+    queryFn:  () => fetchGateHistory(schoolId, HISTORY_DAY_LIMIT, historyDay),
     enabled:  Boolean(schoolId),
-    refetchInterval: offline ? false : HISTORY_EVERY_MS,
+    // A past day does not change; today's is polled.
+    refetchInterval: offline || !isToday ? false : HISTORY_EVERY_MS,
     retry: 1,
   });
 
@@ -528,6 +538,10 @@ function GateScreen() {
           queue={queue}
           showStatus={canVerify}
           loadFailed={historyQ.isError}
+          day={historyDay}
+          isToday={isToday}
+          today={today}
+          onDayChange={(d) => setPickedDay(d >= today ? null : d)}
         />
       </div>
     </div>

@@ -409,12 +409,26 @@ const search = async ({ schoolId, q, limit = 20 }) => {
 /**
  * Recent verifications: the gate events with the fee status each one showed.
  * Newest first; one pupil's when studentId is given.
+ *
+ * With `date` (YYYY-MM-DD, the event's stored day — the same key /gate/today
+ * reads) only that day's scans, so a day's list is not buried under earlier
+ * days; up to DAY_LIMIT of them, enough for every passage of a large school.
  */
-const history = async ({ schoolId, studentId = null, limit = 50 }) => {
+const DAY_LIMIT = 5000;
+const history = async ({ schoolId, studentId = null, limit = 50, date = null }) => {
   const filter = { schoolId, deletedAt: null };
   if (studentId) filter.studentId = String(studentId);
+  const day = typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null;
+  if (date != null && date !== "" && !day) {
+    const err = new Error("date must be YYYY-MM-DD");
+    err.status = 400;
+    err.code = "INVALID_DATE";
+    throw err;
+  }
+  if (day) filter.date = day;
+  const cap = day ? DAY_LIMIT : 200;
   const events = await GateEvent.find(filter).sort({ at: -1 })
-    .limit(Math.min(200, Math.max(1, Number(limit) || 50))).lean();
+    .limit(Math.min(cap, Math.max(1, Number(limit) || 50))).lean();
   const ids = [...new Set(events.map((e) => e.studentId))];
   const students = await Student.find({ _id: { $in: ids } })
     .select("studentName name firstName lastName enrollmentNo").lean();

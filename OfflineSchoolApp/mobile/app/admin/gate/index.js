@@ -38,7 +38,7 @@ import GateStatusPill     from "../../../src/components/gate/GateStatusPill";
 import StudentPhoto       from "../../../src/components/StudentPhoto";
 import { isStale }        from "../../../src/components/gate/gateRules";
 import { useIsOnline }    from "../../../src/hooks/useNeedsInternet";
-import { formatTime, formatDateTime } from "../../../src/i18n/format";
+import { formatTime, formatDate } from "../../../src/i18n/format";
 import { useTranslation } from "../../../src/i18n/useTranslation";
 import { useAuthStore }   from "../../../src/store/auth.store";
 import { errorText } from "../../../src/utils/appError";
@@ -74,12 +74,6 @@ const DIRECTIONS = [
 /** Web refreshes the server's list every minute (GatePage.tsx:59). */
 const HISTORY_EVERY_MS = 60_000;
 
-/** The time alone for today's passages, the date too for older ones. */
-const whenOf = (at) => {
-  const d = new Date(at);
-  return GateService.dayKey(d) === GateService.dayKey() ? formatTime(at) : formatDateTime(at);
-};
-
 /**
  * Web's HistoryPanel (web/src/pages/gate/HistoryPanel.tsx:41-69): the
  * server's last passages (GET /gate/history), with this phone's unsent scans
@@ -110,6 +104,15 @@ const mergeHistory = (serverRows, localEvents) => {
   }));
   return [...fromPhone, ...fromServer].sort((a, b) => new Date(b.at) - new Date(a.at));
 };
+
+/** The day `n` days from a YYYY-MM-DD key (negative for earlier). */
+const shiftDay = (key, n) => {
+  const [y, m, d] = key.split("-").map(Number);
+  return GateService.dayKey(new Date(y, m - 1, d + n, 12));
+};
+
+/** Every passage of a day (the server allows up to 5000 with ?date=). */
+const HISTORY_DAY_LIMIT = 5000;
 
 /** How long the result banner stays before the scanner is armed again. */
 const RESULT_MS = 1800;
@@ -180,6 +183,16 @@ function GateScreen() {
   const [remote, setRemote]   = useState(null);     // rows, or null before the first answer
   const [remoteFailed, setRemoteFailed] = useState(false);
   const [remoteLoading, setRemoteLoading] = useState(false);
+  // The server tab shows one day, today unless another is picked (as web).
+  // null = follow today, so a phone left open past midnight moves on with it.
+  const [serverDay, setServerDay] = useState(null);
+  const todayKey   = GateService.dayKey();
+  const historyDay = serverDay && serverDay < todayKey ? serverDay : todayKey;
+  const historyIsToday = historyDay === todayKey;
+  const pickDay = useCallback((d) => {
+    setRemote(null);
+    setServerDay(d >= GateService.dayKey() ? null : d);
+  }, []);
   // The verification card: stays until closed or replaced by the next scan.
   const [card, setCard]       = useState(null);
   const [recording, setRecording] = useState(false);
@@ -201,21 +214,24 @@ function GateScreen() {
   const refreshRemote = useCallback(async () => {
     if (!schoolId) return;
     setRemoteLoading(true);
-    const rows = await GateSnapshot.remoteHistory({ schoolId, limit: 30 });
+    const day = historyDay;
+    const rows = await GateSnapshot.remoteHistory({ schoolId, limit: HISTORY_DAY_LIMIT, date: day });
     setRemoteLoading(false);
     if (rows === null) { setRemoteFailed(true); return; }
     setRemoteFailed(false);
     setRemote(rows);
-  }, [schoolId]);
+  }, [schoolId, historyDay]);
 
-  // While the server tab is open and there is signal: now, then every minute.
+  // While the server tab is open and there is signal: now, then every minute
+  // while it shows today (a past day does not change).
   useEffect(() => {
     if (logTab !== "server") return undefined;
     if (!isOnline) { setRemoteFailed(true); return undefined; }
     refreshRemote();
+    if (!historyIsToday) return undefined;
     const timer = setInterval(refreshRemote, HISTORY_EVERY_MS);
     return () => clearInterval(timer);
-  }, [logTab, isOnline, refreshRemote]);
+  }, [logTab, isOnline, refreshRemote, historyIsToday]);
 
   const refreshMeta = useCallback(async () => {
     if (!verify) return;
@@ -324,40 +340,39 @@ function GateScreen() {
     return () => { alive = false; clearTimeout(timer); };
   }, [query, schoolId, isOnline]);
 
+  // Picking a pupil from the search records their passage at once, as a card
+  // scan does and as web's search does (web GatePage.tsx pick → recordScan).
+  // It used to open the card with a "Record arrival" button below the fee
+  // details, inside the camera area: easy to miss, and until it was pressed
+  // nothing was recorded, so a forgotten card read as "search does not work".
   const openManual = useCallback(async (student) => {
     Keyboard.dismiss();
     setQuery("");
     setHits([]);
+    if (recording) return;
     const seq = ++cardSeq.current;
     // The snapshot's row wins over a remote search hit: it carries the photo
     // and class this phone has cached.
     const known = (await GateSnapshot.findById(student.student_id)) ?? student;
-    const [verification, next] = await Promise.all([
-      verify ? GateSnapshot.verifyLocal(known.student_id) : null,
-      GateService.nextDirection(known.student_id, direction),
-    ]);
+    const verification = verify ? await GateSnapshot.verifyLocal(known.student_id) : null;
     if (cardSeq.current !== seq) return;
     setCard({
-      seq, student: known, verification, method: "manual", manual: true, next,
+      seq, student: known, verification, method: "manual", manual: true,
       passage: null, verifying: false, feeUnavailable: initialFeeReason(verification),
     });
     upgradeFromServer(seq, known.student_id);
-  }, [verify, upgradeFromServer, initialFeeReason, direction]);
 
-  const recordManual = useCallback(async () => {
-    if (!card?.manual || recording) return;
     setRecording(true);
     try {
       const r = await GateService.recordManual({
         schoolId,
-        student: card.student,
-        // What the operator is looking at right now — the server's answer if
-        // it has arrived, the device's otherwise.
-        // (The server keeps it only from an account that may see fees.)
-        verification: card.verification ?? null,
+        student: known,
+        // What the operator is shown — the device's answer; the server keeps
+        // it only from an account that may see fees.
+        verification: verification ?? null,
         direction,
       });
-      if (!r.ok) return;
+      if (!r.ok) throw new Error(t("gate.notRecognised"));
       Haptics.notificationAsync(
         r.duplicate ? Haptics.NotificationFeedbackType.Warning : Haptics.NotificationFeedbackType.Success
       );
@@ -368,9 +383,8 @@ function GateScreen() {
         ? { kind: "duplicate", name: r.student.student_name, direction: r.direction, stamp }
         : { kind: r.direction, name: r.student.student_name, admissionNo: r.student.admission_no, className: r.student.class_name, at: r.at, stamp });
       setTimeout(() => setResult((cur) => (cur?.stamp === stamp ? null : cur)), RESULT_MS);
-      setCard((c) => (c && c.seq === card.seq ? {
+      setCard((c) => (c && c.seq === seq ? {
         ...c,
-        next: { direction: r.direction, duplicate: true },
         passage: `${r.direction === "in" ? t("gate.signedIn") : t("gate.signedOut")} ${formatTime(r.at)}`,
       } : c));
       await refreshLog();
@@ -380,7 +394,7 @@ function GateScreen() {
     } finally {
       setRecording(false);
     }
-  }, [card, recording, schoolId, refreshLog, t, direction]);
+  }, [verify, upgradeFromServer, initialFeeReason, direction, recording, schoolId, refreshLog, t]);
 
   /** After a pass is issued or revoked: fresh snapshot, fresh answer (web GatePage.tsx:325-340). */
   const onAuthorizationChanged = useCallback(async (studentId) => {
@@ -596,14 +610,6 @@ function GateScreen() {
               passage={card.passage}
               verifying={card.verifying}
               onClose={closeCard}
-              onRecord={card.manual ? recordManual : undefined}
-              recordLabel={
-                (!card.next?.duplicate && direction !== "auto" ? direction : card.next?.direction) === "out"
-                  ? t("gate.recordOut") : t("gate.recordIn")
-              }
-              recordDisabled={card.next?.duplicate === true}
-              recordNote={card.next?.duplicate ? t("gate.recordedRecently") : null}
-              recording={recording}
               footer={verify && canAuthorize && card.student?.student_id ? (
                 <GateAuthorizationPanel
                   key={card.student.student_id}
@@ -685,11 +691,48 @@ function GateScreen() {
         </View>
         {logTab === "server" ? (
           <>
+            <View style={styles.dayBar}>
+              <TouchableOpacity
+                onPress={() => pickDay(shiftDay(historyDay, -1))}
+                hitSlop={8}
+                style={styles.dayBtn}
+                accessibilityRole="button"
+                accessibilityLabel={t("gateMore.history.prevDay")}
+              >
+                <Ionicons name="chevron-back" size={18} color={C.primary} />
+              </TouchableOpacity>
+              <Text style={styles.dayLabel} accessibilityLiveRegion="polite">
+                {historyIsToday ? t("gateMore.history.today") : formatDate(historyDay)}
+              </Text>
+              <TouchableOpacity
+                onPress={() => pickDay(shiftDay(historyDay, 1))}
+                disabled={historyIsToday}
+                hitSlop={8}
+                style={[styles.dayBtn, historyIsToday && { opacity: 0.35 }]}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: historyIsToday }}
+                accessibilityLabel={t("gateMore.history.nextDay")}
+              >
+                <Ionicons name="chevron-forward" size={18} color={C.primary} />
+              </TouchableOpacity>
+              {!historyIsToday && (
+                <TouchableOpacity onPress={() => pickDay(todayKey)} hitSlop={8} accessibilityRole="button">
+                  <Text style={styles.link}>{t("gateMore.history.backToToday")}</Text>
+                </TouchableOpacity>
+              )}
+            </View>
             {remoteFailed && <Text style={styles.historyNote}>{t("gateMore.history.offline")}</Text>}
             {(() => {
-              const rows = mergeHistory(remote, log.events);
+              // This phone's unsent scans are today's; another day is the server's alone.
+              const rows = mergeHistory(remote, historyIsToday ? log.events : []);
               if (rows.length === 0) {
-                return <Text style={styles.empty}>{remote === null && !remoteFailed ? t("common.loading") : t("gateMore.history.empty")}</Text>;
+                return (
+                  <Text style={styles.empty}>
+                    {remote === null && !remoteFailed ? t("common.loading")
+                      : historyIsToday ? t("gateMore.history.empty")
+                      : t("gateMore.history.emptyDay", { date: formatDate(historyDay) })}
+                  </Text>
+                );
               }
               return (
                 <ScrollView>
@@ -706,7 +749,7 @@ function GateScreen() {
                         <Text style={styles.rowName} numberOfLines={1}>{r.name || t("gate.unknownStudent")}</Text>
                         <Text style={styles.historyMeta} numberOfLines={1}>
                           {[
-                            whenOf(r.at),
+                            formatTime(r.at),
                             r.direction === "out" ? t("gateMore.dirOut") : r.direction === "in" ? t("gateMore.dirIn") : t("gateMore.dirLater"),
                             r.method === "manual" ? t("gate.methodManual") : t("gate.methodCard"),
                             r.voided ? t("gateMore.history.voided") : null,
@@ -864,6 +907,9 @@ const styles = StyleSheet.create({
   logTitle: { fontSize: 12, fontWeight: "700", color: ACCENT.green.deep, textTransform: "uppercase", letterSpacing: 0.6 },
   logTitleOff: { color: COLORS.textSecondary },
   logTabs:  { flexDirection: "row", alignItems: "center", gap: 14 },
+  dayBar:   { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 6, marginBottom: 4 },
+  dayBtn:   { padding: 2 },
+  dayLabel: { minWidth: 88, textAlign: "center", fontSize: 13, fontWeight: "600", color: COLORS.text },
   logTab:   { paddingBottom: 4, borderBottomWidth: 2, borderBottomColor: "transparent" },
   logTabOn: { borderBottomColor: ACCENT.green.base },
   historyNote: { marginTop: 6, fontSize: 11, color: SEMANTIC.warning.text },

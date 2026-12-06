@@ -185,6 +185,24 @@ const day = (offset) => new Date(Date.now() + offset * DAY).toISOString().slice(
   r = await call("GET", `/gate/history?schoolId=${S}&limit=1`);
   check("history without the fee status", [r.body.data?.[0]?.studentId, "serverVerification" in (r.body.data?.[0] ?? {})], ["ada", false]);
 
+  console.log("\n--- one day's passages (web history: no more earlier days piled under today's) ---");
+  {
+    const { dayKey } = require(path.join(SRC, "services/gate.service"));
+    const today = dayKey();
+    // An older passage, two days back, stored the way scan() stores one.
+    await M("GateEvent").create({ _id: "old-pass", schoolId: S, studentId: "ada", direction: "in",
+      date: "2020-01-02", at: new Date("2020-01-02T07:30:00Z"), method: "card" });
+    r = await call("GET", `/gate/history?schoolId=${S}&limit=5000&date=${today}`, null, T.admin);
+    const days = new Set((r.body.data ?? []).map((e) => e.at && dayKey(new Date(e.at))));
+    check("?date=today lists only today's passages", [r.status, r.body.data?.length > 0, [...days].every((d) => d === today), r.body.data?.some((e) => e._id === "old-pass")], [200, true, true, false]);
+    r = await call("GET", `/gate/history?schoolId=${S}&date=2020-01-02`, null, T.admin);
+    check("an earlier day lists that day's alone", [r.status, (r.body.data ?? []).map((e) => e._id)], [200, ["old-pass"]]);
+    r = await call("GET", `/gate/history?schoolId=${S}&date=yesterday`, null, T.admin);
+    check("a malformed date is refused", [r.status, r.body.code], [400, "INVALID_DATE"]);
+    r = await call("GET", `/gate/history?schoolId=${S}&limit=50`, null, T.admin);
+    check("without a date it is still the latest, any day", r.body.data?.some((e) => e._id === "old-pass"), true);
+  }
+
   console.log("\n--- the photo reaches the profile ---");
   const { normaliseStudentDoc } = require("../../shared/students");
   check("the shared student shape keeps photoUrl (it was dropped — the photo-holder bug)", normaliseStudentDoc({ _id: "x", photoUrl: PHOTO }).photoUrl, PHOTO);

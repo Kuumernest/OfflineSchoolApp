@@ -6126,12 +6126,18 @@
       "denied": "The camera could not be opened. Check the browser's camera permission."
     },
     "history": {
-      "title": "Recent passages",
-      "empty": "No passages yet.",
+      "title": "Passages",
+      "empty": "No passages yet today.",
       "offline": "Could not load the server's list — showing what this device holds.",
       "waiting": "Waiting to upload",
       "synced": "Recorded",
-      "voided": "Voided"
+      "voided": "Voided",
+      "today": "Today",
+      "prevDay": "Previous day",
+      "nextDay": "Next day",
+      "pickDay": "Choose a day",
+      "backToToday": "Back to today",
+      "emptyDay": "No passages on {{date}}."
     },
     "auth": {
       "title": "Gate passes",

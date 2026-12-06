@@ -9358,11 +9358,16 @@
     "dirLater": "Sens fixé à l'envoi",
     "history": {
       "title": "Serveur",
-      "empty": "Aucun passage pour l'instant.",
+      "empty": "Aucun passage aujourd'hui pour l'instant.",
       "offline": "Impossible de charger la liste du serveur — affichage de ce que contient ce téléphone.",
       "waiting": "En attente d'envoi",
       "synced": "Enregistré",
-      "voided": "Annulé"
+      "voided": "Annulé",
+      "today": "Aujourd'hui",
+      "prevDay": "Jour précédent",
+      "nextDay": "Jour suivant",
+      "backToToday": "Revenir à aujourd'hui",
+      "emptyDay": "Aucun passage le %{date}."
     },
     "noAccessTitle": "Pas d'accès au portail",
     "noAccess": "L'enregistrement des passages au portail nécessite l'autorisation « Scanner au portail ». Adressez-vous à l'administrateur de l'école.",
