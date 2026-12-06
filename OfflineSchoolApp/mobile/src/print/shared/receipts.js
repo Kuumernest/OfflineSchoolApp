@@ -23,11 +23,11 @@
  *   server issued   RCT-2026-2027-0041
  *   device issued   RCT-2026-2027-CB6F-0041
  *
- * The two formats cannot collide, because the server's has no letter group and
- * a device's always does. Two devices cannot collide with each other, because
- * the code is per installation. So a receipt printed offline is final: when the
- * payment reaches the server, the server KEEPS this number instead of issuing
- * its own, and the paper stays correct.
+ * The two formats cannot collide with server-issued numbers, because the
+ * server's has no letter group and a device's always does. A copied database
+ * can carry its device code to another installation, though; if that makes a
+ * duplicate, the server issues its own number and records the claimed one on
+ * the official receipt.
  *
  * It is also legible about where it came from, which matters when reconciling:
  * a bursar looking at a printed book can see at a glance which receipts were
@@ -37,9 +37,10 @@
  *
  * The server accepts a receipt number from a client, which is a thing to be
  * careful about: it is a value the school's records are indexed by, and it is
- * arriving from outside. So the pattern below is exact, the academic year in it
- * must match the payment's own, and anything that does not fit is ignored rather
- * than corrected — in which case the server issues its own as it always did.
+ * arriving from outside. So the pattern below is exact, and the academic year
+ * in it must match the payment's own. A well-formed claim with a mismatched
+ * year or a number already in use is replaced by a server number; malformed
+ * values are not retained.
  *
  * The unique index on { schoolId, receiptNo } is what makes the whole
  * arrangement safe rather than merely orderly: if any of this reasoning is
@@ -100,13 +101,11 @@ const isDeviceReceipt = (value) =>
   typeof value === "string" && DEVICE_RECEIPT.test(value.trim());
 
 /**
- * A device-issued number the server is about to REFUSE, kept for the record.
+ * A device-issued number with an invalid year, kept for the record.
  *
- * When parseDeviceReceipt says no — today, because the year inside the number
- * is not the payment's — the server issues its own number. The bursar may
- * already have printed a provisional receipt under the device's, so the server
- * stores what was claimed (FeePayment.claimedReceiptNo) and the official
- * receipt names it.
+ * When parseDeviceReceipt says no, the server issues its own number. A duplicate
+ * but otherwise valid claim is retained directly by the route's collision path.
+ * The bursar may already have printed a provisional receipt under either one.
  *
  * Only a well-formed device number is kept: anything else is not a number any
  * paper could carry, and a free-text field from a client does not belong on a
@@ -184,5 +183,6 @@ module.exports = {
   isServerReceipt,
   isDeviceReceipt,
   formatDeviceReceipt,
+  normalizeAcademicYear,
   provisionalReference,
 };

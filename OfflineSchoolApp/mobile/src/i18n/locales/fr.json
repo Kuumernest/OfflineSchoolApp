@@ -2378,7 +2378,7 @@
     "saveFailedTitle": "Échec de l'enregistrement",
     "saveFailedBody": "Impossible de mettre à jour l'évaluation",
     "deleteTitle": "Supprimer l'évaluation",
-    "deleteBody": "Voulez-vous vraiment supprimer « {{name}} » ? Cette action est irréversible.",
+    "deleteBody": "Voulez-vous vraiment supprimer « {{name}} » ? Ses résultats publiés seront retirés. Cette action est irréversible.",
     "deleteFailed": "Impossible de supprimer l'évaluation",
     "deleteBtn": "Supprimer cette évaluation",
     "dangerTitle": "Zone sensible",

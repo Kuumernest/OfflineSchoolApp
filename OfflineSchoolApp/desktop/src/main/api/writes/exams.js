@@ -405,14 +405,27 @@ module.exports = [
         status:    "archived",
         deletedAt: now,
         updatedAt: now,
+        ...(row.resultsPublished ? { resultsPublished: false, resultsPublishedAt: null } : {}),
       };
-      const also = row.type === CA.CA_TYPE ? [] : docs.find("exam", {
+      const cas = row.type === CA.CA_TYPE ? [] : docs.find("exam", {
         parentExamId: String(row._id), schoolId,
-      }).filter((ca) => ca.type === CA.CA_TYPE && !ca.deletedAt)
-        .map((ca) => ({
+      }).filter((ca) => ca.type === CA.CA_TYPE && !ca.deletedAt);
+      // Its published results are taken back with it, as the endpoint does
+      // (unpublish.service retractExamResults; owner, 2026-12-06).
+      const examIds = new Set([String(row._id), ...cas.map((ca) => String(ca._id))]);
+      const retracted = docs.find("resultSummary", { schoolId })
+        .filter((r) => examIds.has(String(r.examId)) && !r.deletedAt && r.isPublished === true);
+      const also = [
+        ...cas.map((ca) => ({
           collection: "exam",
-          doc: { ...ca, status: "archived", deletedAt: now, updatedAt: now },
-        }));
+          doc: { ...ca, status: "archived", deletedAt: now, updatedAt: now,
+            ...(ca.resultsPublished ? { resultsPublished: false, resultsPublishedAt: null } : {}) },
+        })),
+        ...retracted.map((r) => ({
+          collection: "resultSummary",
+          doc: { ...r, isPublished: false, publishedAt: null, updatedAt: now },
+        })),
+      ];
 
       return {
         collection: "exam",
@@ -429,7 +442,7 @@ module.exports = [
           body: null,
         },
         // The endpoint returns a message, not the exam.
-                response: { status: 200, data: { success: true, message: "Exam archived" } },
+                response: { status: 200, data: { success: true, message: "Exam archived", resultsRetracted: retracted.length } },
       };
     },
   },

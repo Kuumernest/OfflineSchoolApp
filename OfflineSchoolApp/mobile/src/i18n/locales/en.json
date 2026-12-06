@@ -2378,7 +2378,7 @@
     "saveFailedTitle": "Save failed",
     "saveFailedBody": "Could not update exam",
     "deleteTitle": "Delete exam",
-    "deleteBody": "Are you sure you want to delete \"{{name}}\"? This cannot be undone.",
+    "deleteBody": "Are you sure you want to delete \"{{name}}\"? Its published results are taken back. This cannot be undone.",
     "deleteFailed": "Could not delete exam",
     "deleteBtn": "Delete this exam",
     "dangerTitle": "Danger zone",

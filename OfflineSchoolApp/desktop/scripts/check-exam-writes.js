@@ -120,11 +120,27 @@ const check = (label, actual, expected) => {
     queued[2]?.body?.caSubjectId,
   ], [true, caSubject?._id]);
 
-  await api.handle({
+  // Published results, to be taken back with the exam (owner, 2026-12-06).
+  docs.put("exam", { ...docs.get("exam", "client-paper"), resultsPublished: true, resultsPublishedAt: "2026-11-01T00:00:00.000Z" });
+  docs.put("resultSummary", { _id: "rs-paper", schoolId: "S1", examId: "client-paper", isPublished: true, publishedAt: "2026-11-01T00:00:00.000Z" });
+  docs.put("resultSummary", { _id: "rs-ca", schoolId: "S1", examId: "client-ca", isPublished: true, publishedAt: "2026-11-01T00:00:00.000Z" });
+  docs.put("resultSummary", { _id: "rs-other", schoolId: "S1", examId: "other-exam", isPublished: true, publishedAt: "2026-11-01T00:00:00.000Z" });
+
+  const deleted = await api.handle({
     method: "DELETE",
     path: "/api/exams/client-paper",
     query: {},
   }, ctx);
+  check("the offline delete says how many results it took back", [
+    deleted?.status, deleted?.data?.resultsRetracted,
+  ], [200, 2]);
+  check("the exam's and its CA's results are unpublished on this machine", [
+    docs.get("resultSummary", "rs-paper")?.isPublished,
+    docs.get("resultSummary", "rs-paper")?.publishedAt,
+    docs.get("resultSummary", "rs-ca")?.isPublished,
+    docs.get("exam", "client-paper")?.resultsPublished,
+  ], [false, null, false, false]);
+  check("another exam's results are untouched", docs.get("resultSummary", "rs-other")?.isPublished, true);
   check("archiving the paper archives its CA companion too", [
     docs.get("exam", "client-paper")?.status,
     Boolean(docs.get("exam", "client-paper")?.deletedAt),

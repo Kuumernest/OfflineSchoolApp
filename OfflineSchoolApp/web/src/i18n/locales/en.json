@@ -1068,7 +1068,7 @@
     "showingCount": "Showing {{count}} exam",
     "showingCount_other": "Showing {{count}} exams",
     "filteredNote": "(filtered)",
-    "deleteConfirm": "Delete “{{name}}”? This cannot be undone.",
+    "deleteConfirm": "Delete “{{name}}”? Its published results are taken back. This cannot be undone.",
     "noCompletedToArchive": "No completed exams to archive",
     "archiveConfirm": "Archive {{count}} completed exam?",
     "archiveConfirm_other": "Archive {{count}} completed exams?",

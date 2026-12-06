@@ -118,7 +118,7 @@ it. Also in the repo's `CLAUDE.md`.
   - The portal's `/results/:summaryId/report-card` already refused a deleted exam's card (above).
   - Checks: backend `check:deletedexameverywhere` (in `check:all`); desktop `check:intel-deleted` (in `npm run check`).
 - [x] The staff report card `GET /results/:examId/student/:studentId/reportcard` (and `/html`) served a deleted exam: its exam lookup had no `deletedAt` filter. Now 404, like the portal's card (owner, 2026-12-06). `check:deletedexameverywhere` extended (fails 2 of 9 on the old code).
-- [ ] Still open: what deleting a PUBLISHED exam should do (retract, keep, archive) — product decision.
+- [x] Deleting a PUBLISHED exam takes its results back (owner, 2026-12-06). — `unpublish.service retractExamResults`: the exam and its CA companion are archived, their published sequence results unpublished (`publishedAt` cleared, `resultsPublished` off), the retraction logged in the results history and the audit log with reason "Exam deleted"; the reply says how many (`resultsRetracted`). Term and annual results and issued report cards are left as they are. The desktop does the same offline (`writes/exams.js`). Web and phone delete prompts say so. `check:deletedexameverywhere`, desktop `check-exam-writes`.
 
 ## Bug — Students to watch called the whole balance overdue (2026-11-06)
 
@@ -264,7 +264,7 @@ Notes:
    `npm run -s school:delete -- --school "Kena Academy"`
    `npm run -s school:delete -- --school "Kena Academy" --apply`
 7. Delete the 9 uploaded files on the server (paths printed by the Green Valley dry run, under `backend/uploads/`), unless step 5 ran on the server and reported them removed.
-8. Create the new clean test school: `npm run -s seed:test-school` — "Ecole Test Bilingue" (code ETEST): 4 classes, 8 teachers covering every class-subject, a clash-free timetable, 40 students with four multi-child guardians, Sequences 1–2 marked (1 published), two weeks of attendance, fees paid / part-paid / overdue, one announcement. Prints the head teacher, a teacher and a three-child parent sign-in once; refuses if the school exists. `check:seedtestschool`.
+8. Create the new clean test school: `npm run -s seed:test-school` — "Ecole Test Bilingue" (code ETEST): 4 classes, 8 teachers covering every class-subject, a clash-free timetable, 40 students with four multi-child guardians, Sequences 1–2 marked (1 published), two weeks of attendance, fees paid / part-paid / overdue, one announcement. Prints the head teacher, a teacher and a three-child parent sign-in once; refuses if the school exists, and while Green Valley Academy or Kena Academy is still there (only one test school — owner, 2026-12-06), so run steps 5–6 first. `check:seedtestschool`.
 9. Check: `npm run -s cleanup:phased` dry run should list nothing; the platform dashboard shows only the new school.
 
 Pass `MONGODB_URI` with `read -rs MONGODB_URI && export MONGODB_URI` so the connection string is not echoed or kept in shell history.
@@ -278,13 +278,13 @@ Pass `MONGODB_URI` with `read -rs MONGODB_URI && export MONGODB_URI` so the conn
 - A5: Term and Annual Results showed `overallGrade`, which for schools on the shipped bands is a US letter (A+…F); replaced with the stored remark. The bands themselves (and their `gpaPoints`) were left in the data model.
 - A8: Form 1 English has two active assignments (Mr Buh, Mr Kum); every screen shows both — allowed (owner, 2026-10-27).
 - B2: the dashboard period-count fix (exclude breaks) has no automated test — the admin dashboard endpoint has no fixture harness yet.
-- B3: mobile add/edit student forms have no inline check yet; the server normalises or refuses what they send.
+- B3: mobile add/edit student forms check inline (date of birth, +237 phones, age warning) through `mobile/src/utils/studentValidation.js`, which uses `shared/studentValidation.js` — confirmed 2026-12-06; the server still normalises or refuses what they send.
 - C2: no true server-side bulk print endpoint yet. A card already reads its class in a constant 23 queries (measured); the cost was ~20 sequential round trips per card and one card at a time. Fixed by parallel reads within a card and 4 cards in flight. A single bulk endpoint would cut further; follow-up if prints are still slow on the real database.
 - C4: the pilot section is hidden in the UI for everyone but Super Admin; the server's pilot endpoints still accept any role holding the `insights.pilot` permission (changing role permissions is a policy call — not done).
 - C5: the rules changed but `ENGINE_VERSION` stays "1.0.0" — pilot reviews are filed under that version; bumping it (so pre- and post-C5 reviews are told apart) is the owner's call.
 - C7: `web/scripts/check-localization.mjs` has one failure that predates this branch's C7 work ("the exam page offers Unpublish while any class's results are out") — not a date issue; left for the final suite run.
 - Web `check:print`: 3 failures (window populated after the card request; batch HTML collected; no card counted before its HTML) — identical on master with master's files, so they predate this branch; the checks look for source patterns in `reports/cards.tsx` that an earlier refactor changed. Left for a follow-up. Web `lint`: one warning in `LoginPage.tsx` (React Compiler skip), untouched by this branch.
-- C7: `web/src/pages/students/applications/index.tsx` (and `components/applications/*`) is no longer routed — the old address redirects to Admissions. Left in place; delete in a follow-up.
+- C7: `web/src/pages/students/applications/index.tsx` and `components/applications/*` (no longer routed — the old address redirects to Admissions) deleted 2026-12-06; nothing imported them.
 - C7: icons and button colour were done on web; the mobile app already uses Ionicons line icons (its emoji were in strings, now removed) — its button colours were not audited.
 - C9: schools that saved JHS / SHS / vocational / university keep that value (shown as a selected chip) until someone picks a Cameroon type — not rewritten automatically.
 - C11: action items are recounted on the panel's 60 s poll; the overdue-fees count reads the whole school's fee ledger each time. Fine at this size — cache it if a large school's database feels it.

@@ -1039,15 +1039,24 @@ router.delete("/:id", adminOnly, asyncHandler(async (req, res) => {
    * Soft, like the paper's own delete: the marks are not touched and both
    * exams can be revived together.
    */
-  if (exam.type !== "ca") {
+  const caIds = exam.type === "ca" ? [] : (await Exam.find(
+    { parentExamId: String(exam._id), type: "ca", deletedAt: null }
+  ).select("_id").lean()).map((ca) => String(ca._id));
+  if (caIds.length) {
     await Exam.updateMany(
-      { parentExamId: String(exam._id), type: "ca", deletedAt: null },
+      { _id: { $in: caIds }, deletedAt: null },
       { $set: { deletedAt: new Date(), status: "archived" } }
     ).catch((err) => console.error("[exams] CA not archived:", err.message));
   }
 
-  console.log(`🗑️  Exam soft-deleted: ${exam.name}`);
-  return res.json({ success: true, message: "Exam archived" });
+  // Its published results are taken back with it (owner, 2026-12-06).
+  const resultsRetracted = await require("../services/unpublish.service").retractExamResults(req, {
+    schoolId: String(exam.schoolId), exam, examIds: [String(exam._id), ...caIds],
+  });
+
+  console.log(`🗑️  Exam soft-deleted: ${exam.name}` +
+    (resultsRetracted ? ` (${resultsRetracted} published result(s) taken back)` : ""));
+  return res.json({ success: true, message: "Exam archived", resultsRetracted });
 }));
 
 // ─────────────────────────────────────────────────────────

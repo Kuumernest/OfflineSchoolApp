@@ -15,6 +15,9 @@
  *   teacher class results  GET /teacher/results
  *   staff report card      GET /results/:examId/student/:studentId/reportcard(/html)
  *
+ * And DELETE /exams/:id takes the exam's published results back, with its CA
+ * exam's (owner, 2026-12-06): unpublished, resultsPublished cleared, logged.
+ *
  *   ama, Form 1, Mathematics:
  *     ex-live  Sequence 1   published summary sum-live, score 14
  *     ex-gone  Sequence 2   published summary sum-gone, score 3  ← exam DELETED
@@ -102,6 +105,7 @@ const check = (label, actual, expected) => {
   app.use("/api/documents", auth.authenticate, require(path.join(SRC, "routes/documents.routes")));
   app.use("/api/teacher",   auth.authenticate, require(path.join(SRC, "routes/teacher.routes")));
   app.use("/api/results",   auth.authenticate, require(path.join(SRC, "routes/results.routes")));
+  app.use("/api/exams",     auth.authenticate, require(path.join(SRC, "routes/exam.routes")));
   app.use((err, _req, res, _next) => res.status(err.statusCode || 500).json({ success: false, message: err.message }));
   const server = app.listen(0);
   const API    = `http://127.0.0.1:${server.address().port}/api`;
@@ -134,6 +138,35 @@ const check = (label, actual, expected) => {
   check("the deleted exam's card answers 404", goneCard.status, 404);
   const goneHtml = await admin("/results/ex-gone/student/ama/reportcard/html");
   check("the deleted exam's printable card answers 404", goneHtml.status, 404);
+
+  console.log("\n--- deleting a published exam takes its results back ---");
+  await M("Exam").collection.insertMany([
+    { ...exam("ex-pub", 3, "2026-11-05"), resultsPublished: true, resultsPublishedAt: new Date() },
+    { ...exam("ex-pub-ca", 3, "2026-11-05"), type: "ca", parentExamId: "ex-pub", resultsPublished: true },
+  ]);
+  await M("ResultSummary").insertMany([
+    summary("sum-pub", "ex-pub", 12), summary("sum-pub-ca", "ex-pub-ca", 13),
+    { ...summary("sum-pub-draft", "ex-pub", 9), studentId: "other", isPublished: false, publishedAt: null },
+  ]);
+  const delToken = jwt.sign({ id: "admin-d", role: "school_admin", schoolId: S }, process.env.JWT_SECRET, { expiresIn: "1h" });
+  const del = await fetch(`${API}/exams/ex-pub?schoolId=${S}`, {
+    method: "DELETE", headers: { Authorization: `Bearer ${delToken}` },
+  });
+  const delBody = await del.json();
+  check("the delete succeeds and says how many results it took back",
+    [del.status, delBody.resultsRetracted], [200, 2]);
+  const after = await M("ResultSummary").find({ _id: { $in: ["sum-pub", "sum-pub-ca", "sum-pub-draft"] } }).lean();
+  check("the exam's and its CA's published results are unpublished",
+    after.filter((r) => r.isPublished).map((r) => r._id), []);
+  check("their publishedAt is cleared", after.every((r) => r.publishedAt == null), true);
+  check("both exams are archived with results no longer published",
+    (await M("Exam").find({ _id: { $in: ["ex-pub", "ex-pub-ca"] } }).lean())
+      .map((e) => [e._id, e.status, Boolean(e.deletedAt), e.resultsPublished]).sort(),
+    [["ex-pub", "archived", true, false], ["ex-pub-ca", "archived", true, false]]);
+  check("an unrelated exam's results are untouched",
+    (await M("ResultSummary").findById("sum-live").lean()).isPublished, true);
+  check("the retraction is in the results history",
+    await M("ResultChangeLog").countDocuments({ examId: "ex-pub", action: "unpublished" }).catch(() => -1) > 0, true);
 
   console.log(`\n  ${pass} passed, ${fail} failed`);
   server.close();

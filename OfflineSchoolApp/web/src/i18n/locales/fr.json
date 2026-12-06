@@ -1068,7 +1068,7 @@
     "showingCount": "{{count}} évaluation affichée",
     "showingCount_other": "{{count}} évaluations affichées",
     "filteredNote": "(filtré)",
-    "deleteConfirm": "Supprimer « {{name}} » ? Cette action est irréversible.",
+    "deleteConfirm": "Supprimer « {{name}} » ? Ses résultats publiés seront retirés. Cette action est irréversible.",
     "noCompletedToArchive": "Aucune évaluation terminée à archiver",
     "archiveConfirm": "Archiver {{count}} évaluation terminée ?",
     "archiveConfirm_other": "Archiver {{count}} évaluations terminées ?",

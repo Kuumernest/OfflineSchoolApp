@@ -8,7 +8,8 @@
  *   MONGODB_URI=… npm run seed:test-school
  *
  * Refuses, and writes nothing, when a school of that name or code already
- * exists — run it once. To start again: npm run school:delete -- --school
+ * exists — run it once — or while Green Valley Academy or Kena Academy is
+ * still there (only one test school: delete those first, D2). To start again: npm run school:delete -- --school
  * "Ecole Test Bilingue" --apply. If it fails half-way, what it wrote is
  * removed through the same D2 delete before it exits.
  *
@@ -274,6 +275,15 @@ function planTimetable(classes, lessonsOf, teachingPeriods) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
+ * The test schools this one replaces (D2, owner 2026-10-27). While either is
+ * still live the seed refuses, so the database ends with ONE test school.
+ */
+const OLD_TEST_SCHOOLS = [
+  { name: "Green Valley Academy", id: "6a4ccbfac10ad6faa189bd85" },
+  { name: "Kena Academy" },
+];
+
+/**
  * Create the school. Needs a mongoose connection with the models loaded.
  *
  * @param {object} [opts]
@@ -290,6 +300,17 @@ async function seedTestSchool({ now = new Date() } = {}) {
   const { publishResults }       = require(path.join(SRC, "services/results.service"));
   const { weightFor }            = require(path.join(SRC, "services/subjectCoefficient.service"));
   const portal                   = require(path.join(SRC, "services/portal.service"));
+
+  // Only one test school (owner, 2026-12-06): the old ones go first (D2).
+  const old = await M("School").find({
+    deletedAt: null,
+    $or: [{ _id: { $in: OLD_TEST_SCHOOLS.map((o) => o.id).filter(Boolean) } }, { name: { $in: OLD_TEST_SCHOOLS.map((o) => o.name) } }],
+  }).select("_id name").lean();
+  if (old.length) {
+    return { refused: `the old test school${old.length > 1 ? "s are" : " is"} still there: ` +
+      old.map((o) => `"${o.name}" (${o._id})`).join(", ") + ". Nothing was written. " +
+      "Delete them first: npm run school:delete -- --school <id> (dry run), then again with --apply." };
+  }
 
   const exists = await M("School").findOne({
     deletedAt: null,
@@ -599,7 +620,7 @@ async function seedTestSchool({ now = new Date() } = {}) {
   };
 }
 
-module.exports = { seedTestSchool, SCHOOL_NAME, SCHOOL_CODE, planTimetable };
+module.exports = { seedTestSchool, SCHOOL_NAME, SCHOOL_CODE, OLD_TEST_SCHOOLS, planTimetable };
 
 // ─────────────────────────────────────────────────────────────────────────────
 
