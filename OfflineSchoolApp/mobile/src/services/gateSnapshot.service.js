@@ -359,12 +359,15 @@ export const searchRemote = async ({ q, schoolId, limit = 20 }) => {
 };
 
 /**
- * Older verifications from the server (GET /gate/history) — online only; the
- * phone itself keeps only today's scans.
+ * Verifications from the server (GET /gate/history) — online only; the phone
+ * itself keeps only today's scans. With `date` (YYYY-MM-DD) that day's alone,
+ * so earlier days do not pile under today's.
  */
-export const remoteHistory = async ({ schoolId, limit = 50 }) => {
+export const remoteHistory = async ({ schoolId, limit = 50, date = null }) => {
   try {
-    const { data } = await api.get("/gate/history", { params: { schoolId, limit }, timeout: 8000 });
+    const { data } = await api.get("/gate/history", {
+      params: { schoolId, limit, ...(date ? { date } : {}) }, timeout: 8000,
+    });
     return Array.isArray(data?.data) ? data.data : [];
   } catch {
     return null;

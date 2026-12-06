@@ -204,13 +204,21 @@ router.get("/verify/:studentId", canVerify, asyncHandler(async (req, res) => {
 }));
 
 /**
- * GET /api/gate/history?studentId=&limit= — recent verifications, newest
- * first, with the status each one showed. Fee figures only for gate.verify.
+ * GET /api/gate/history?studentId=&limit=&date=YYYY-MM-DD — recent
+ * verifications, newest first, with the status each one showed; one day's
+ * when `date` is given. Fee figures only for gate.verify.
  */
 router.get("/history", asyncHandler(async (req, res) => {
   const schoolId = resolveSchoolId(req, req.query.schoolId);
   if (!schoolId) return bad(res, "schoolId is required");
-  const rows = await gate.history({ schoolId, studentId: req.query.studentId, limit: req.query.limit });
+  let rows;
+  try {
+    rows = await gate.history({
+      schoolId, studentId: req.query.studentId, limit: req.query.limit, date: req.query.date ?? null,
+    });
+  } catch (err) {
+    return fail(res, err);
+  }
   const verify = await mayVerify(req);
   return res.json({
     success: true,

@@ -175,9 +175,9 @@ export async function fetchGateVerification(
   return (data as { data: { student: GateStudentCard; compliance: WireCompliance | null } }).data;
 }
 
-/** GET /gate/history — newest first. */
-export async function fetchGateHistory(schoolId: string, limit = 30): Promise<GateHistoryRow[]> {
-  const { data } = await api.get(`${BASE}/history`, { params: { schoolId, limit } });
+/** GET /gate/history — newest first; only that day's passages when `date` (YYYY-MM-DD) is given. */
+export async function fetchGateHistory(schoolId: string, limit = 30, date?: string): Promise<GateHistoryRow[]> {
+  const { data } = await api.get(`${BASE}/history`, { params: { schoolId, limit, ...(date ? { date } : {}) } });
   return (data as { data?: GateHistoryRow[] }).data ?? [];
 }
 

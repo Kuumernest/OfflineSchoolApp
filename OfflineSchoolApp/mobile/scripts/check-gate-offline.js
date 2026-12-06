@@ -201,4 +201,28 @@ check("card: a fee section is always rendered — figures, checking, or the reas
   assert.match(card, /gate\.feeUnavailable\.\$\{feeUnavailable \?\?/);
 });
 
+// ── A pupil picked in the search is recorded at once (bug: it needed a
+// "Record arrival" button below the fee details, easy to miss, so a
+// forgotten card read as "search does not register") ──────────────────────
+check("screen: picking a search result records the passage, as a scan and web's search do", () => {
+  const pick = screen.slice(screen.indexOf("const openManual = useCallback"), screen.indexOf("/** After a pass is issued or revoked"));
+  assert.ok(pick.length > 0, "openManual not found");
+  assert.match(pick, /GateService\.recordManual\(/);
+  assert.match(screen, /onPress=\{\(\) => openManual\(s\)\}/);
+  assert.doesNotMatch(screen, /onRecord=\{/);
+});
+
+// ── The server list is one day at a time (bug: the last 30 of any day, so
+// earlier days piled under today's) ──────────────────────────────────────
+check("server list: one day, today by default, with this phone's unsent scans only on today", () => {
+  assert.match(snap, /params: \{ schoolId, limit, \.\.\.\(date \? \{ date \} : \{\}\) \}/);
+  assert.match(screen, /remoteHistory\(\{ schoolId, limit: HISTORY_DAY_LIMIT, date: day \}\)/);
+  assert.match(screen, /mergeHistory\(remote, historyIsToday \? log\.events : \[\]\)/);
+  assert.match(screen, /disabled=\{historyIsToday\}/);
+  for (const lang of ["en", "fr"]) {
+    const h = JSON.parse(fs.readFileSync(path.join(MOBILE, "src", "i18n", "locales", `${lang}.json`), "utf8")).gateMore.history;
+    for (const k of ["today", "prevDay", "nextDay", "backToToday", "emptyDay"]) assert.ok(h[k], `${lang} gateMore.history.${k}`);
+  }
+});
+
 console.log(`\n${passed} checks passed.`);

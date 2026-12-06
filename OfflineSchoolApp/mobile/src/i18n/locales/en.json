@@ -9358,11 +9358,16 @@
     "dirLater": "Direction set on upload",
     "history": {
       "title": "Server",
-      "empty": "No passages yet.",
+      "empty": "No passages yet today.",
       "offline": "Could not load the server's list — showing what this phone holds.",
       "waiting": "Waiting to upload",
       "synced": "Recorded",
-      "voided": "Voided"
+      "voided": "Voided",
+      "today": "Today",
+      "prevDay": "Previous day",
+      "nextDay": "Next day",
+      "backToToday": "Back to today",
+      "emptyDay": "No passages on %{date}."
     },
     "noAccessTitle": "No access to the gate",
     "noAccess": "Recording passages at the gate needs the \"Scan at the gate\" permission. Ask your school administrator.",
