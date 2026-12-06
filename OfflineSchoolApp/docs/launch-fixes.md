@@ -169,7 +169,7 @@ it. Also in the repo's `CLAUDE.md`.
   - Nothing to run on deploy: existing schools with no categories get them on their next read of the list.
 - [x] **P2** Announcements: **Parents** audience in the web composer (administrators; teachers keep students / their classes, which already reach those students' parents). The server already stored `audience: "parents"` and the guardian portal already read it (`audienceMatch({ audience: "parents" })`).
   - `PUT /api/announcements/:id` changed `audience` but not `audiences`, which readers match on, so an Everyone notice edited to Parents still reached students and teachers. PUT now recomputes `audiences` like POST, clears `targetClasses` off a non-class audience, and answers 400 to an unknown audience or `class` with no classes.
-  - Not done: the phone's composer has no Parents option yet.
+  - Phone: administrators' composer (new and edit), list filter and detail labels offer Parents too, en/fr (`3079e9d`, 2026-12-03); teachers keep students / their classes, as on web.
 - Checks: backend `check:expensedefaults`, `check:announceparents` (both in `check:all`); web `check:firstrun`.
 
 ## Bug — exam analytics open on one class (2026-11-06)
