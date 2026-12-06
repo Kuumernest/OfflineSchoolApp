@@ -117,11 +117,6 @@ interface SchoolBridge {
       => Promise<LocalResponse | null>;
     routes: () => Promise<string[]>;
   };
-  docs: {
-    get:   (collection: string, id: string) => Promise<unknown>;
-    find:  (collection: string, filter?: unknown, opts?: unknown) => Promise<unknown[]>;
-    count: (collection: string, filter?: unknown) => Promise<number>;
-  };
   outbox: {
     summary: () => Promise<OutboxSummary>;
     list:    () => Promise<OutboxEntry[]>;

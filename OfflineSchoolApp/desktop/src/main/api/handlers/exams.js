@@ -85,7 +85,7 @@ module.exports = [
      */
     handler: ({ query }, { docs, session }) => {
       const schoolId = query.schoolId ? String(query.schoolId).trim() : session?.schoolId;
-      if (!schoolId) return null;
+      if (!schoolId || !session?.role) return null;
 
       const base = { schoolId, deletedAt: null };
 
@@ -441,6 +441,7 @@ module.exports = [
       if (exam.deletedAt) return null;
 
       const filter = { examId: String(params.examId), schoolId };
+      if (!["super_admin", "school_admin", "admin"].includes(session.role)) filter.isPublished = true;
       if (query.classId) filter.classId = String(query.classId);
 
       const rows = docs.find("resultSummary", filter, { order: "classPosition", dir: "ASC" });

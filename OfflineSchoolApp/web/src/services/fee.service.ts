@@ -224,8 +224,8 @@ export interface ReminderCandidate {
   daysOverdue:    number;
   /** Whether a message can actually reach this family. */
   reachable:      boolean;
-  /** Already reminded inside the cooldown, so sending would skip them. */
-  recentlyReminded: boolean;
+  /** null offline: notification history is not part of the local mirror. */
+  recentlyReminded: boolean | null;
 }
 
 export interface PenaltyCandidate {

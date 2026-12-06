@@ -310,11 +310,6 @@ const registerHandlers = () => {
   /** Which routes are answered locally, for the diagnostics screen. */
   ipcMain.handle("api:routes", () => localApi.routes());
 
-  // ── Reading the mirror ──────────────────────────────────────────────────
-  ipcMain.handle("docs:get",   (_e, collection, id)            => docs.get(collection, id));
-  ipcMain.handle("docs:find",  (_e, collection, filter, opts)  => docs.find(collection, filter, opts));
-  ipcMain.handle("docs:count", (_e, collection, filter)        => docs.count(collection, filter));
-
   // ── Writing locally, and queueing the request that makes it real ────────
   //
   // One channel, because the two halves must not be separable. A document

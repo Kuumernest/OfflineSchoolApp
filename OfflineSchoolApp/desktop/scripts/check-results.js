@@ -57,6 +57,7 @@ ctx.docs.putMany("resultSummary", [
   { _id: "r1", examId: "e1", studentId: "s1", classId: "c1", schoolId: "S1",
     studentName: "Ada", admissionNo: "A1", className: "P4",
     classPosition: 1, gradePosition: 1, schoolPosition: 2,
+    isPublished: true,
     isPassing: true, average: 16.5, percentage: 82.5, gpa: 3.5,
     maxTotalScore: 20, overallGrade: "A",
     subjectScores: [{ subjectId: "x1", isAbsent: false, score: 18 }],
@@ -67,6 +68,7 @@ ctx.docs.putMany("resultSummary", [
   { _id: "r2", examId: "e1", studentId: "s2", classId: "c1", schoolId: "S1",
     studentName: "Ben", admissionNo: "A2", className: "P4",
     classPosition: 2, gradePosition: 2, schoolPosition: 1,
+    isPublished: true,
     isPassing: true, average: 15, percentage: 75, gpa: 3.0,
     maxTotalScore: 20, overallGrade: "B",
     subjectScores: [{ subjectId: "x2", isAbsent: false, score: 15 }],
@@ -77,6 +79,7 @@ ctx.docs.putMany("resultSummary", [
   { _id: "r3", examId: "e1", studentId: "s3", classId: "c1", schoolId: "S1",
     studentName: "Cam", admissionNo: "A3", className: "P4",
     classPosition: null, gradePosition: null, schoolPosition: null,
+    isPublished: true,
     isPassing: false, average: 0, percentage: 0, overallGrade: null,
     subjectScores: [{ subjectId: "x3", isAbsent: true }],
     // Absence as a stored summary carries it: every subject in the breakdown
@@ -104,6 +107,8 @@ const check = (what, got, want) => {
 };
 const call = (method, path, query = {}) =>
   api.handle({ method, path, query, body: {} }, ctx);
+const callAs = (session, method, path, query = {}) =>
+  api.handle({ method, path, query, body: {} }, { ...ctx, session });
 
 // ── stats ────────────────────────────────────────────────────────────────────
 const stats = call("GET", "/api/results/e1/stats");
@@ -160,6 +165,32 @@ check("student result with neither summary nor scores declines (not-found goes t
   call("GET", "/api/results/e1/student/s404"), null);
 check("student result for another school's child declines",
   call("GET", "/api/results/e1/student/s99"), null);
+
+// A more privileged account may have filled the same machine's mirror with
+// draft summaries. Staff with results.view but without the admin role must
+// never receive those rows, counts, rankings, or exam-results output.
+const teacher = {
+  userId: "teacher-1", schoolId: "S1", role: "teacher",
+  permissions: require("../../backend/src/config/permissions").DEFAULTS_BY_ROLE.teacher,
+};
+ctx.docs.put("exam", { _id: "e1", schoolId: "S1", deletedAt: null });
+ctx.docs.put("resultSummary", {
+  _id: "r-draft", examId: "e1", studentId: "s4", classId: "c2", schoolId: "S1",
+  studentName: "Draft Pupil", classPosition: 1, gradePosition: 1, schoolPosition: 1,
+  isPassing: true, average: 19, isPublished: false, deletedAt: null,
+});
+const teacherStats = callAs(teacher, "GET", "/api/results/e1/stats");
+const teacherRankings = callAs(teacher, "GET", "/api/results/e1/rankings");
+const teacherExamResults = callAs(teacher, "GET", "/api/exams/e1/results");
+check("non-admin stats exclude unpublished rows and their class names",
+  [teacherStats.data.data.totalStudents, teacherStats.data.data.classes],
+  [2, [{ classId: "c1", className: "P4" }]]);
+check("non-admin rankings exclude unpublished rows",
+  teacherRankings.data.data.map((row) => row.studentId), ["s1", "s2"]);
+check("non-admin exam results exclude unpublished rows",
+  teacherExamResults.data.results.map((row) => row.studentId), ["s3", "s1", "s2"]);
+check("unpublished single-student results remain unavailable to non-admins",
+  callAs(teacher, "GET", "/api/results/e1/student/s4"), null);
 
 console.log(failed === 0 ? "\nALL PASS" : `\n${failed} FAILURE(S)`);
 process.exit(failed === 0 ? 0 : 1);

@@ -158,6 +158,9 @@ check("no handler reaches the queue's unguarded unblock, discard or get",
   ["outbox:unblock", "outbox:discard", "outbox:saveCopy"]
     .some((n) => /queue\.(unblock|discard|get)\(/.test(handler(n))), false);
 check("the guard reads the session's account", /ownOutboxActions\(\{[^}]*currentUser:\s*\(\)\s*=>\s*session\?\.userId/.test(main), true);
+const preload = fs.readFileSync(path.join(__dirname, "..", "src", "main", "preload.js"), "utf8");
+const bridge = fs.readFileSync(path.join(__dirname, "..", "..", "web", "src", "lib", "offline", "bridge.ts"), "utf8");
+check("the renderer has no direct document-store read surface", /ipcMain\.handle\("docs:/.test(main) || /ipcRenderer\.invoke\("docs:/.test(preload) || /\n\s*docs:\s*\{/.test(bridge), false);
 const serverChange = handler("server:set");
 check("server changes wait for the in-flight sync cycle", /await sync\?\.pause\(\)/.test(serverChange), true);
 check("server changes switch the active document mirror", /docs\.setServerUrl\(normalised\.url\)/.test(serverChange), true);
