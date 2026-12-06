@@ -214,6 +214,24 @@ const engine = ({
             updatedAt: versionedDoc.updatedAt,
           });
         }
+        // Rows the request changed besides its own (setting a default template
+        // clears the old default): their new versions are in the answer too, and
+        // a later queued edit to one of them must carry it, or this machine's
+        // own edit comes back 412.
+        if (typeof queue.advanceIfMatch === "function") {
+          for (const extra of item.extraDocs ?? []) {
+            if (!extra?.collection || !extra?.docId) continue;
+            const version = findVersionedDocument(answer, extra.docId);
+            if (!version?.updatedAt) continue;
+            queue.advanceIfMatch(item.seq, {
+              collection: extra.collection,
+              docId: extra.docId,
+              userId: item.user_id,
+              serverUrl: item.server_url,
+              updatedAt: version.updatedAt,
+            });
+          }
+        }
 
         // The server has it. The local rows are no longer provisional.
         queue.markSent(item.seq);

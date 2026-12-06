@@ -263,7 +263,13 @@ module.exports = [
     /**
      * Choosing which layout every report card in the school is rendered from.
      *
-     * ── The unbounded updateMany, and what `also` can honestly say about it ──
+     * ── The updateMany, and what `also` can honestly say about it ──────────
+     *
+     * (2026-12-06: the endpoint now clears only rows with isDefault true, so
+     * the rows it changes are exactly the ones `also` lists, and it answers
+     * with their new versions — `cleared` — which the engine uses to rebase
+     * edits queued behind this one. What follows describes the older endpoint;
+     * the choice below holds either way.)
      *
      * The endpoint clears the flag with
      * `updateMany({ schoolId, deletedAt: null }, { $set: { isDefault: false } })`

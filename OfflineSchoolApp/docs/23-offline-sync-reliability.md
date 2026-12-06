@@ -65,6 +65,17 @@ the precondition for existing pending updates when their server baseline is
 known. Routes without a known baseline and audited last-write-wins records are
 not given this precondition; web requests remain unchanged.
 
+**Every versioned route answers with the new version of each row it changed**
+(audit 2026-12-06): the rebase finds `{ _id, updatedAt }` for the queued row,
+and for the rows in its `extraDocs`, in the server's answer. A reply without it
+leaves the next queued write to that row on the old version, so this machine's
+own second edit comes back 412 and holds the outbox. All 17 routes were
+checked: `PUT /admin/settings/id-card` (fixed, `school`) and
+`PATCH /templates/:id/default` (fixed: `template` and `cleared`, and it now
+clears only the old default instead of bumping every template's `updatedAt`)
+were missing it; the DELETE routes answer without a version, which is harmless
+because nothing is queued after a delete. `check:versionedreplies`.
+
 **Retries.** Mobile: transient (no response, 5xx, 408/425/429, 409
 IDEMPOTENCY_IN_PROGRESS) → exponential backoff 5 s to 30 min, 8 attempts, then
 `failed`; conflict (409/412) → `conflict`; 404/410 on DELETE → settled; 401 or

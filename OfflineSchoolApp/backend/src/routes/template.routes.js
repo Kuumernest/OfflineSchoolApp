@@ -848,22 +848,41 @@ router.patch("/:id/default", asyncHandler(async (req, res) => {
         _id: req.params.id, schoolId, deletedAt: null,
       }).lean());
     }
-    await ReportTemplate.updateMany(
-      { schoolId, deletedAt: null, _id: { $ne: template._id } },
-      { $set: { isDefault: false } }
-    );
-  } else {
-    await ReportTemplate.updateMany(
-      { schoolId, deletedAt: null, _id: { $ne: template._id } },
-      { $set: { isDefault: false } }
-    );
+  }
+
+  /*
+   * Clear the flag only where it is set. Clearing it on every other template
+   * bumped every template's updatedAt (mongoose timestamps), so any edit the
+   * desktop had queued to ANY other template came back 412 VERSION_CONFLICT.
+   * Only the old default actually changes now, and its new version is sent
+   * back (`cleared`) so a queued edit to it can carry it.
+   */
+  const clearFilter = { schoolId, deletedAt: null, isDefault: true, _id: { $ne: template._id } };
+  const clearedIds = (await ReportTemplate.find(clearFilter).select("_id").lean()).map((t) => t._id);
+  if (clearedIds.length) {
+    await ReportTemplate.updateMany({ ...clearFilter, _id: { $in: clearedIds } }, { $set: { isDefault: false } });
+  }
+  if (!precondition.provided) {
     template.isDefault = true;
     await template.save();
   }
 
   console.log(`⭐ Default template set: "${template.name}" [${template._id}]`);
 
-  return res.json({ success: true, message: "Default template updated" });
+  // The template's and the cleared rows' new versions: the desktop rebases the
+  // edits it still has queued onto them (sync/engine.js).
+  const [current, cleared] = await Promise.all([
+    ReportTemplate.findById(template._id).lean(),
+    clearedIds.length
+      ? ReportTemplate.find({ _id: { $in: clearedIds } }).select("_id isDefault updatedAt").lean()
+      : [],
+  ]);
+  return res.json({
+    success: true,
+    message: "Default template updated",
+    template: current,
+    cleared,
+  });
 }));
 
 // ─────────────────────────────────────────────────────────────────────────────

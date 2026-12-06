@@ -78,6 +78,8 @@ const fakeServer = () => {
     // one on a second attempt.
     keys:    [],
     preconditions: [],
+    // path → a fixed 200 answer, for a write whose reply has its own shape.
+    answer: {},
     unauthorized: false,
     pageSize: 100,
   };
@@ -145,6 +147,7 @@ const fakeServer = () => {
       // ── anything else is a write being replayed ────────────────────────
       const rule = st.refuse[url.pathname];
       if (rule) return send(rule.status, rule.body ?? { message: "refused" }, rule.headers);
+      if (st.answer[url.pathname]) return send(200, st.answer[url.pathname]);
 
       const parsed = body ? JSON.parse(body) : {};
       const id = parsed._id ?? parsed.id ?? null;
@@ -317,6 +320,34 @@ const main = async () => {
   check("a sequential update is rebased to its predecessor's server version",
     st.preconditions.filter((entry) => entry.path === "/api/admin/classes/class-conditional").map((entry) => entry.value),
     ["2026-05-01T12:00:00.000Z", "2026-06-01T00:00:00.000Z"]);
+
+  // A write that changes a second row (setting the default template clears the
+  // old default): a queued edit to that row must take its new version from
+  // the answer too, or this machine's own edit comes back 412.
+  st.answer["/api/templates/tpl-b/default"] = {
+    success: true,
+    template: { _id: "tpl-b", isDefault: true, updatedAt: "2026-06-03T00:00:00.000Z" },
+    cleared:  [{ _id: "tpl-a", isDefault: false, updatedAt: "2026-06-04T00:00:00.000Z" }],
+  };
+  docs.tx(() => {
+    docs.put("reportTemplate", { _id: "tpl-b", schoolId: "sch-1", isDefault: true }, { pending: true });
+    docs.put("reportTemplate", { _id: "tpl-a", schoolId: "sch-1", isDefault: false }, { pending: true });
+    queue.add({
+      method: "patch", path: "/api/templates/tpl-b/default", body: {},
+      collection: "reportTemplate", docId: "tpl-b",
+      extraDocs: [{ collection: "reportTemplate", docId: "tpl-a" }],
+      ifMatch: "2026-05-01T12:00:00.000Z", userId: "user-1",
+    });
+    queue.add({
+      method: "put", path: "/api/templates/tpl-a", body: { name: "A renamed" },
+      collection: "reportTemplate", docId: "tpl-a",
+      ifMatch: "2026-05-01T12:00:00.000Z", userId: "user-1",
+    });
+  });
+  await eng.cycle();
+  check("an edit to a row the previous write also changed is rebased onto that row's new version",
+    st.preconditions.filter((entry) => entry.path === "/api/templates/tpl-a").map((entry) => entry.value),
+    ["2026-06-04T00:00:00.000Z"]);
 
   // ═══════════════════════════════════════════════════════════════════════
   console.log("--- push happens before pull ---");
