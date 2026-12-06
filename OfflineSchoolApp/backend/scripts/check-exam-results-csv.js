@@ -208,7 +208,8 @@ const parseCsv = (text) => {
     },
     get: (coll, id) => (mirror[coll] || []).find((d) => String(d._id) === String(id)) ?? null,
   };
-  const desk = (role, query) => h.handler({ params: {}, query }, { docs, session: { role, schoolId: A } });
+  const desk = (role, query) => h.handler({ params: {}, query }, { docs, session: { role, schoolId: A,
+    permissions: require("../src/services/permissions.service").defaultsFor(role) } });
   const strip = (s) => String(s).replace(/^﻿/, "");
   r = await adminA("/exams/reports/results?format=csv");
   let d = desk("school_admin", { format: "csv" });

@@ -327,7 +327,14 @@ const main = async () => {
    * non-decider's local one would "find" a difference that is only the harness
    * asking two different questions.
    */
-  const parity = async (label, pathAndQuery, as = null) => {
+  /*
+   * `unknownOffline` names top-level fields the desktop deliberately answers
+   * with null because the mirror cannot know them (overdueFamilies: siblings
+   * are grouped by portal code, which is not mirrored). Each must BE null
+   * locally — a number there would be a guess — and is then left out of the
+   * comparison.
+   */
+  const parity = async (label, pathAndQuery, as = null, unknownOffline = []) => {
     const [pathname, qs = ""] = pathAndQuery.split("?");
     const query = Object.fromEntries(new URLSearchParams(qs));
 
@@ -351,7 +358,16 @@ const main = async () => {
 
     check(`${label}: HTTP status`, local.status, res.status);
 
-    const differences = diff(local.data, fromServer);
+    let localData = local.data, serverData = fromServer;
+    if (unknownOffline.length) {
+      for (const field of unknownOffline) {
+        check(`${label}: ${field} is unknown offline`, localData?.[field], null);
+      }
+      const drop = (o) => Object.fromEntries(Object.entries(o ?? {}).filter(([k]) => !unknownOffline.includes(k)));
+      localData = drop(localData);
+      serverData = drop(serverData);
+    }
+    const differences = diff(localData, serverData);
     if (differences.length === 0) {
       pass++;
     } else {
@@ -620,12 +636,12 @@ const main = async () => {
   // to a parent. Its arithmetic is the ledger's applied to many pupils at once,
   // so it carries the same two traps: waivedAmount is a number, and a reversal
   // is a negative row the sum nets off rather than a flag to exclude.
-  await parity("everyone who owes",        `/api/fees/outstanding?schoolId=${SCHOOL}`);
-  await parity("one year",                 `/api/fees/outstanding?schoolId=${SCHOOL}&academicYear=${YEAR}`);
-  await parity("one class",                `/api/fees/outstanding?schoolId=${SCHOOL}&classId=cls-1`);
-  await parity("a class with nobody in it", `/api/fees/outstanding?schoolId=${SCHOOL}&classId=cls-empty`);
+  await parity("everyone who owes",        `/api/fees/outstanding?schoolId=${SCHOOL}`, null, ["overdueFamilies"]);
+  await parity("one year",                 `/api/fees/outstanding?schoolId=${SCHOOL}&academicYear=${YEAR}`, null, ["overdueFamilies"]);
+  await parity("one class",                `/api/fees/outstanding?schoolId=${SCHOOL}&classId=cls-1`, null, ["overdueFamilies"]);
+  await parity("a class with nobody in it", `/api/fees/outstanding?schoolId=${SCHOOL}&classId=cls-empty`, null, ["overdueFamilies"]);
   await parity("a year nobody was billed for",
-    `/api/fees/outstanding?schoolId=${SCHOOL}&academicYear=2099-2100`);
+    `/api/fees/outstanding?schoolId=${SCHOOL}&academicYear=2099-2100`, null, ["overdueFamilies"]);
 
   // A pupil in credit must not appear as owing, and a pupil who owes nothing
   // must not appear at all — the filter is balance > 0, not balance != 0.
@@ -636,7 +652,7 @@ const main = async () => {
   });
   docs.putMany("feePayment", JSON.parse(JSON.stringify(await FeePayment.find({}).lean())));
   await parity("a pupil in credit is not an arrears row",
-    `/api/fees/outstanding?schoolId=${SCHOOL}&academicYear=${YEAR}`);
+    `/api/fees/outstanding?schoolId=${SCHOOL}&academicYear=${YEAR}`, null, ["overdueFamilies"]);
 
   // And a name that lives only in studentName — the field the shared resolver
   // exists for, and the one whose omission blanks 5 pupils in 16.
@@ -1773,7 +1789,7 @@ const main = async () => {
     storedExpense?.recordedBy, "admin-1");
 
   // ── A receipt number cannot be claimed twice ───────────────────────────
-  console.log("--- and a receipt number cannot be reused ---");
+  console.log("--- and a receipt number is never issued twice ---");
 
   const duplicate = await fetch(`http://127.0.0.1:${port}/api/fees/payments`, {
     method: "POST",
@@ -1785,8 +1801,15 @@ const main = async () => {
     }),
   });
   const duplicateBody = await duplicate.json();
-  check("the server refuses it", duplicate.status, 409);
-  check("naming what happened", duplicateBody.code, "RECEIPT_TAKEN");
+  // Since ebb66af a taken device number is not refused (a 409 left the payment
+  // stuck in the outbox): the server issues its own number and keeps the
+  // claimed one beside it, so the receipt can say which paper it replaces.
+  const claimedNo = `RCT-${YEAR}-${deviceCode}-0001`;
+  check("the server accepts the payment", duplicate.status, 201);
+  check("under a new server-issued number",
+    duplicateBody.data?.receiptNo !== claimedNo && /^RCT-[0-9-]+-\d{4,}$/.test(duplicateBody.data?.receiptNo ?? ""), true);
+  check("keeping the taken number as the claim",
+    (await FeePayment.findById("some-other-id").lean())?.claimedReceiptNo, claimedNo);
 
   // A number in the SERVER's format is not claimable at all — a client must not
   // be able to reach into the counter's number space.
@@ -1825,7 +1848,8 @@ const main = async () => {
    *   would write back values nobody touched, reverting whatever another machine
    *   had changed in between.
    */
-  const examSession = { userId: "admin-1", role: ROLES.SCHOOL_ADMIN, schoolId: SCHOOL, permissions: [] };
+  const examSession = { userId: "admin-1", role: ROLES.SCHOOL_ADMIN, schoolId: SCHOOL,
+    permissions: require("../src/services/permissions.service").defaultsFor(ROLES.SCHOOL_ADMIN) };
   const examCtx     = { docs, meta, queue, session: examSession };
 
   const created = api.handle({
@@ -1960,14 +1984,50 @@ const main = async () => {
 
   await examEngine.cycle();
 
-  const afterBoth = await Exam.findById(examId).lean();
-  check("this machine's change was applied", afterBoth?.passMark, 45);
+  /*
+   * The rule since bc5c6d7 (docs/11-conflict-resolution.md, kept by the owner
+   * 2026-12-06): a queued desktop update to an exam carries the updatedAt it
+   * was made against, and the server refuses it with 412 VERSION_CONFLICT when
+   * somebody changed the exam since. Nothing is merged silently — a person
+   * looks at it. The other machine's change survives because the stale write
+   * is never applied, not because it was trimmed to the changed fields.
+   */
+  const conflicted = queue.all().find((r) => r.doc_id === examId && r.status === "blocked");
+  check("the stale edit is held, not applied", Boolean(conflicted), true);
+  check("refused as a version conflict", Number(conflicted?.last_status), 412);
+
+  const afterStale = await Exam.findById(examId).lean();
+  check("the server kept its pass mark", afterStale?.passMark, 40);
   // THE ONE THIS SECTION EXISTS FOR.
   check("and the other machine's change was NOT reverted",
-    afterBoth?.instructions, "Bring a calculator");
-  check("the mirror catches up with both",
+    afterStale?.instructions, "Bring a calculator");
+
+  // The person discards it from the sync panel; the local row goes back to
+  // the server's version, and the next pull brings the other machine's change.
+  const { ownOutboxActions } = require("../../desktop/src/main/db/outbox");
+  ownOutboxActions({ queue, docs, currentUser: () => "admin-1" }).discard(conflicted.seq);
+  check("discarding empties the queue", queue.all().length, 0);
+
+  await examEngine.cycle();
+  check("the mirror catches up with the other machine",
     docs.get("exam", examId)?.instructions, "Bring a calculator");
-  check("including its own", docs.get("exam", examId)?.passMark, 45);
+  check("and drops the refused value", docs.get("exam", examId)?.passMark, 40);
+
+  // Made again on the fresh copy, the edit goes through and both survive.
+  const redone = api.handle({
+    method: "PUT", path: `/api/exams/${examId}`, query: {},
+    body: { schoolId: SCHOOL, passMark: 45 },
+  }, examCtx);
+  check("the edit, made again, is accepted", redone?.status, 200);
+  await examEngine.cycle();
+
+  const afterBoth = await Exam.findById(examId).lean();
+  check("this machine's change was applied", afterBoth?.passMark, 45);
+  check("the other machine's change is still there",
+    afterBoth?.instructions, "Bring a calculator");
+  check("the mirror holds both",
+    [docs.get("exam", examId)?.instructions, docs.get("exam", examId)?.passMark],
+    ["Bring a calculator", 45]);
 
   // ── Re-staging it ──────────────────────────────────────────────────────
   const staged = api.handle({
@@ -2048,14 +2108,14 @@ const main = async () => {
     null);
   // Publishing IS answered locally now — it marks every ResultSummary for the
   // exam, which the mirror holds in full — but only for a session that carries
-  // exams.manage, which is what the server gates the route on. This session has
-  // no permissions, so it is declined here and refused there, in that order.
-  // The positive path is covered in the desktop's own suite.
+  // exams.manage, which is what the server gates the route on. A session
+  // without it is declined here and refused there, in that order. The positive
+  // path is covered in the desktop's own suite.
   check("and publishing without exams.manage is left to the server",
     api.handle({
       method: "PATCH", path: `/api/exams/${examId}/status`, query: {},
       body: { schoolId: SCHOOL, status: "published" },
-    }, examCtx),
+    }, { ...examCtx, session: { ...examSession, permissions: ["exams.view"] } }),
     null);
 
   // An exam created WITH its subjects is one request and several documents, with
@@ -2136,7 +2196,7 @@ const main = async () => {
   await mirrorSubjects();
 
   const marksSession = {
-    userId: "admin-1", role: ROLES.SCHOOL_ADMIN, schoolId: SCHOOL, permissions: ["exams.manage", "results.view"],
+    userId: "admin-1", role: ROLES.SCHOOL_ADMIN, schoolId: SCHOOL, permissions: ["exams.manage", "exams.view", "results.view"],
   };
   const marksCtx = { docs, meta, queue, session: marksSession };
 
@@ -2751,20 +2811,24 @@ const main = async () => {
   // ── What must NOT be queued ────────────────────────────────────────────
   //
   // The stamp is what makes the first of these possible to detect at all.
-  check("reversing it again is not queued",
-    api.handle({
-      method: "POST", path: "/api/fees/payments/y1/reverse", query: {},
-      body: { schoolId: SCHOOL, reason: "again" },
-    }, reverseCtx),
-    null);
+  // Since ebb66af both are answered here with the endpoint's own 409 and code
+  // rather than sent out: either way nothing is queued to block the outbox.
+  const queuedBeforeRefusals = queue.all().length;
+  const again = api.handle({
+    method: "POST", path: "/api/fees/payments/y1/reverse", query: {},
+    body: { schoolId: SCHOOL, reason: "again" },
+  }, reverseCtx);
+  check("reversing it again is refused locally, as the server would",
+    [again?.status, again?.data?.code], [409, "ALREADY_REVERSED"]);
 
   // y2r is itself a reversal, from the fixtures. Reversing a reversal is a 409.
-  check("reversing a reversal is not queued",
-    api.handle({
-      method: "POST", path: "/api/fees/payments/y2r/reverse", query: {},
-      body: { schoolId: SCHOOL, reason: "no" },
-    }, reverseCtx),
-    null);
+  const ofReversal = api.handle({
+    method: "POST", path: "/api/fees/payments/y2r/reverse", query: {},
+    body: { schoolId: SCHOOL, reason: "no" },
+  }, reverseCtx);
+  check("reversing a reversal is refused locally, as the server would",
+    [ofReversal?.status, ofReversal?.data?.code], [409, "IS_REVERSAL"]);
+  check("and neither was queued", queue.all().length, queuedBeforeRefusals);
 
   check("nor is one with no reason",
     api.handle({
@@ -4716,7 +4780,8 @@ const main = async () => {
       .find((e) => e.route === "POST /api/exams/:examId/scores/bulk");
     const out = bulk.handler({ params: { examId: "ex-g" },
       body: { classId: "cls-g", subjectId: "sub-g", scores: [{ studentId: "pupil-g", score: 15 }] } },
-      { docs, session: { userId: "admin-g", schoolId: G } });
+      { docs, session: { userId: "admin-g", schoolId: G, role: ROLES.SCHOOL_ADMIN,
+        permissions: ["exams.view", "exams.manage"] } });
     check("offline marks are graded on the school's own /20 bands: 15 → TOP (the built-in scale says B+)",
       [out?.doc?.grade, out?.doc?.remark], ["TOP", "Top band"]);
     for (const [c, id] of [["gradingConfig", "6a0000000000000000000001"], ["exam", "ex-g"], ["examSubject", "es-g"],
@@ -5677,9 +5742,27 @@ const main = async () => {
     body: { code: "FMTH" } }, structureCtx);
   await structureEngine.cycle();
 
+  // The 412 rule (bc5c6d7, kept by the owner 2026-12-06): an edit made from a
+  // copy older than the server's is held for review, never applied.
   {
+    const held = queue.all().find((r) => r.doc_id === "sub-1" && r.status === "blocked");
+    check("the stale subject edit is held as a version conflict",
+      Number(held?.last_status), 412);
+    const unchanged = await Subject.findById("sub-1").lean();
+    check("the server's subject is untouched",
+      [unchanged?.code, unchanged?.description], ["MTH", "Set from the web"]);
+
+    const { ownOutboxActions } = require("../../desktop/src/main/db/outbox");
+    ownOutboxActions({ queue, docs, currentUser: () => "admin-1" }).discard(held.seq);
+    await structureEngine.cycle();
+    check("after discarding, the mirror has the other machine's field",
+      docs.get("subject", "sub-1")?.description, "Set from the web");
+
+    api.handle({ method: "PUT", path: "/api/admin/subjects/sub-1", query: {},
+      body: { code: "FMTH" } }, structureCtx);
+    await structureEngine.cycle();
     const both = await Subject.findById("sub-1").lean();
-    check("the offline edit landed", both?.code, "FMTH");
+    check("made again on the fresh copy, the offline edit landed", both?.code, "FMTH");
     check("and the other machine's field survived it", both?.description, "Set from the web");
   }
 
@@ -7776,7 +7859,7 @@ const main = async () => {
    * may do. Those are online-only.
    */
   const staffSess = {
-    userId: "admin-1", schoolId: SCHOOL,
+    userId: "admin-1", schoolId: SCHOOL, role: ROLES.SCHOOL_ADMIN,
     // subjects.view and classes.view are here because the assignments read joins
     // four collections and the feed gates each separately — see the note on that
     // handler. A session short of one of them declines, correctly, and the first
