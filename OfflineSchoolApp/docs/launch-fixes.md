@@ -252,6 +252,8 @@ Notes:
 
 ## Launch order
 
+**Data steps 4–9 are done** (owner, 2026-12-06): they were run with `deploy/launch-data.sh` (PR #43, 2026-10-28). Green Valley Academy and Kena Academy no longer exist, and "Ecole Test Bilingue" is the only test school, in use since. What remains is step 2 (merge PR #92) and step 3 (deploy). The steps below are kept as the record of what was run.
+
 1. `cd OfflineSchoolApp/backend && npm run check:all` on a stable machine (plus the web checks) — all green.
 2. Merge PR #92 (`fix/mobile-parity-launch`) into master. (PR #39, the first pre-launch batch, was merged 2026-10-27.)
 2b. Uploads (E1): nothing to set — after the deploy the boot log must say `Uploads → MongoDB GridFS`. Make sure Render has no `STORAGE_DRIVER=local` and no `STORAGE_BUCKET` left over. Re-upload Green Valley's logo if it is kept. Check the size now and then: `npm run uploads:usage`.
