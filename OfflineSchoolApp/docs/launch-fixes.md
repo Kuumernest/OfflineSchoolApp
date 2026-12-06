@@ -253,7 +253,7 @@ Notes:
 ## Launch order
 
 1. `cd OfflineSchoolApp/backend && npm run check:all` on a stable machine (plus the web checks) — all green.
-2. Merge PR #39 into master.
+2. Merge PR #92 (`fix/mobile-parity-launch`) into master. (PR #39, the first pre-launch batch, was merged 2026-10-27.)
 2b. Uploads (E1): nothing to set — after the deploy the boot log must say `Uploads → MongoDB GridFS`. Make sure Render has no `STORAGE_DRIVER=local` and no `STORAGE_BUCKET` left over. Re-upload Green Valley's logo if it is kept. Check the size now and then: `npm run uploads:usage`.
 3. Deploy.
 4. Back up the production database: Atlas → Backup → take snapshot, or `mongodump --uri "$MONGODB_URI" --out backup-2026-10-31`. Confirm the backup finished before going on.
@@ -282,8 +282,8 @@ Pass `MONGODB_URI` with `read -rs MONGODB_URI && export MONGODB_URI` so the conn
 - C2: no true server-side bulk print endpoint yet. A card already reads its class in a constant 23 queries (measured); the cost was ~20 sequential round trips per card and one card at a time. Fixed by parallel reads within a card and 4 cards in flight. A single bulk endpoint would cut further; follow-up if prints are still slow on the real database.
 - C4: the pilot section is hidden in the UI for everyone but Super Admin; the server's pilot endpoints still accept any role holding the `insights.pilot` permission (changing role permissions is a policy call — not done).
 - C5: the rules changed but `ENGINE_VERSION` stays "1.0.0" — pilot reviews are filed under that version; bumping it (so pre- and post-C5 reviews are told apart) is the owner's call.
-- C7: `web/scripts/check-localization.mjs` has one failure that predates this branch's C7 work ("the exam page offers Unpublish while any class's results are out") — not a date issue; left for the final suite run.
-- Web `check:print`: 3 failures (window populated after the card request; batch HTML collected; no card counted before its HTML) — identical on master with master's files, so they predate this branch; the checks look for source patterns in `reports/cards.tsx` that an earlier refactor changed. Left for a follow-up. Web `lint`: one warning in `LoginPage.tsx` (React Compiler skip), untouched by this branch.
+- C7: `web/scripts/check-localization.mjs` had one failure that predated C7 ("the exam page offers Unpublish while any class's results are out") — passes as of 2026-12-06.
+- Web `check:print`: had 3 failures that predated PR #39 (source patterns in `reports/cards.tsx` an earlier refactor changed) — passes as of 2026-12-06. Web `lint`: one warning in `LoginPage.tsx` (React Compiler skip), untouched by this branch.
 - C7: `web/src/pages/students/applications/index.tsx` and `components/applications/*` (no longer routed — the old address redirects to Admissions) deleted 2026-12-06; nothing imported them.
 - C7: icons and button colour were done on web; the mobile app already uses Ionicons line icons (its emoji were in strings, now removed) — its button colours were not audited.
 - C9: schools that saved JHS / SHS / vocational / university keep that value (shown as a selected chip) until someone picks a Cameroon type — not rewritten automatically.
