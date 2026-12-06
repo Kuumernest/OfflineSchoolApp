@@ -66,4 +66,7 @@ examSubjectSchema.index({ examId: 1, submissionStatus: 1 });
 // idle poll, examining N documents to return none (docs/37). The mobile pull
 // (updatedAt >= since) is served by the same prefix.
 examSubjectSchema.index({ schoolId: 1, updatedAt: 1, _id: 1 });
+// Lists its rows a write request changed in the answer (db/plugins/syncVersions.js).
+examSubjectSchema.plugin(require("../plugins/syncVersions"), { entity: "examSubject" });
+
 module.exports = mongoose.model("ExamSubject", examSubjectSchema);

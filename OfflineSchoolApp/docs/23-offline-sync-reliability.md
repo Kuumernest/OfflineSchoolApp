@@ -76,6 +76,22 @@ clears only the old default instead of bumping every template's `updatedAt`)
 were missing it; the DELETE routes answer without a version, which is harmless
 because nothing is queued after a delete. `check:versionedreplies`.
 
+**Side effects too** (2026-12-06). Many writes change OTHER version-checked rows:
+marks move their exam subject, a coefficient change re-weights the subject's
+exam subjects, approval thresholds and payroll settings are stored on the
+school, a new default template clears the old one, deleting an exam archives
+its CA exams. `backend/src/db/plugins/syncVersions.js` (on School,
+GradingConfig, AcademicStructure, Class, Subject, Exam, ExamSubject,
+FeeStructure, ReportTemplate, TimetableSlot; mounted after idempotency in
+`server.js`) tracks each write request and adds
+`syncVersions: [{ collection, _id, updatedAt }]` to a successful JSON answer —
+only rows whose `updatedAt` actually moved, so a row matched but unchanged keeps
+its version and a real conflict from another machine still shows. The desktop
+engine rebases queued edits onto every row listed. Not covered: writes through
+`Model.collection` or `bulkWrite`. Limitation, as for the primary row: if
+another machine changed a row before this machine's side-effect write, a
+queued edit to it is applied (only its own fields) rather than held.
+
 **Retries.** Mobile: transient (no response, 5xx, 408/425/429, 409
 IDEMPOTENCY_IN_PROGRESS) → exponential backoff 5 s to 30 min, 8 attempts, then
 `failed`; conflict (409/412) → `conflict`; 404/410 on DELETE → settled; 401 or

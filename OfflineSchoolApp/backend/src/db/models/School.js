@@ -832,6 +832,9 @@ schoolSchema.methods.setApplicationsOpen = async function (open) {
  * Guard with mongoose.models.School check so the model is only compiled
  * once per process lifetime.
  */
+// Lists its rows a write request changed in the answer (db/plugins/syncVersions.js).
+schoolSchema.plugin(require("../plugins/syncVersions"), { entity: "school" });
+
 const School = mongoose.models.School
   ? mongoose.model("School")
   : mongoose.model("School", schoolSchema);

@@ -136,6 +136,9 @@ examSchema.index({ schoolId: 1, classIds: 1 });
 examSchema.index({ parentExamId: 1, type: 1 });
 examSchema.index({ schoolId: 1, academicYear: 1, term: 1, sequenceNumber: 1, type: 1 });
 
+// Lists its rows a write request changed in the answer (db/plugins/syncVersions.js).
+examSchema.plugin(require("../plugins/syncVersions"), { entity: "exam" });
+
 const Exam = mongoose.model("Exam", examSchema);
 Exam.EXAM_TYPES = EXAM_TYPES;
 

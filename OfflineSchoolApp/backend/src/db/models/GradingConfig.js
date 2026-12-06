@@ -125,6 +125,9 @@ gradingConfigSchema.pre("validate", function caWeightsAddUp() {
   }
 });
 
+// Lists its rows a write request changed in the answer (db/plugins/syncVersions.js).
+gradingConfigSchema.plugin(require("../plugins/syncVersions"), { entity: "gradingConfig" });
+
 const GradingConfig = mongoose.model("GradingConfig", gradingConfigSchema);
 GradingConfig.CA = CA;
 GradingConfig.GRADING_TYPES = GRADING_TYPES;

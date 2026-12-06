@@ -349,6 +349,46 @@ const main = async () => {
     st.preconditions.filter((entry) => entry.path === "/api/templates/tpl-a").map((entry) => entry.value),
     ["2026-06-04T00:00:00.000Z"]);
 
+  // Side effects the request did not name (backend db/plugins/syncVersions.js):
+  // a coefficient change re-weights exam subjects of OTHER collections. The
+  // server lists them in syncVersions; a queued edit to one is rebased onto it,
+  // and one it did not list keeps its own version.
+  st.answer["/api/admin/subjects/sub-x"] = {
+    success: true,
+    subject: { _id: "sub-x", coefficient: 3, updatedAt: "2026-06-05T00:00:00.000Z" },
+    syncVersions: [
+      { collection: "subject",     _id: "sub-x", updatedAt: "2026-06-05T00:00:00.000Z" },
+      { collection: "examSubject", _id: "es-x",  updatedAt: "2026-06-05T00:00:01.000Z" },
+    ],
+  };
+  docs.tx(() => {
+    docs.put("subject", { _id: "sub-x", schoolId: "sch-1", coefficient: 3 }, { pending: true });
+    queue.add({
+      method: "put", path: "/api/admin/subjects/sub-x", body: { coefficient: 3 },
+      collection: "subject", docId: "sub-x",
+      ifMatch: "2026-05-01T12:00:00.000Z", userId: "user-1",
+    });
+    docs.put("examSubject", { _id: "es-x", schoolId: "sch-1", maxScore: 40 }, { pending: true });
+    queue.add({
+      method: "put", path: "/api/exams/ex-x/subjects/es-x", body: { maxScore: 40 },
+      collection: "examSubject", docId: "es-x",
+      ifMatch: "2026-05-01T12:00:00.000Z", userId: "user-1",
+    });
+    docs.put("examSubject", { _id: "es-y", schoolId: "sch-1", maxScore: 40 }, { pending: true });
+    queue.add({
+      method: "put", path: "/api/exams/ex-x/subjects/es-y", body: { maxScore: 40 },
+      collection: "examSubject", docId: "es-y",
+      ifMatch: "2026-05-01T12:00:00.000Z", userId: "user-1",
+    });
+  });
+  await eng.cycle();
+  check("a queued edit to a row the server listed as changed is rebased onto it",
+    st.preconditions.filter((entry) => entry.path === "/api/exams/ex-x/subjects/es-x").map((entry) => entry.value),
+    ["2026-06-05T00:00:01.000Z"]);
+  check("one it did not list keeps the version it was made against",
+    st.preconditions.filter((entry) => entry.path === "/api/exams/ex-x/subjects/es-y").map((entry) => entry.value),
+    ["2026-05-01T12:00:00.000Z"]);
+
   // ═══════════════════════════════════════════════════════════════════════
   console.log("--- push happens before pull ---");
 

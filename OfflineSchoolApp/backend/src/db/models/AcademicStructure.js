@@ -128,4 +128,7 @@ academicStructureSchema.index({ schoolId: 1, deletedAt: 1 });
 
 academicStructureSchema.statics.defaultTermsFor = defaultTermsFor;
 
+// Lists its rows a write request changed in the answer (db/plugins/syncVersions.js).
+academicStructureSchema.plugin(require("../plugins/syncVersions"), { entity: "academicStructure" });
+
 module.exports = mongoose.model("AcademicStructure", academicStructureSchema);

@@ -214,6 +214,25 @@ const engine = ({
             updatedAt: versionedDoc.updatedAt,
           });
         }
+        // Every version-checked row the request changed as a side effect, as the
+        // server lists them (backend db/plugins/syncVersions.js): marks move
+        // their exam subject, a coefficient moves every exam subject of the
+        // subject, thresholds move the school. A later queued edit to any of
+        // them must carry the new version, or this machine's own edit comes
+        // back 412.
+        if (typeof queue.advanceIfMatch === "function" && Array.isArray(answer?.syncVersions)) {
+          for (const v of answer.syncVersions) {
+            if (!v?.collection || !v?._id || !v?.updatedAt) continue;
+            queue.advanceIfMatch(item.seq, {
+              collection: v.collection,
+              docId: v._id,
+              userId: item.user_id,
+              serverUrl: item.server_url,
+              updatedAt: v.updatedAt,
+            });
+          }
+        }
+
         // Rows the request changed besides its own (setting a default template
         // clears the old default): their new versions are in the answer too, and
         // a later queued edit to one of them must carry it, or this machine's

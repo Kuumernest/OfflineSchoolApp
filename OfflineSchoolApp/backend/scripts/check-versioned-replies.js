@@ -15,6 +15,14 @@
  *   PATCH /templates/:id/default       the template, and the old default it
  *                                      cleared; no other template is touched
  *
+ * And the general case (db/plugins/syncVersions.js): a write that changes
+ * OTHER version-checked rows as a side effect lists them in `syncVersions`.
+ *
+ *   PUT /admin/subjects/:id            a coefficient change re-weights the
+ *                                      subject's exam subjects (updateMany)
+ *   PUT /approvals/thresholds          stored on the school (updateOne)
+ *   rows matched but not changed, reads, and refusals list nothing
+ *
  *   node scripts/check-versioned-replies.js
  */
 
@@ -66,6 +74,9 @@ const check = (label, actual, expected) => {
   const auth = require(path.join(ROOT, "middleware", "auth"));
   const app  = express();
   app.use(express.json());
+  app.use("/api", require(path.join(SRC, "db/plugins/syncVersions")).middleware);
+  app.use("/api/approvals", auth.authenticate, require(path.join(SRC, "routes/approvals.routes")));
+  app.use("/api/exams",     auth.authenticate, require(path.join(SRC, "routes/exam.routes")));
   app.use("/api/admin",     auth.authenticate, require(path.join(SRC, "routes/admin.routes")));
   app.use("/api/templates", auth.authenticate, require(path.join(SRC, "routes/template.routes")));
   app.use((err, _req, res, _next) => res.status(err.statusCode || 500).json({ success: false, message: err.message }));
@@ -134,6 +145,62 @@ const check = (label, actual, expected) => {
   check("without If-Match (the web) it still works", [online.status,
     await M("ReportTemplate").countDocuments({ schoolId: S, isDefault: true }),
     (await M("ReportTemplate").findById("tpl-c").lean()).isDefault], [200, 1, true]);
+
+  console.log("\n--- side effects: syncVersions ---");
+  const listed = (body, collection, id) =>
+    (body.syncVersions ?? []).find((v) => v.collection === collection && v._id === id) ?? null;
+
+  check("the default switch lists B and A in syncVersions, not C",
+    [Boolean(listed(set.body, "reportTemplate", "tpl-b")), Boolean(listed(set.body, "reportTemplate", "tpl-a")),
+     listed(set.body, "reportTemplate", "tpl-c")], [true, true, null]);
+
+  // A subject with coefficient 2, on two exams' subject lists at weight 200,
+  // and a third exam subject someone overrode (weight 150): the coefficient
+  // change re-weights the first two only.
+  await M("Class").collection.insertOne({ _id: "cls-v", schoolId: S, name: "Form 1", isActive: true, deletedAt: null,
+    createdAt: old, updatedAt: old });
+  await M("Subject").collection.insertOne({ _id: "sub-v", schoolId: S, name: "Maths", classId: "cls-v",
+    coefficient: 2, isActive: true, deletedAt: null, createdAt: old, updatedAt: old });
+  await M("Exam").collection.insertMany(["ex-1", "ex-2", "ex-3"].map((_id) => ({
+    _id, schoolId: S, name: _id, type: "test", academicYear: "2026-2027", term: 1, classId: "cls-v",
+    classIds: ["cls-v"], status: "draft", deletedAt: null, createdAt: old, updatedAt: old })));
+  await M("ExamSubject").collection.insertMany([
+    { _id: "es-1", schoolId: S, examId: "ex-1", subjectId: "sub-v", classId: "cls-v", weight: 200, maxScore: 20, deletedAt: null, createdAt: old, updatedAt: old },
+    { _id: "es-2", schoolId: S, examId: "ex-2", subjectId: "sub-v", classId: "cls-v", weight: 200, maxScore: 20, deletedAt: null, createdAt: old, updatedAt: old },
+    { _id: "es-3", schoolId: S, examId: "ex-3", subjectId: "sub-v", classId: "cls-v", weight: 150, maxScore: 20, deletedAt: null, createdAt: old, updatedAt: old },
+  ]);
+
+  const coef = await send("PUT", "/admin/subjects/sub-v", { schoolId: S, coefficient: 3 }, old.toISOString());
+  check("the coefficient change is applied", coef.status, 200);
+  const es1 = listed(coef.body, "examSubject", "es-1");
+  check("it lists both re-weighted exam subjects",
+    [Boolean(es1), Boolean(listed(coef.body, "examSubject", "es-2"))], [true, true]);
+  check("with the version the server now holds",
+    es1?.updatedAt, (await M("ExamSubject").findById("es-1").lean()).updatedAt.toISOString());
+  check("the overridden one, untouched, is not listed", listed(coef.body, "examSubject", "es-3"), null);
+  check("the subject itself is listed", Boolean(listed(coef.body, "subject", "sub-v")), true);
+
+  const esOld = await send("PUT", "/exams/ex-1/subjects/es-1", { schoolId: S, maxScore: 40 }, old.toISOString());
+  check("an exam-subject edit queued before it, on the old version, is still a conflict", esOld.status, 412);
+  const esNew = await send("PUT", "/exams/ex-1/subjects/es-1", { schoolId: S, maxScore: 40 }, es1.updatedAt);
+  check("rebased onto the listed version it is applied", esNew.status, 200);
+  const esC = await send("PUT", "/exams/ex-3/subjects/es-3", { schoolId: S, maxScore: 40 }, old.toISOString());
+  check("and the untouched one's old version is still current", esC.status, 200);
+
+  const schoolBefore = (await M("School").findById(S).lean()).updatedAt.toISOString();
+  const thr = await send("PUT", "/approvals/thresholds",
+    { schoolId: S, expenseThreshold: 50000, refundThreshold: 20000, waiverThreshold: 10000 });
+  check("approval thresholds are saved", thr.status, 200);
+  const sV = listed(thr.body, "school", S);
+  check("and the school's new version is listed",
+    [Boolean(sV), sV?.updatedAt !== schoolBefore], [true, true]);
+  const idAfter = await send("PUT", "/admin/settings/id-card", { schoolId: S, gateLateAfter: "08:00" }, sV?.updatedAt);
+  check("so an ID-card edit queued behind it goes through", idAfter.status, 200);
+
+  const read = await fetch(`${API}/admin/settings/id-card?schoolId=${S}`, { headers: { Authorization: `Bearer ${token}` } });
+  check("a read lists nothing", (await read.json().catch(() => ({}))).syncVersions, undefined);
+  const refused = await send("PUT", "/admin/settings/id-card", { schoolId: S, gateLateAfter: "25:99" });
+  check("a refusal lists nothing", [refused.status, refused.body.syncVersions], [400, undefined]);
 
   console.log(`\n  ${pass} passed, ${fail} failed`);
   server.close();

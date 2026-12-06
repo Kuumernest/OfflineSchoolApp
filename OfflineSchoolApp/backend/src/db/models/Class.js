@@ -374,6 +374,9 @@ classSchema.methods.isDeleted = function () {
 // SECTION 8 — MODEL REGISTRATION (hot-reload safe)
 // ─────────────────────────────────────────────────────────────────────────────
 
+// Lists its rows a write request changed in the answer (db/plugins/syncVersions.js).
+classSchema.plugin(require("../plugins/syncVersions"), { entity: "class" });
+
 const Class = mongoose.models.Class
   ? mongoose.model("Class")
   : mongoose.model("Class", classSchema);

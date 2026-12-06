@@ -188,6 +188,9 @@ feeStructureSchema.index(
   }
 );
 
+// Lists its rows a write request changed in the answer (db/plugins/syncVersions.js).
+feeStructureSchema.plugin(require("../plugins/syncVersions"), { entity: "feeStructure" });
+
 module.exports =
   mongoose.models.FeeStructure ||
   mongoose.model("FeeStructure", feeStructureSchema);
