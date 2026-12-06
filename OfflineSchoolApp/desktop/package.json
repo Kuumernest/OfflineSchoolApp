@@ -1,6 +1,6 @@
 {
   "name": "school-desktop",
-  "version": "0.3.6",
+  "version": "0.3.7",
   "private": true,
   "description": "The school console as an offline-first desktop application",
   "main": "src/main/main.js",
