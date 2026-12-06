@@ -4321,7 +4321,7 @@ router.put("/settings/id-card", requirePermission("settings.manage"), asyncHandl
     filterForVersion({ _id: schoolId }, precondition),
     versionedUpdate({ $set: update }, precondition),
     versionedOptions({ returnDocument: 'after', runValidators: true }, precondition)
-  ).select("academicYear settings").lean();
+  ).select("academicYear settings updatedAt").lean();
   if (!school) {
     if (precondition.provided) {
       return sendVersionConflict(res, await School.findById(schoolId).lean());
@@ -4332,6 +4332,10 @@ router.put("/settings/id-card", requirePermission("settings.manage"), asyncHandl
   const settings = school.settings ?? {};
 
   return sendSuccess(res, {
+    // The school's new version: a desktop with a second edit queued behind this
+    // one rebases its If-Match onto it (sync/engine.js findVersionedDocument).
+    // Without it that edit — this machine's own — came back 412.
+    school: { _id: String(school._id), updatedAt: school.updatedAt },
     idCard: {
       validUntil:          settings.idCardValidUntil || "",
       defaultValidUntil:   toDayString(academicYearEnd(school.academicYear
