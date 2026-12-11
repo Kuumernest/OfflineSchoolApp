@@ -133,6 +133,5 @@ nsis:
 # to verify. Without both, an updater is a way to install an unverified binary
 # over a working one. Until then, updating is installing the new version.
 #
-# AN ICON. build/ has none, so the default Electron icon is used and the app
-# looks like a template. Fixing it needs a 256×256 .ico, which is an asset
-# somebody has to draw rather than something to generate badly.
+# THE ICON. build/icon.png (512×512) is the same open-book mark as the mobile
+# app; electron-builder makes the Windows .ico and macOS .icns from it.
