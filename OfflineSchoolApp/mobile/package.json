@@ -86,7 +86,7 @@
     "check:overwrites": "node scripts/check-overwrite-loser.js",
     "check:peruser-e2e": "node scripts/check-peruser-e2e.js",
     "check:credentials": "node scripts/check-offline-credentials.js",
-    "check:credentialrows": "node scripts/check-credential-rows.js",
+    "check:credentialrows": "node scripts/check-credential-rows.js && node scripts/check-freed-page-scrub.js",
     "check:teacheredits": "node scripts/check-teacher-edits.js",
     "check:pullpending": "node scripts/check-pull-keeps-pending.js",
     "check:queuediscard": "node scripts/check-queue-discard.js",
